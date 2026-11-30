@@ -24,6 +24,9 @@ Mọi thứ khác trong keyframes = **repaint mỗi frame**.
 - [ ] `filter: drop-shadow` chỉ để **tĩnh**, và tránh đặt trên overlay `position: fixed` phủ cả màn hình.
 - [ ] Trang trí ở vùng thường nằm ngoài màn hình (footer...) → `content-visibility: auto`
       (chỉ dùng cho slot `position: absolute` trang trí; phần tử trong flow sẽ nhảy layout).
+- [ ] SVG filter nặng (`feTurbulence`, `feDiffuseLighting`) chỉ dùng trong tranh **tĩnh** (không animate gì bên trong):
+      tính 1 lần khi paint. Nhiễu phủ diện rộng (grain) thì cho vào `<pattern>` ô nhỏ với `stitchTiles="stitch"`
+      để render 1 ô rồi lặp (xem `ChristmasLandscape`).
 - [ ] Thêm selector mới vào block `prefers-reduced-motion` của theme.
 
 ## JS
