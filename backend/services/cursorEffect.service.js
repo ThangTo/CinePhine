@@ -336,6 +336,19 @@ const seedEffects = async () => {
       unlockConditionVi: 'Tìm đủ 5 bí ngô ẩn mùa Halloween',
       sortOrder: 20,
     },
+    {
+      effectId: 'christmas',
+      name: 'Twinkling Snow',
+      nameVi: 'Tuyết Lấp Lánh',
+      description: 'Crystal snowflakes, golden twinkles and tiny gifts follow the cursor',
+      descriptionVi: 'Bông tuyết pha lê, sao vàng lấp lánh và những hộp quà nhỏ bật ra theo từng cú lướt chuột.',
+      price: 0,
+      requiredRole: 'user',
+      unlockType: 'event',
+      unlockCondition: 'Open 7 doors of the Christmas Advent calendar',
+      unlockConditionVi: 'Mở 7 ô Lịch Mùa Vọng mùa Giáng Sinh',
+      sortOrder: 21,
+    },
   ];
 
   // Upsert all effects (update if exists, insert if not)

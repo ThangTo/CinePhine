@@ -4,7 +4,7 @@ import { useTheme } from "contexts/ThemeContext";
 import { PageSpinner, InlineSpinner } from "components/common/LoadingState";
 
 const COPY = {
-  christmas: { background: "bg-[#111b19]", title: "Một chút mùa đông", link: "Về trang chủ xem quà Giáng Sinh" },
+  christmas: { background: "bg-[#0a1224]", title: "Đêm tuyết ở rạp", link: "Về trang chủ mở Lịch Mùa Vọng" },
   halloween: { background: "bg-[#0e0a12]", title: "Đêm Halloween dễ thương", link: "Về trang chủ đi dạo cùng bé ma" },
 };
 

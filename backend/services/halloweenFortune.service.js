@@ -90,10 +90,9 @@ const drawHalloweenFortune = async (userId, now = new Date()) => {
     });
     return toResult(fortune, coinChange.balanceAfter, false);
   } catch (error) {
-    await User.updateOne(
-      { _id: userId, 'halloweenFortune.dateKey': dateKey },
-      previous ? { $set: { halloweenFortune: previous } } : { $unset: { halloweenFortune: 1 } },
-    );
+    // No rollback: applyCoinChange credits the coins before writing its ledger row, so restoring the
+    // previous draw after a ledger failure would let every retry pay again. Worst case today's draw is unpaid.
+    console.error('[halloweenFortune] coin credit failed', { userId: String(userId), dateKey, message: error.message });
     throw error;
   }
 };

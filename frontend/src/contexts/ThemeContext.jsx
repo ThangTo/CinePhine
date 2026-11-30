@@ -68,16 +68,16 @@ export const themes = {
     displayName: "Giáng Sinh",
     loader: "snowman",
     colors: {
-      primary: "#176044", // Evergreen buttons
-      primaryHover: "#217653",
-      primaryText: "#93d9ae",
+      primary: "#d92d3a", // Cranberry velvet buttons
+      primaryHover: "#ef4452",
+      primaryText: "#f6c86a", // Fairy-light gold for text accents
       onPrimary: "#ffffff",
-      background: "#10191a",
-      surface: "#192724",
-      text: "#ffffff",
-      textSecondary: "#c3cdc5",
-      border: "#34483f",
-      accent: "#577b66", // Evergreen
+      background: "#0a1224", // Midnight snow
+      surface: "#121c33",
+      text: "#f3f6fc",
+      textSecondary: "#aab6cc",
+      border: "#24304d",
+      accent: "#f2c464",
     },
     decorations: {
       enabled: true,

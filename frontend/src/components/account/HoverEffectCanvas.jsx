@@ -4,6 +4,7 @@
  */
 import React, { useRef, useCallback, useEffect } from "react";
 import { HalloweenEffectFactory } from "effects/halloween";
+import { ChristmasEffectFactory } from "effects/christmas";
 
 // ─── Glitter factory (preview) ─────────────────────────────────────────────────
 const makeGlitterFactory = () => (ctx) => {
@@ -480,6 +481,7 @@ const PREVIEW_FACTORIES = {
   crystal: makeSnowflakeFactory,
   // ponytail: the real effect already reads ctx.scale, so the preview reuses it instead of a copy
   halloween: () => HalloweenEffectFactory,
+  christmas: () => ChristmasEffectFactory,
 };
 
 // ─── Component ────────────────────────────────────────────────────────────────

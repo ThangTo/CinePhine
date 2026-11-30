@@ -468,74 +468,7 @@
 /* =========================================
    THEME: GIÁNG SINH & NĂM MỚI (Giữ nguyên)
    ========================================= */
-/* Christmas: evergreen, velvet and brushed champagne. */
-.winter-scene {
-  position: fixed;
-  inset: 0;
-  z-index: 35;
-  pointer-events: none;
-  overflow: hidden;
-  contain: layout style;
-}
-.winter-corner {
-  position: absolute;
-  top: 65px;
-  width: clamp(140px, 14vw, 240px);
-  height: auto;
-  overflow: visible;
-  filter: drop-shadow(0 5px 7px rgb(0 0 0 / 25%));
-}
-.winter-corner--left { left: -12px; }
-.winter-corner--right { right: -12px; transform: scaleX(-1); }
-html[data-site-theme="christmas"] .site-header-logo {
-  filter: hue-rotate(85deg) saturate(.55) brightness(.9);
-}
-.winter-pendant {
-  transform-box: view-box;
-  transform-origin: 117px 37px;
-  animation: winter-sway 9s ease-in-out infinite alternate;
-}
-.winter-pendant--red {
-  transform-origin: 46px 111px;
-  animation-duration: 12s;
-  animation-delay: -4s;
-}
-.winter-light { animation: winter-glimmer 5s ease-in-out infinite alternate; }
-.winter-snow i {
-  position: absolute;
-  top: -8px;
-  border-radius: 50%;
-  background: #f5f2e9;
-  opacity: 0;
-  animation: winter-snowfall var(--snow-duration) linear var(--snow-delay) infinite;
-}
-.winter-snow i:nth-child(5n) { filter: blur(.6px); }
-.winter-cursor-trail { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-@keyframes winter-sway {
-  from { transform: rotate(-2deg); }
-  to { transform: rotate(2deg); }
-}
-@keyframes winter-glimmer {
-  from { opacity: .5; }
-  to { opacity: 1; }
-}
-@keyframes winter-snowfall {
-  0% { transform: translate3d(0, 0, 0); opacity: 0; }
-  8% { opacity: .55; }
-  85% { opacity: .35; }
-  100% { transform: translate3d(var(--snow-drift), 102dvh, 0); opacity: 0; }
-}
-@media (max-width: 767px) {
-  .winter-corner { top: 56px; width: 132px; opacity: .9; }
-  .winter-corner--left { left: 0; }
-  .winter-corner--right { right: 0; }
-  .winter-snow i:nth-child(n + 13) { display: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .winter-pendant, .winter-light { animation: none; }
-  .winter-snow { display: none; }
-}
-:fullscreen .winter-scene { display: none; }
+/* Christmas lives in styles/christmas.css. */
 
 /* Solid primary controls need the foreground paired with their theme color. */
 :root:not([data-site-theme="default"])[data-site-theme] :is(
@@ -545,14 +478,6 @@ html[data-site-theme="christmas"] .site-header-logo {
 ) { color: rgb(var(--ui-on-primary, 25 27 36)); }
 :root[data-site-theme="christmas"] .bg-primaryColor .fill-gray-900 { fill: rgb(var(--ui-on-primary)); }
 
-.winter-gifts {
-  position: absolute;
-  left: max(6px, env(safe-area-inset-left));
-  bottom: max(0px, env(safe-area-inset-bottom));
-  width: clamp(150px, 15vw, 220px);
-  height: auto;
-  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 20%));
-}
 .snowman-loader { width: 180px; height: 162px; overflow: visible; }
 .chatbot-snowman-toggle, .chatbot-cat-toggle { width: 80px; height: 80px; background: transparent; box-shadow: none; }
 .chatbot-snowman-toggle:hover, .chatbot-cat-toggle:hover { box-shadow: none; }

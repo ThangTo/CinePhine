@@ -12,6 +12,7 @@ import "effects/firefly";
 import "effects/crystal";
 import "effects/sakura";
 import "effects/halloween";
+import "effects/christmas";
 
 const CursorEffects = ({ activeEffectId }) => {
   const canvasRef = useRef(null);

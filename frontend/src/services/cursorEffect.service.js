@@ -55,6 +55,25 @@ const cursorEffectService = {
       method: "POST",
       requiresAuth: true,
     }),
+
+  /**
+   * Trạng thái Lịch Mùa Vọng (mùa, ngày VN, các ô đã mở)
+   * @returns {Promise<Object>}
+   */
+  getChristmasAdvent: () =>
+    apiRequest(`/cursor-effects/christmas-advent`, {
+      requiresAuth: true,
+    }),
+
+  /**
+   * Mở ô quà hôm nay của Lịch Mùa Vọng (gọi lại trong ngày trả về ô cũ)
+   * @returns {Promise<Object>}
+   */
+  openChristmasAdvent: () =>
+    apiRequest(`/cursor-effects/christmas-advent/open`, {
+      method: "POST",
+      requiresAuth: true,
+    }),
 };
 
 export default cursorEffectService;

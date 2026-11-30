@@ -125,7 +125,7 @@ const MovieHoverCard = ({ movie, hoverClass = "w-[400px]" }) => {
   return (
     <>
       <div
-        className={`${hoverClass} h-full pb-2 rounded-xl overflow-hidden bg-gray-800 shadow-2xl`}
+        className={`site-hover-card ${hoverClass} h-full pb-2 rounded-xl overflow-hidden bg-gray-800 shadow-2xl`}
       >
         {/* Header with backdrop and title */}
         <HoverCardHeader

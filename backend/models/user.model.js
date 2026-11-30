@@ -115,6 +115,11 @@ const userSchema = new mongoose.Schema(
       charmed: Boolean,
       pick: Number,
     },
+    // Christmas Advent calendar: doors opened this year, one per Vietnam day
+    christmasAdvent: {
+      year: Number,
+      doors: [{ _id: false, day: Number, tier: String, coins: Number, pick: Number, openedAt: Date }],
+    },
   },
   {
     timestamps: true,

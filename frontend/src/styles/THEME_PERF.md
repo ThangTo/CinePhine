@@ -17,7 +17,10 @@ Mọi thứ khác trong keyframes = **repaint mỗi frame**.
 - [ ] **Không animate phần tử bên trong SVG** (`<g>`, `<path>`, `<circle>`...) nếu chạy liên tục:
       mỗi frame vẽ lại cả SVG + `drop-shadow` của nó. Đưa animation lên chính thẻ `<svg>` hoặc div bọc ngoài.
       Ngoại lệ: thứ đứng yên phần lớn chu kỳ (chớp mắt, nảy 1 nhịp) — hiếm khi đổi giá trị nên ít repaint.
-- [ ] Hiệu ứng chỉ cần khi hover → chỉ bật animation trong `:hover` (vd. đuôi mèo).
+- [ ] Hiệu ứng chỉ cần khi hover → chỉ bật animation trong `:hover` (vd. đuôi mèo, người tuyết chatbot:
+      `animation-play-state: paused` mặc định, `running` khi hover).
+- [ ] Cảnh lớn trong SVG + vài chi tiết nhấp nháy: tách chi tiết động ra **svg riêng cùng `viewBox`/`preserveAspectRatio`**
+      đặt chồng lên, rồi animate `opacity` của cả svg đó (đèn cây thông, cực quang trong `ChristmasNightscape`).
 - [ ] `filter: drop-shadow` chỉ để **tĩnh**, và tránh đặt trên overlay `position: fixed` phủ cả màn hình.
 - [ ] Trang trí ở vùng thường nằm ngoài màn hình (footer...) → `content-visibility: auto`
       (chỉ dùng cho slot `position: absolute` trang trí; phần tử trong flow sẽ nhảy layout).
@@ -32,6 +35,10 @@ Mọi thứ khác trong keyframes = **repaint mỗi frame**.
       (`drawGlow` trong `effects/halloween.js`) hoặc vẽ thêm 1 chấm mờ to hơn.
 - [ ] Canvas rAF loop: ngừng khi ngoài màn hình (`IntersectionObserver`, xem `MagicFlowBackground`),
       không vẽ khi không có gì để vẽ (kể cả `clearRect` trên canvas đã trống).
+- [ ] Canvas trang trí lớn (kính sương trên banner): vẽ ở **nửa độ phân giải**, CSS phóng lên; chỉ chạy loop khi đang tương tác.
+- [ ] Gắn vào slot do component khác render muộn (banner, footer): cho slot một CSS animation 1ms rồi nghe
+      `animationstart` trên `document` — biết ngay khi slot được chèn, không cần polling hay `MutationObserver`
+      (xem `.christmas-frost` + `FrostWindow`).
 
 ## Đo nhanh
 

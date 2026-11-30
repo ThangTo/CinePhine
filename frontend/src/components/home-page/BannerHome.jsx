@@ -213,6 +213,7 @@ const BannerHome = ({ movie }) => {
         title={currentMovie.title}
       />
       <div className="halloween-flashlight" aria-hidden="true" />
+      <div className="christmas-frost" aria-hidden="true" />
 
       {/* Main content */}
       <BannerContent

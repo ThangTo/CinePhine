@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const cursorEffectService = require('../services/cursorEffect.service');
 const halloweenFortuneService = require('../services/halloweenFortune.service');
+const christmasAdventService = require('../services/christmasAdvent.service');
 const authMiddleware = require('../middleware/auth.middleware');
 
 const getUserId = (req) => {
@@ -66,6 +67,26 @@ router.post('/halloween-fortune', authMiddleware, async (req, res) => {
     const userId = getUserId(req);
     const result = await halloweenFortuneService.drawHalloweenFortune(userId);
     res.status(200).json({ success: true, ...result });
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ message: error.message });
+  }
+});
+
+// GET /api/v1/cursor-effects/christmas-advent — Trạng thái Lịch Mùa Vọng
+router.get('/christmas-advent', authMiddleware, async (req, res) => {
+  try {
+    const userId = getUserId(req);
+    res.status(200).json(await christmasAdventService.getAdventState(userId));
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ message: error.message });
+  }
+});
+
+// POST /api/v1/cursor-effects/christmas-advent/open — Mở ô quà hôm nay (1 ô/ngày, 1-25/12)
+router.post('/christmas-advent/open', authMiddleware, async (req, res) => {
+  try {
+    const userId = getUserId(req);
+    res.status(200).json(await christmasAdventService.openAdventDoor(userId));
   } catch (error) {
     res.status(error.statusCode || 500).json({ message: error.message });
   }

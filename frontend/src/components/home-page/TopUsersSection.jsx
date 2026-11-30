@@ -9,13 +9,23 @@ import { getUserPrestige } from "utils/userPrestige";
 import { useTheme } from "contexts/ThemeContext";
 
 const SPARK_COLORS = ["#ffd875", "#ffe39f", "#22d3ee", "#ffffff"];
-const HALLOWEEN_SPARK_COLORS = ["#f97316", "#fdba74", "#a855f7", "#84cc16"];
+const SEASON_SPARK_COLORS = {
+  halloween: ["#f97316", "#fdba74", "#a855f7", "#84cc16"],
+  christmas: ["#ffffff", "#dff1ff", "#f6c86a", "#ef4452"],
+};
 
-// Halloween titles for the top 3 (label + icon override PODIUM_STYLES).
-const HALLOWEEN_PODIUM = {
-  1: { label: "Vua Bí Ngô", icon: "fa-hat-wizard" },
-  2: { label: "Hồn Ma Lang Thang", icon: "fa-ghost" },
-  3: { label: "Phù Thủy Tập Sự", icon: "fa-broom" },
+// Seasonal titles for the top 3 (label + icon override PODIUM_STYLES).
+const SEASON_PODIUM = {
+  halloween: {
+    1: { label: "Vua Bí Ngô", icon: "fa-hat-wizard" },
+    2: { label: "Hồn Ma Lang Thang", icon: "fa-ghost" },
+    3: { label: "Phù Thủy Tập Sự", icon: "fa-broom" },
+  },
+  christmas: {
+    1: { label: "Ông Già Noel", icon: "fa-sleigh" },
+    2: { label: "Tuần Lộc Dẫn Đường", icon: "fa-star" },
+    3: { label: "Yêu Tinh Xưởng Quà", icon: "fa-gifts" },
+  },
 };
 
 // --- COMPONENT HIỆU ỨNG PHÉP THUẬT DÒNG CHẢY KIM TUYẾN ---
@@ -50,8 +60,7 @@ const MagicFlowBackground = () => {
 
         // Lấy dải màu primary của giao diện bạn đang dùng
         // ponytail: read the theme on each respawn, so a theme switch recolors sparks as they recycle
-        const colors =
-          document.documentElement.dataset.siteTheme === "halloween" ? HALLOWEEN_SPARK_COLORS : SPARK_COLORS;
+        const colors = SEASON_SPARK_COLORS[document.documentElement.dataset.siteTheme] || SPARK_COLORS;
         this.color = colors[Math.floor(Math.random() * colors.length)];
       }
       update() {
@@ -526,7 +535,7 @@ const LeaderboardShell = ({ users, children, compact = false }) => (
 const PodiumCard = ({ user, rank }) => {
   const style = PODIUM_STYLES[rank] || PODIUM_STYLES[3];
   const { currentTheme } = useTheme();
-  const { label, icon } = (currentTheme === "halloween" && HALLOWEEN_PODIUM[rank]) || style;
+  const { label, icon } = SEASON_PODIUM[currentTheme]?.[rank] || style;
 
   return (
     <article
@@ -669,7 +678,7 @@ const LeaderboardRow = ({ user, rank, maxScore }) => {
 const HorizontalHeroCard = ({ user }) => {
   const [expanded, setExpanded] = useState(false);
   const { currentTheme } = useTheme();
-  const { label, icon } = (currentTheme === "halloween" && HALLOWEEN_PODIUM[1]) || PODIUM_STYLES[1];
+  const { label, icon } = SEASON_PODIUM[currentTheme]?.[1] || PODIUM_STYLES[1];
 
   return (
     <article className="site-leaderboard-card relative z-10 overflow-hidden rounded-[28px] border border-[#ffd875]/30 bg-gradient-to-br from-[#2f260d] via-[#171d2a] to-[#10141d] p-4 shadow-[0_24px_80px_rgba(255,216,117,0.16)] sm:p-5">

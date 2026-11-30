@@ -45,7 +45,7 @@ test("saving Christmas immediately updates the public theme and reveals the togg
   await waitFor(() => expect(screen.getByTestId("theme-state").textContent).toBe("christmas/christmas"));
   expect(settingsAPI.setTheme).toHaveBeenCalledWith("christmas");
   expect(screen.getByTitle("Tắt theme")).toBeTruthy();
-  expect(document.documentElement.style.getPropertyValue("--ui-primary")).toBe("23 96 68");
+  expect(document.documentElement.style.getPropertyValue("--ui-primary")).toBe("217 45 58");
   expect(document.documentElement.style.getPropertyValue("--ui-on-primary")).toBe("255 255 255");
   expect(localStorage.getItem("siteTheme")).toBe("christmas");
 });
