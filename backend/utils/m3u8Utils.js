@@ -1,13 +1,14 @@
 const { buildSourceHeaders, fetchWithIpv4 } = require('./httpFetch');
 
-const AD_KEYWORDS = ['/v7/', '/v8/', '/adjump/', 'google', 'ads', 'doubleclick', 'facebook'];
-const OVERLAY_SEGMENT_PREFIXES = ['convertv7/', 'convertv8/'];
+const AD_KEYWORDS = ['/adjump/', 'google', 'ads', 'doubleclick', 'facebook'];
+function isVersionedAdSegment(segmentUrl) {
+  const path = segmentUrl.split(/[?#]/, 1)[0].replace(/^(?:https?:)?\/\/[^/]+/i, '');
+  // Earlier convertv folders contain movie segments that still need URL rewriting.
+  return /(?:^|\/)(?:v\d+|convertv(?:9|[1-9]\d+))\//i.test(path);
+}
 
 function stripOverlaySegmentPrefixes(segmentUrl) {
-  return OVERLAY_SEGMENT_PREFIXES.reduce(
-    (nextUrl, prefix) => nextUrl.replace(prefix, ''),
-    String(segmentUrl || ''),
-  );
+  return String(segmentUrl || '').replace(/(^|\/)convertv\d+\//gi, '$1');
 }
 
 function appendQueryParams(baseUrl, params = {}) {
@@ -79,7 +80,7 @@ async function processM3u8StreamDirect(url, proxyBase = null) {
       if (line.startsWith('#EXTINF')) {
         const nextLine = (lines[i + 1] || '').trim();
         if (nextLine && !nextLine.startsWith('#')) {
-          const isAd = AD_KEYWORDS.some((k) => nextLine.includes(k));
+          const isAd = isVersionedAdSegment(nextLine) || AD_KEYWORDS.some((k) => nextLine.includes(k));
           if (isAd) {
             skipNext = true;
             continue;
@@ -150,7 +151,7 @@ async function processM3u8StreamWithProxy(url, proxyBase, tsProxyBase) {
       if (line.startsWith('#EXTINF')) {
         const nextLine = (lines[i + 1] || '').trim();
         if (nextLine && !nextLine.startsWith('#')) {
-          const isAd = AD_KEYWORDS.some((k) => nextLine.includes(k));
+          const isAd = isVersionedAdSegment(nextLine) || AD_KEYWORDS.some((k) => nextLine.includes(k));
           if (isAd) {
             skipNext = true;
             continue;
@@ -196,6 +197,6 @@ module.exports = {
   processM3u8StreamWithProxy,
   appendQueryParams,
   stripOverlaySegmentPrefixes,
-  OVERLAY_SEGMENT_PREFIXES,
+  isVersionedAdSegment,
   AD_KEYWORDS,
 };

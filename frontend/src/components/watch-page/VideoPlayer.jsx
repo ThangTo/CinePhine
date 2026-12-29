@@ -1329,7 +1329,7 @@ const VideoPlayer = ({
 
             // --- GIAI ĐOẠN 2: LỌC QUẢNG CÁO & REWRITE LINK ---
             const baseUrl = currentUrl.substring(0, currentUrl.lastIndexOf("/") + 1);
-            const AD_KEYWORDS = ["/v7/", "/adjump/", "google", "ads", "doubleclick", "facebook"];
+            const AD_KEYWORDS = ["/adjump/", "google", "ads", "doubleclick", "facebook"];
             const lines = content.split("\n");
             const cleanLines = [];
             let skipNext = false;
@@ -1341,7 +1341,10 @@ const VideoPlayer = ({
               if (line.startsWith("#EXTINF")) {
                 let nextLine = (lines[i + 1] || "").trim();
                 if (nextLine && !nextLine.startsWith("#")) {
-                  const isAd = AD_KEYWORDS.some((k) => nextLine.includes(k));
+                  const segmentPath = nextLine.split(/[?#]/, 1)[0].replace(/^(?:https?:)?\/\/[^/]+/i, "");
+                  const isAd =
+                    /(?:^|\/)(?:v\d+|convertv(?:9|[1-9]\d+))\//i.test(segmentPath) ||
+                    AD_KEYWORDS.some((k) => nextLine.includes(k));
                   if (isAd) {
                     console.log("🚫 Đã chặn 1 quảng cáo:", nextLine);
                     skipNext = true;
@@ -1359,9 +1362,7 @@ const VideoPlayer = ({
                 if (!line.startsWith("http")) {
                   line = new URL(line, baseUrl).toString();
                 }
-                if (line.includes("convertv7/")) {
-                  line = line.replace("convertv7/", "");
-                }
+                line = line.replace(/(^|\/)convertv\d+\//gi, "$1");
               }
               cleanLines.push(line);
             }

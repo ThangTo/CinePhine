@@ -9,7 +9,7 @@ const ffmpeg = require('fluent-ffmpeg');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { processM3u8StreamDirect, processM3u8StreamWithProxy } = require('../utils/m3u8Utils');
+const { processM3u8StreamDirect, processM3u8StreamWithProxy, stripOverlaySegmentPrefixes, isVersionedAdSegment } = require('../utils/m3u8Utils');
 const { buildSourceHeaders, fetchWithIpv4 } = require('../utils/httpFetch');
 const {
   buildProxyTsPolicyHeaders,
@@ -988,7 +988,7 @@ const downloadMovie = async (req, res) => {
 
     // 2. Process Media Playlist (Filter ads & make URLs absolute)
     const baseUrl = currentUrl.substring(0, currentUrl.lastIndexOf('/') + 1);
-    const AD_KEYWORDS = ['/v7/', '/adjump/', 'google', 'ads', 'doubleclick', 'facebook'];
+    const AD_KEYWORDS = ['/adjump/', 'google', 'ads', 'doubleclick', 'facebook'];
     const lines = content.split('\n');
     const segments = [];
     let skipNext = false;
@@ -1000,7 +1000,7 @@ const downloadMovie = async (req, res) => {
       if (line.startsWith('#EXTINF')) {
         const nextLine = (lines[i + 1] || '').trim();
         if (nextLine && !nextLine.startsWith('#')) {
-          const isAd = AD_KEYWORDS.some((k) => nextLine.includes(k));
+          const isAd = isVersionedAdSegment(nextLine) || AD_KEYWORDS.some((k) => nextLine.includes(k));
           if (isAd) {
             skipNext = true;
             continue;
@@ -1019,9 +1019,7 @@ const downloadMovie = async (req, res) => {
         if (!line.startsWith('http')) {
           line = new URL(line, baseUrl).toString();
         }
-        if (line.includes('convertv7/')) {
-          line = line.replace('convertv7/', '');
-        }
+        line = stripOverlaySegmentPrefixes(line);
         segments.push(line);
       }
     }

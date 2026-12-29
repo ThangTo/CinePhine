@@ -4,6 +4,7 @@ const { buildSourceHeaders, fetchWithIpv4 } = require('../utils/httpFetch');
 const {
   AD_KEYWORDS,
   appendQueryParams,
+  isVersionedAdSegment,
   stripOverlaySegmentPrefixes,
 } = require('../utils/m3u8Utils');
 
@@ -382,7 +383,7 @@ function transformPlaylistContent(content, options = {}) {
 
     if (shouldFilter && /^#EXTINF:/i.test(line)) {
       const nextLine = (lines[i + 1] || '').trim();
-      if (isUriLine(nextLine) && matchesPattern(nextLine, patterns)) {
+      if (isUriLine(nextLine) && (isVersionedAdSegment(nextLine) || matchesPattern(nextLine, patterns))) {
         i += 1;
         continue;
       }
