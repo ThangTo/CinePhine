@@ -112,6 +112,7 @@ const VideoPlayer = ({
   onEpisodeChange,
   videoUrl,
   totalEpisodes,
+  episodes,
   audioType,
   onAudioTypeChange,
   resumeTime = null,
@@ -318,6 +319,7 @@ const VideoPlayer = ({
   const restoreDuckedAudio = useCallback(() => {
     clearDuckRestoreTimeout();
 
+    if (preDuckVolumeRef.current === null) return;
     const restoredVolume = clampVolumeValue(
       preDuckVolumeRef.current ?? volumeRef.current ?? DEFAULT_VOLUME
     );
@@ -1718,7 +1720,7 @@ const VideoPlayer = ({
           video.webkitEnterFullscreen();
           setIsFullscreen(true);
           setShowControls(true);
-          return;
+          return true;
         } catch (err) {}
       }
 
@@ -1729,13 +1731,13 @@ const VideoPlayer = ({
         container.msRequestFullscreen;
 
       if (requestFullscreen) {
-        requestFullscreen
-          .call(container)
+        return Promise.resolve(requestFullscreen.call(container))
           .then(() => {
             setIsFullscreen(true);
             setShowControls(true);
+            return true;
           })
-          .catch((err) => console.error(err));
+          .catch(() => false);
       }
     } else {
       const exitFullscreen =
@@ -1745,12 +1747,12 @@ const VideoPlayer = ({
         document.msExitFullscreen;
 
       if (exitFullscreen) {
-        exitFullscreen
-          .call(document)
+        return Promise.resolve(exitFullscreen.call(document))
           .then(() => {
             exitFullscreenUiState();
+            return true;
           })
-          .catch((err) => console.error(err));
+          .catch(() => false);
       }
     }
   }, [exitFullscreenUiState]);
@@ -2324,22 +2326,6 @@ const VideoPlayer = ({
   // Lắng nghe các sự kiện giọng nói từ VoiceContext và điều khiển VideoPlayer
   // ====================================================================
   useEffect(() => {
-    const onPlay = () => {
-      const video = videoRef.current;
-      if (video && video.paused) requestNativePlayback();
-    };
-    const onPause = () => {
-      const video = videoRef.current;
-      if (video && !video.paused) video.pause();
-    };
-    const onNextEp = () => handleNextEpisode();
-    const onSeek = (e) => {
-      const video = videoRef.current;
-      if (!video) return;
-      const seconds = e.detail?.seconds || 10;
-      video.currentTime = Math.max(0, Math.min(duration, video.currentTime + seconds));
-    };
-    const onFullscreen = () => toggleFullscreen();
     const onVolumeUp = () => {
       clearDuckRestoreTimeout();
       preDuckVolumeRef.current = null;
@@ -2393,21 +2379,6 @@ const VideoPlayer = ({
       restoreDuckedAudio();
     };
 
-    // === PHASE 4: Advanced Voice Commands ===
-    const onChangeEpisode = (e) => {
-      const epNum = e.detail?.episode_number;
-      if (epNum && onEpisodeChange) {
-        console.log(`[Timi] 🎬 Chuyển tới tập ${epNum}`);
-        onEpisodeChange(epNum);
-      }
-    };
-    const onChangeAudio = (e) => {
-      const audioTypeVal = e.detail?.audio_type;
-      if (audioTypeVal && onAudioTypeChange) {
-        console.log(`[Timi] 🔊 Đổi âm thanh sang: ${audioTypeVal}`);
-        onAudioTypeChange(audioTypeVal);
-      }
-    };
     const onMaxVolume = () => {
       clearDuckRestoreTimeout();
       preDuckVolumeRef.current = null;
@@ -2420,55 +2391,39 @@ const VideoPlayer = ({
       setVolume(MAX_VOLUME);
       setIsMuted(false);
     };
-    const onPrevEp = () => {
-      const currentEpNumber = episode?.episode || episode?.episodeId || 1;
-      if (currentEpNumber > 1 && onEpisodeChange) {
-        onEpisodeChange(currentEpNumber - 1);
-      }
+    const describe = ({ detail }) => {
+      // Read the live player only when requested, including its actual episode variant.
+      const video = videoRef.current;
+      const number = Number(episode?.episode ?? episode?.episodeId) || 1;
+      const variants = (episodes || []).filter(ep => (Number(ep.episode ?? ep.episodeId) || 1) === number);
+      Object.assign(detail, {
+        video, episodes, change: onEpisodeChange, play: requestNativePlayback,
+        toggleFullscreen, maxVolume: MAX_VOLUME,
+        adjust: { VOLUME_UP: onVolumeUp, VOLUME_DOWN: onVolumeDown, MAX_VOLUME: onMaxVolume,
+          MUTE: onMute, UNMUTE: onUnmute },
+        context: {
+          movie_id: String(movie?.id || movie?._id || ""), movie_name: movie?.title || movie?.name,
+          current_episode: number, total_episodes: totalEpisodes,
+          audio_type: episode?.audioType || audioType, available_audio: variants.map(ep => ep.audioType).filter(Boolean),
+          is_video_playing: !!video && !video.paused && !video.ended, has_video: !!video,
+          is_buffering: isBuffering, is_fullscreen: isFullscreen,
+          current_time: Math.floor(video?.currentTime || 0), video_duration: Math.floor(video?.duration) || null,
+          volume: preDuckVolumeRef.current ?? volumeRef.current, is_muted: isMutedRef.current,
+        },
+      });
     };
-
-    window.addEventListener("VOICE_CMD_PLAY", onPlay);
-    window.addEventListener("VOICE_CMD_PAUSE", onPause);
-    window.addEventListener("VOICE_CMD_NEXT_EP", onNextEp);
-    window.addEventListener("VOICE_CMD_PREV_EP", onPrevEp);
-    window.addEventListener("VOICE_CMD_SEEK", onSeek);
-    window.addEventListener("VOICE_CMD_FULLSCREEN", onFullscreen);
-    window.addEventListener("VOICE_CMD_VOLUME_UP", onVolumeUp);
-    window.addEventListener("VOICE_CMD_VOLUME_DOWN", onVolumeDown);
-    window.addEventListener("VOICE_CMD_MUTE", onMute);
-    window.addEventListener("VOICE_CMD_UNMUTE", onUnmute);
+    window.addEventListener("TIMI_PLAYER", describe);
     window.addEventListener("VOICE_CMD_DUCK_AUDIO", onDuckAudio);
     window.addEventListener("VOICE_CMD_RESTORE_AUDIO", onRestoreAudio);
-    window.addEventListener("VOICE_CMD_CHANGE_EPISODE", onChangeEpisode);
-    window.addEventListener("VOICE_CMD_CHANGE_AUDIO", onChangeAudio);
-    window.addEventListener("VOICE_CMD_MAX_VOLUME", onMaxVolume);
-
     return () => {
-      window.removeEventListener("VOICE_CMD_PLAY", onPlay);
-      window.removeEventListener("VOICE_CMD_PAUSE", onPause);
-      window.removeEventListener("VOICE_CMD_NEXT_EP", onNextEp);
-      window.removeEventListener("VOICE_CMD_PREV_EP", onPrevEp);
-      window.removeEventListener("VOICE_CMD_SEEK", onSeek);
-      window.removeEventListener("VOICE_CMD_FULLSCREEN", onFullscreen);
-      window.removeEventListener("VOICE_CMD_VOLUME_UP", onVolumeUp);
-      window.removeEventListener("VOICE_CMD_VOLUME_DOWN", onVolumeDown);
-      window.removeEventListener("VOICE_CMD_MUTE", onMute);
-      window.removeEventListener("VOICE_CMD_UNMUTE", onUnmute);
+      window.removeEventListener("TIMI_PLAYER", describe);
       window.removeEventListener("VOICE_CMD_DUCK_AUDIO", onDuckAudio);
       window.removeEventListener("VOICE_CMD_RESTORE_AUDIO", onRestoreAudio);
-      window.removeEventListener("VOICE_CMD_CHANGE_EPISODE", onChangeEpisode);
-      window.removeEventListener("VOICE_CMD_CHANGE_AUDIO", onChangeAudio);
-      window.removeEventListener("VOICE_CMD_MAX_VOLUME", onMaxVolume);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    applyLogicalVolumeToVideo,
-    clearDuckRestoreTimeout,
-    duration,
-    ensureAudioBoost,
-    requestNativePlayback,
-    restoreDuckedAudio,
-    toggleFullscreen,
+    movie, episode, episodes, audioType, totalEpisodes, onEpisodeChange, isBuffering, isFullscreen,
+    applyLogicalVolumeToVideo, clearDuckRestoreTimeout, ensureAudioBoost,
+    requestNativePlayback, restoreDuckedAudio, toggleFullscreen,
   ]);
 
   const handleDownloadMovie = useCallback(async () => {

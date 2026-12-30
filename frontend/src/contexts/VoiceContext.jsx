@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from "react";
+import useAuth from "hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { speak } from "services/timiAudio";
 import { runCommand } from "services/timiCommands";
@@ -31,7 +32,8 @@ export const VoiceProvider = ({ children }) => {
   const [setupProgress, setSetupProgress] = useState(null);
   const audio = useRef(null);
   const player = useRef(null);
-  const history = useRef([]);
+  const { user } = useAuth();
+  const userId = user?.id || user?._id;
 
   const unlock = useCallback(() => {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -98,6 +100,7 @@ export const VoiceProvider = ({ children }) => {
     if (!isEnabled) return;
     const controller = new AbortController();
     const { signal } = controller;
+    const session = { history: [], userId };
     let rec, engine, busy = false, started = false, clearError;
 
     function report(err) {
@@ -117,14 +120,19 @@ export const VoiceProvider = ({ children }) => {
     }
 
     async function command(text) {
-      const reply = await runCommand(text, history.current, route.current, signal);
+      let reply;
+      try {
+        reply = await runCommand(text, session, route.current, signal);
+      } catch (err) {
+        reply = err.isAxiosError || !err.message?.endsWith(".") ? "Timi chưa thực hiện được lệnh này." : err.message;
+      }
       signal.throwIfAborted();
       if (!reply) return;
-      history.current = [...history.current, { role: "user", content: text },
+      session.history = [...session.history, { role: "user", content: text },
         { role: "assistant", content: reply }].slice(-6);
       setLastTranscript(reply);
       setIsThinking(false);
-      await speak(reply, player.current, signal);
+      await speak(reply, player.current, signal, Boolean(session.pending?.content));
     }
 
     function stopWake() {
@@ -226,9 +234,8 @@ export const VoiceProvider = ({ children }) => {
       setIsThinking(false);
       setVoiceError(null);
       setLastTranscript("");
-      history.current = [];
     };
-  }, [isEnabled, unlock, playTing]);
+  }, [isEnabled, unlock, playTing, userId]);
 
   // ============ CONTEXT VALUE ============
   return (

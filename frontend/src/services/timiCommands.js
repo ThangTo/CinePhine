@@ -1,5 +1,5 @@
 import http from "../lib/axios";
-import replies from "./timiReplies.json";
+import { control, playerState, waitForPlayer } from "./timiPlayer";
 
 export const fold = text => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
   .replace(/đ/g, "d").replace(/[.,!?;:]+/g, " ").replace(/\s+/g, " ").trim();
@@ -14,14 +14,26 @@ const actions = [
   [/^(?:tat tieng|tat am|im lang)$/, "MUTE"],
   [/^(?:bat|mo) (?:lai )?tieng$/, "UNMUTE"],
   [/^(?:tang |mo )?(?:am luong |loa )?(?:toi da|max)$/, "MAX_VOLUME"],
-  [/^tang (?:am luong|tieng|loa|them mot chut)$/, "VOLUME_UP"],
+  [/^tang (?:am luong|tieng|loa|them 1 chut)$/, "VOLUME_UP"],
   [/^(?:giam|ha) (?:am luong|tieng|loa)$/, "VOLUME_DOWN"],
   [/^(?:mo |bat |phong to )?toan man hinh$/, "FULLSCREEN"],
 ];
 
+const digits = { mot: 1, hai: 2, ba: 3, bon: 4, tu: 4, nam: 5, lam: 5, sau: 6, bay: 7, tam: 8, chin: 9 };
+export function numbers(text) {
+  return text.replace(/\b(?:(mot|hai|ba|bon|nam|sau|bay|tam|chin) )?muoi(?: (mot|hai|ba|bon|tu|nam|lam|sau|bay|tam|chin))?\b/g,
+    (_, tens, ones) => String((digits[tens] || 1) * 10 + (digits[ones] || 0)))
+    .replace(/\b(mot|hai|ba|bon|tu|nam|lam|sau|bay|tam|chin)\b/g, word => digits[word]);
+}
+
+const negative = text => /(?:^|\s)(?:đừng|chớ|không được|khỏi)(?:\s|$)/iu.test(text);
 export function quickCommand(transcript) {
-  const text = fold(transcript).replace(/^(?:hey )?timi (?:oi )?/, "")
-    .replace(/^(?:hay |lam on )/, "").replace(/(?: (?:giup|cho) (?:anh|em|toi|minh))?(?: (?:nhe|di|nha))?$/, "");
+  if (negative(transcript)) return null;
+  const text = numbers(fold(transcript).replace(/\b(?:cho|giup) (?:anh|toi|em|minh)\b/g, "").replace(/\s+/g, " ").trim()
+    .replace(/^dung phin$/, "dung phim").replace(/^bac phim/, "bat phim")
+    .replace(/^tiep tuc chieu/, "phat tiep").replace(/^tu (lui|toi) /, "tua $1 ")
+    .replace(/^quay lai doan vua roi$/, "tua lui 10 giay").replace(/^(?:hey )?timi (?:oi )?/, "")
+    .replace(/^(?:hay |lam on )/, "").replace(/(?: (?:giup|cho) (?:anh|em|toi|minh))?(?: (?:nhe|di|nha))?$/, ""));
   for (const [pattern, name] of actions) if (pattern.test(text)) return cmd(name);
   const page = text.match(/^(?:mo |ve |vao )?(trang chu|trang ca nhan|tai khoan|trang tim kiem)$/);
   if (page) return cmd("NAVIGATE", {
@@ -43,7 +55,16 @@ export function quickCommand(transcript) {
   return null;
 }
 
-function execute({ action, payload = {} }, navigate, video) {
+function statusReply(text, c) {
+  if (!c) return;
+  if (/\btap (may|bao nhieu)$/.test(text)) return "Bạn đang xem tập " + c.current_episode + ".";
+  if (/tap cuoi (roi )?(a|chua|khong)$/.test(text))
+    return c.current_episode >= c.total_episodes ? "Bạn đang ở tập cuối." : "Phim còn tập tiếp theo.";
+  if (/con (bao lau|bao nhieu phut)/.test(text) && c.video_duration)
+    return "Còn khoảng " + Math.ceil((c.video_duration - c.current_time) / 60) + " phút.";
+}
+
+async function execute({ action, payload = {} }, session, navigate, signal) {
   const name = action.slice("VOICE_CMD_".length);
   if (name === "NAVIGATE") {
     const search = payload.search_query ? "?q=" + encodeURIComponent(payload.search_query) : "";
@@ -54,38 +75,66 @@ function execute({ action, payload = {} }, navigate, video) {
     if (payload.ep) params.set("ep", payload.ep);
     if (payload.audio) params.set("audio", payload.audio);
     navigate("/watch/" + payload.id + (params.size ? "?" + params : ""));
+    const { context } = await waitForPlayer(p => p.context.movie_id === payload.id &&
+      (!payload.ep || p.context.current_episode === Number(payload.ep) ||
+        !p.episodes?.some(e => Number(e.episode) === Number(payload.ep))), signal);
+    if (payload.ep && Number(payload.ep) !== context.current_episode) throw Error("Phim chưa có tập đó.");
+    if (payload.audio && payload.audio !== context.audio_type) throw Error("Tập này chưa có bản tiếng đó.");
+    session.recent = [payload.id, ...(session.recent || [])].slice(0, 8);
   } else if (name === "SCROLL") {
     window.scrollBy({ top: window.innerHeight * (payload.direction === "UP" ? -0.7 : 0.7), behavior: "smooth" });
-  } else if (name === "REFRESH_DATA") {
-    window.dispatchEvent(new CustomEvent(action));
+  } else if (name === "DRAFT" || name === "CHOOSE") {
+    session.pending = { ...payload, path: window.location.href, until: Date.now() + 30000 };
   } else {
-    if (!video) return "Bạn cần mở phim trước nhé!";
-    if (name === "SEEK_TO") {
-      const time = payload.time ?? video.duration * payload.fraction;
-      if (!Number.isFinite(time)) return "Phim chưa sẵn sàng để tua.";
-      video.currentTime = time;
-    } else {
-      const event = { NEXT_EPISODE: "VOICE_CMD_NEXT_EP", PREV_EPISODE: "VOICE_CMD_PREV_EP" }[name] || action;
-      window.dispatchEvent(new CustomEvent(event, { detail: payload }));
-    }
+    return control(name, payload, signal);
   }
-  return replies[name];
 }
 
-export async function runCommand(text, history, navigate, signal) {
-  const video = window.location.pathname.startsWith("/watch/") && document.querySelector("video");
+async function confirm(text, session, navigate, signal) {
+  const pending = session.pending;
+  session.pending = null;
+  if (pending.path !== window.location.href || pending.until < Date.now()) return "Yêu cầu đã hết hạn.";
+  const yes = /^(?:co|ok|vang|dong y|dung roi|dang di|xac nhan|gui di)$/.test(text);
+  if (pending.choices) {
+    const n = selectIndex(text);
+    const choice = pending.choices[yes && pending.choices.length === 1 ? 0 : n];
+    if (!choice) return "Đã hủy chọn phim.";
+    await execute(cmd("NAVIGATE_TO_WATCH", choice), session, navigate, signal);
+    return "Đã mở phim.";
+  }
+  const c = playerState().context;
+  if (!yes || !session.userId || c?.movie_id !== pending.movieId) return "Đã hủy bình luận.";
+  const { default: service } = await import("./movie.service");
+  signal.throwIfAborted();
+  await service.postComment(pending.movieId, { content: pending.content, episodeId: c.current_episode });
+  window.dispatchEvent(new CustomEvent("VOICE_CMD_REFRESH_DATA"));
+  return "Đã đăng bình luận.";
+}
+
+export function selectIndex(text) {
+  const match = numbers(text).match(/^(?:(?:mo|xem|chon) )?(?:phim |bo )?(?:thu |so )?(\d+)(?: di)?$/);
+  return match ? Number(match[1]) - 1 : -1;
+}
+
+export async function runCommand(text, session, navigate, signal) {
+  const normalized = fold(text);
+  if (session.pending) return confirm(negative(text) ? "huy" : normalized, session, navigate, signal);
+  const comment = /^(?:binh luan|comment) /.test(normalized);
+  if (!comment && negative(text)) return "Dạ, em giữ nguyên.";
+  const context = { current_path: window.location.pathname, ...playerState().context, recent_ids: session.recent };
+  const question = !comment && statusReply(normalized, context.movie_id && context);
+  if (question) return question;
   const quick = quickCommand(text);
-  if (quick) return execute(quick, navigate, video) || "Dạ được ạ!";
-  const context = {
-    current_path: window.location.pathname,
-    is_video_playing: Boolean(video),
-    video_duration: Math.floor(video?.duration) || null,
-  };
+  if (quick) return (await execute(quick, session, navigate, signal)) || "Dạ được ạ!";
   const { data } = await http.post("/ai/command", {
-    transcript: text, context, history,
+    transcript: text, context, history: session.history,
   }, { signal, timeout: 30000, meta: { requiresAuth: true } });
   signal.throwIfAborted();
+  if (window.location.pathname !== context.current_path) return "Đã đổi trang, em hủy lệnh vừa rồi.";
   let reply = data.reply;
-  for (const item of data.commands || []) reply = execute(item, navigate, video) || reply;
+  for (const item of data.commands || []) {
+    reply = (await execute(item, session, navigate, signal)) || reply;
+    if (session.pending) break;
+  }
   return reply;
 }

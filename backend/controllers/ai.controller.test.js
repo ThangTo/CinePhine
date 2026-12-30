@@ -148,3 +148,26 @@ test('basic command bypasses LLM and speech synthesis', async () => {
   assert.equal(result.commands[0].payload.seconds, 30);
   assert.equal(result.audioUrl, undefined);
 });
+
+test('voice title parsing keeps episode and audio at either end', () => {
+  for (const text of ['Mở phim Trục Ngọc tập hai mươi mốt bản lồng tiếng.', 'Mở tập 21 Trục Ngọc lồng tiếng']) {
+    assert.deepEqual(getToolArguments(buildDeterministicVoiceToolCalls(text)[0]),
+      { movie_name: 'Trục Ngọc', episode_number: 21, audio_type: 'long-tieng' });
+  }
+});
+
+test('ambiguous voice titles ask instead of opening the first result', async t => {
+  t.mock.method(movieService, 'search', async () => ({ data: [
+    { id: '1', title: 'Dune', year: 1984 }, { id: '2', title: 'Dune', year: 2021 },
+  ] }));
+  const result = await executeDeterministicVoiceFallback('Mở phim Dune', null, {});
+  assert.equal(result.commands[0].action, 'VOICE_CMD_CHOOSE');
+  assert.equal(result.commands[0].payload.choices.length, 2);
+});
+
+test('comment tool only drafts, even with an authenticated user', async t => {
+  const id = '65abcdef0123456789abcdef';
+  t.mock.method(require('../models/movie.model'), 'findById', () => ({ lean: async () => ({ _id: id }) }));
+  const result = await executeDeterministicVoiceFallback('Bình luận Hay quá nhé!', { id }, { current_path: '/watch/' + id });
+  assert.deepEqual(result.commands, [{ action: 'VOICE_CMD_DRAFT', payload: { movieId: id, content: 'Hay quá nhé!' } }]);
+});

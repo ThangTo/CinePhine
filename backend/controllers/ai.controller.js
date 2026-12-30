@@ -1,8 +1,7 @@
 const { complete } = require('../services/llm');
 const Movie = require('../models/movie.model');
 const UserFavorite = require('../models/user_favorite.model');
-const Comment = require('../models/comment.model');
-const mongoose = require('mongoose');
+const { findTitle } = require('../services/timi.service');
 const { generateTtsAudio } = require('../utils/ttsUtils');
 const movieService = require('../services/movie.service');
 
@@ -117,8 +116,9 @@ LUÔN GỌI TOOL để thao tác. Có thể gọi NỀU context phù hợp.
 
 [CONTEXT HIỆN TẠI TỪ GIAO DIỆN NGƯỜI DÙNG]
 - URL hiện tại: ${context?.current_path || 'Không rõ'}
-- Đang phát video/Có phim trên màn hình: ${context?.is_video_playing ? 'CÓ' : 'KHÔNG'}
+- Đang phát video/Có phim trên màn hình: ${(context?.has_video ?? context?.is_video_playing) ? 'CÓ' : 'KHÔNG'}
 - Thời lượng video hiện tại (giây): ${context?.video_duration || 'Không rõ'}
+- Phim và trình phát: ${JSON.stringify({ phim: context?.movie_name, tap: context?.current_episode, tong: context?.total_episodes, tieng: context?.audio_type, ban: context?.available_audio, giay: context?.current_time, dangPhat: context?.is_video_playing, dangTai: context?.is_buffering, amLuong: context?.volume, tatTieng: context?.is_muted, toanManHinh: context?.is_fullscreen }).slice(0, 600)}
 - Trạng thái đăng nhập: ${user ? `ĐÃ ĐĂNG NHẬP (ID: ${user.id})` : 'CHƯA ĐĂNG NHẬP'}
 
 [QUY TẮC CỨNG]
@@ -127,7 +127,7 @@ LUÔN GỌI TOOL để thao tác. Có thể gọi NỀU context phù hợp.
 3. NẾU người dùng yêu cầu Thích/Bình luận mà KHÔNG PHẢI trang xem phim -> chỉ nói "Bạn cần mở một bộ phim để tương tác!".
 4. LỖI NHẬN DIỆN GIỌNG NÓI: Đầu vào của người dùng là từ micro chuyển thành văn bản, nên THƯỜNG XUYÊN CÓ lỗi chính tả âm thanh/sai dấu. Ví dụ: "Dựng phim" hay "Dừng phin" = "Dừng phim" (PAUSE), "Bặc" hay "Bậc" = "Bật" (PLAY), "Tu đi" = "Tua đi" (SEEK_VIDEO). BẠN PHẢI TỰ ĐỘNG SỬA LỖI, thông cảm và ĐOÁN Ý ĐỊNH dựa theo ngữ cảnh xem phim. Tuyệt đối không từ chối ví dụ như "Tôi không hiểu dựng phim là gì", hãy tự hiểu đó là "Dừng phim" và gọi tool ngay lập tức!
 5. BẮT BUỘC: KHÔNG BAO GIỜ được để trống câu trả lời. Luôn phải trả lời một câu ngắn gọn thân thiện như người thật. NÓI RÕ RÀNG bạn sắp làm gì.
-6. KHI BÌNH LUẬN: Nếu người dùng nói "bình luận phim hay quá" hoặc câu tương tự, hãy gọi interact_current_movie với action=COMMENT và comment_text chính là nội dung người dùng muốn gửi (ví dụ: "Phim hay quá!"). KHÔNG BAO GIỜ hỏi lại "Bạn muốn bình luận gì?", hãy tự trích nội dung và gửi luôn!
+6. Bình luận chỉ là bản nháp. Giữ nguyên lời người dùng để họ xác nhận trước khi đăng.
 7. KHI MỞ PHIM KÈM TẬP: Nếu người dùng nói "mở tập 10 lồng tiếng phim X", gọi play_specific_movie với movie_name, episode_number=10, audio_type="long-tieng".
 `;
 
@@ -248,25 +248,32 @@ function findAudioHint(tokens) {
 }
 
 function parseOpenMovieCommand(originalTokens, normalizedTokens, startIndex) {
-  let index = startIndex;
   const args = {};
-
-  if (normalizedTokens[index] === 'tap' && /^\d+$/.test(normalizedTokens[index + 1] || '')) {
-    args.episode_number = Number(normalizedTokens[index + 1]);
-    index += 2;
+  const words = originalTokens.slice(startIndex);
+  const tokens = normalizedTokens.slice(startIndex);
+  const strip = (i, count) => {
+    words.splice(i, count);
+    tokens.splice(i, count);
+  };
+  const episode = tokens.indexOf('tap');
+  if (episode !== -1 && parseNumberAt(tokens, episode + 1)) {
+    const count = tokens[episode + 2] === 'muoi' ? 2 : 1;
+    const unit = tokens[episode + count] === 'muoi' && parseNumberAt(tokens, episode + count + 1) < 10
+      ? parseNumberAt(tokens, episode + count + 1) : null;
+    args.episode_number = parseNumberAt(tokens, episode + 1) * (count === 2 ? 10 : 1) + (unit || 0);
+    strip(episode, count + 1 + (unit ? 1 : 0));
   }
-
-  const audioHint = parseAudioHint(normalizedTokens, index);
-  if (audioHint.audioType) {
-    args.audio_type = audioHint.audioType;
-    index = audioHint.nextIndex;
+  for (let i = 0; i < tokens.length; i++) {
+    const hint = parseAudioHint(tokens, i);
+    if (hint.audioType && (i === 0 || hint.nextIndex === tokens.length)) {
+      args.audio_type = hint.audioType;
+      const from = tokens[i - 1] === 'ban' ? i - 1 : i;
+      strip(from, hint.nextIndex - from);
+      break;
+    }
   }
-
-  if (normalizedTokens[index] === 'phim') {
-    index += 1;
-  }
-
-  const movieName = cleanMovieQueryFromTokens(originalTokens.slice(index));
+  if (tokens[0] === 'phim') strip(0, 1);
+  const movieName = cleanMovieQueryFromTokens(words);
   if (!movieName) return null;
 
   const normalizedMovieName = normalizeVoiceText(movieName);
@@ -463,7 +470,7 @@ function buildDeterministicVoiceToolCalls(transcript) {
   ]);
 
   if (commentStart !== -1) {
-    const commentText = cleanMovieQueryFromTokens(originalTokens.slice(commentStart));
+    const commentText = originalTokens.slice(commentStart).join(' ').slice(0, 500);
     return [createDeterministicToolCall('interact_current_movie', {
       action: 'COMMENT',
       ...(commentText ? { comment_text: commentText } : {}),
@@ -638,11 +645,13 @@ async function executeToolCalls(toolCalls, user, context) {
     let args;
     try { args = typeof argsStr === 'string' ? JSON.parse(argsStr) : argsStr; } catch { continue; }
 
+    if (!args || typeof args !== 'object') continue;
     switch (name) {
       case 'control_player':
-        if (!context.is_video_playing) {
+        if (!(context.has_video ?? context.is_video_playing)) {
           directReply = "Bạn đang không xem phim nào cả, hãy mở một phim trước nhé!";
         } else {
+          if (!TOOLS[0].function.parameters.properties.action.enum.includes(args.action)) continue;
           commands.push({ action: `VOICE_CMD_${args.action}`, payload: args });
           // Câu trả lời tuỳ chỉnh nâng cao
           if (args.action === 'CHANGE_EPISODE') directReply = `Dạ em chuyển sang tập ${args.episode_number} ngay cho bạn!`;
@@ -655,7 +664,7 @@ async function executeToolCalls(toolCalls, user, context) {
         break;
 
       case 'seek_video':
-        if (!context.is_video_playing) {
+        if (!(context.has_video ?? context.is_video_playing)) {
           directReply = "Không có phim nào đang chiếu để tua bạn ơi!";
         } else {
           let seekSeconds = args.seconds || 0;
@@ -686,30 +695,12 @@ async function executeToolCalls(toolCalls, user, context) {
         commands.push({ action: 'VOICE_CMD_SCROLL', payload: { direction: args.direction } });
         break;
 
-      case 'play_specific_movie':
-        try {
-          // Gọi movieService để áp dụng text search / fuzzy search linh hoạt
-          const searchResult = await movieService.search(args.movie_name, { limit: 1 });
-          const movie = searchResult.data && searchResult.data.length > 0 ? searchResult.data[0] : null;
-
-          if (movie) {
-            const payload = { id: movie.id || movie._id.toString() };
-            // Kèm tập + audio nếu có
-            if (args.episode_number) payload.ep = args.episode_number;
-            if (args.audio_type) payload.audio = args.audio_type;
-            commands.push({ action: 'VOICE_CMD_NAVIGATE_TO_WATCH', payload });
-            let replyParts = `Dạ em mở phim ${movie.name}`;
-            if (args.episode_number) replyParts += ` tập ${args.episode_number}`;
-            if (args.audio_type) {
-              const audioLabel = args.audio_type === 'vietsub' ? 'phụ đề' : (args.audio_type === 'thuyet-minh' ? 'thuyết minh' : 'lồng tiếng');
-              replyParts += ` ${audioLabel}`;
-            }
-            directReply = replyParts + ' ngay đây!';
-          } else {
-            directReply = `Tiếc quá, rạp em không có phim "${args.movie_name}" rồi.`;
-          }
-        } catch (e) { console.error('DB Error play_specific_movie:', e); }
+      case 'play_specific_movie': {
+        const match = await findTitle(args, context);
+        if (match.command) commands.push(match.command);
+        directReply = match.directReply;
         break;
+      }
 
       case 'interact_current_movie': {
         if (!user) {
@@ -719,7 +710,7 @@ async function executeToolCalls(toolCalls, user, context) {
         
         // Fix: route là /watch/:id (ObjectId), không phải /watching/:slug
         let movieId = null;
-        const matchId = context.current_path.match(/\/watch\/([a-fA-F0-9]{24})/);
+        const matchId = String(context.current_path || '').match(/\/watch\/([a-fA-F0-9]{24})/);
         if (matchId) movieId = matchId[1];
 
         if (!movieId) {
@@ -739,11 +730,13 @@ async function executeToolCalls(toolCalls, user, context) {
             }
             directReply = "Đã lưu phim vào danh sách yêu thích nha!";
           } else if (args.action === 'COMMENT') {
-            // Auto-comment: nếu LLM bỏ trống comment_text, lấy luôn nội dung transcript gốc
-            const commentContent = args.comment_text || context._transcript || 'Hay quá!';
-            await Comment.create({ userId: user.id, movieId: movie._id, content: commentContent });
-            directReply = `Đã gửi bình luận "${commentContent}" của bạn!`;
-            commands.push({ action: 'VOICE_CMD_REFRESH_DATA' });
+            const content = String(args.comment_text || '').trim().slice(0, 500);
+            if (!content) {
+              directReply = 'Bạn muốn bình luận gì?';
+              break;
+            }
+            commands.push({ action: 'VOICE_CMD_DRAFT', payload: { movieId, content } });
+            directReply = 'Đăng bình luận “' + content + '” nhé?';
           }
         } catch (e) { console.error('DB Error interact:', e); directReply = "Lỗi khi xử lý dữ liệu ạ."; }
         break;
@@ -772,12 +765,12 @@ const processVoiceCommand = async (req, res) => {
     }
     context._transcript = transcript.trim();
     const normalized = normalizeVoiceText(transcript);
-    if (/^(?:dung co|khong|thoi dung)\b/.test(normalized) || /(?:^|\s)đừng\s/iu.test(transcript)) {
+    if (!/^(?:bình luận|comment)\s/iu.test(transcript.trim()) && (/^(?:dung co|khong|thoi dung)\b/.test(normalized) || /(?:^|\s)đừng(?:\s|$)/iu.test(transcript))) {
       return res.json({ success: false, commands: [], reply: 'Dạ, em giữ nguyên.' });
     }
     const simple = /^(?:(?:hey )?timi )?(?:hay )?(?:mo|xem|tim|bat|dung|tua|chuyen|doi|cuon|tat|tang|giam|ve|phat|tap|thich|binh luan)\b/.test(normalized)
       && !/\b(?:roi|va|sau do|hay la|khong|goi y)\b|[?]/.test(normalized);
-    if (simple) {
+    if (simple || /^(?:binh luan|comment) /.test(normalized)) {
       const matched = await executeDeterministicVoiceFallback(transcript, user, context);
       if (matched) return res.json({ success: true, commands: matched.commands, reply: matched.directReply || 'Dạ được ạ!' });
     }

@@ -118,6 +118,15 @@ const VoiceIndicator = () => {
     );
   }
 
+  if (lastTranscript) {
+    return (
+      <div role="status" style={safeFloatingStyle}
+        className="fixed z-[10000001] max-w-[min(90vw,28rem)] rounded-2xl bg-bgColor2/95 px-5 py-3 text-white text-sm">
+        {lastTranscript}
+      </div>
+    );
+  }
+
   // 5. Trạng thái: Bình thường (lắng nghe Wake Word)
   if (isListeningWake) {
     return (

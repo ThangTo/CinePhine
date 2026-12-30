@@ -44,6 +44,7 @@ const WatchPage = () => {
   }, [id, episodeParam, audioType]);
 
   useEffect(() => {
+    let active = true;
     const load = async () => {
       setLoading(true);
       try {
@@ -51,6 +52,7 @@ const WatchPage = () => {
         // Handle response format: could be direct object/array or wrapped in { data }
         const baseMovie = m?.data || m;
         const enrichedMovie = await enrichMovieWithSeriesParts(baseMovie);
+        if (!active) return;
         setMovie(enrichedMovie);
         const episodesData = eps?.data || eps || [];
         const normalizedEpisodes = Array.isArray(episodesData) ? episodesData : [];
@@ -70,10 +72,11 @@ const WatchPage = () => {
       } catch (error) {
         console.error("Error loading movie:", error);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
     load();
+    return () => { active = false; };
   }, [id, audioParam]);
 
   // Chỉ tăng view khi user thực sự ấn Play (callback từ VideoPlayer)
@@ -180,6 +183,7 @@ const WatchPage = () => {
               episode={currentEpisode}
               onEpisodeChange={handleEpisodeChange}
               totalEpisodes={totalPlayableEpisodes}
+              episodes={episodes}
               audioType={audioType}
               onAudioTypeChange={setAudioType}
               resumeTime={startFromBeginning ? 0 : resumeTime}
