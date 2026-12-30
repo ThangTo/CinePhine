@@ -169,8 +169,12 @@ async function runAgent({ userId = null, message, metadata = {}, sessionId, atta
   let answer = '';
   let ui = { movies: [], actions: [], suggestions: [] };
   try {
-    const first = await llmComplete({ scope: 'CHATBOT', messages, tools: TOOLS, tool_choice: 'auto', temperature: 0.4 });
-    const calls = (first.toolCalls || []).slice(0, MAX_TOOL_CALLS);
+    const tools = deps.voice ? TOOLS.filter(tool => tool.function.name !== 'update_memory' &&
+      (deps.allowWatchlist || tool.function.name !== 'add_to_watchlist')) : TOOLS;
+    const first = await llmComplete({ scope: 'CHATBOT', messages, tools, tool_choice: 'auto', temperature: 0.4 });
+    const calls = (first.toolCalls || [])
+      .filter(call => !deps.voice || tools.some(tool => tool.function.name === call.function?.name))
+      .slice(0, MAX_TOOL_CALLS);
 
     if (!calls.length) {
       answer = (first.content || '').trim();

@@ -56,4 +56,72 @@ async function findTitle(args, context) {
   };
 }
 
-module.exports = { findTitle };
+
+const { runAgent } = require('./chat');
+const { executeTool } = require('./chat/tools');
+const userService = require('./user.service');
+const voices = { 'long tieng': 'long-tieng', 'thuyet minh': 'thuyet-minh', vietsub: 'vietsub', 'phu de': 'vietsub' };
+const preferencePrefix = 'Ưu tiên âm thanh: ';
+
+function preferredAudio(user) {
+  const note = user?.chatMemory?.slice().reverse().find(item => item.startsWith(preferencePrefix));
+  return note && voices[fold(note.slice(preferencePrefix.length))];
+}
+
+function voiceReply(reply, commands = []) {
+  return { success: true, reply, commands };
+}
+
+async function resume(user, yesterday) {
+  if (!user?.id) return voiceReply('Bạn cần đăng nhập để xem tiếp phim.');
+  const { data } = await userService.getContinueWatching(user.id, { limit: 30 });
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+  const target = date.format(Date.now() - 86400000);
+  const item = data.find(row => row.movieId?.id && (!yesterday ||
+    (row.lastWatchedAt && date.format(new Date(row.lastWatchedAt)) === target)));
+  if (!item) return voiceReply('Em chưa tìm thấy phim đang xem dở.');
+  return voiceReply('Em mở tiếp ' + item.movieId.title + '.', [{
+    action: 'VOICE_CMD_NAVIGATE_TO_WATCH',
+    payload: { id: item.movieId.id, ep: item.episodeId?.episodeId || 1,
+      audio: item.episodeId?.audioType, resume: item.watchTime || 0 },
+  }]);
+}
+
+async function conversation(text, context, history, user) {
+  const normalized = fold(text).replace(/[.,!?]+$/g, '');
+  const preference = normalized.match(/^(?:(?:anh|em|toi|minh) )?(?:thich|uu tien|nho|ghi nho|hay nho|tu nay|luon)(?: .*?)? (long tieng|thuyet minh|vietsub|phu de)(?: hon| nhe)?$/);
+  if (preference && !/\b(?:khong|dung|bo)\b/.test(normalized)) {
+    if (!user?.id) return voiceReply('Bạn đăng nhập để em ghi nhớ sở thích nhé.');
+    const label = { 'long-tieng': 'lồng tiếng', 'thuyet-minh': 'thuyết minh', vietsub: 'Vietsub' }[voices[preference[1]]];
+    const out = await executeTool('update_memory', { action: 'add', note: preferencePrefix + label }, { userId: user.id });
+    return voiceReply(out.result.ok ? 'Em sẽ ưu tiên bản ' + label + '.' : 'Em chưa lưu được sở thích.');
+  }
+  if (/^(?:mo|xem|phat|cho .* xem) (?:tiep (?:bo|phim)|.*(?:hom qua|dang xem do|xem do|xem gan nhat))/.test(normalized)) {
+    return resume(user, normalized.includes('hom qua'));
+  }
+  const add = /^(?:them|luu|bo sung) .*xem sau/.test(normalized);
+  if (!add && !context.chat_followup && !/\b(goi y|de xuat|tu van|chon giup|hop gu|dien vien|dao dien|the loai|xem gi|phim gi|lich su xem|danh sach xem sau|phim yeu thich|nap xu|cinephine|khac di|phim tuong tu|thong tin phim|phim nao|tim cho|tim giup|lam sao|huong dan)\b/.test(normalized)
+    && !/^(?:tim |cho .* )?phim .*\b(hai|han quoc|tinh cam|hanh dong|phut|kinh di|nam nay|moi)\b/.test(normalized)) return null;
+
+  // Voice turns share the catalogue tools and profile, but never append to a text chat.
+  const session = {
+    messages: history,
+    shownMovieIds: Array.isArray(context.shown_ids) ? context.shown_ids.filter(id => /^[a-f0-9]{24}$/i.test(id)).slice(-30) : [],
+    addMessage() {},
+  };
+  const result = await runAgent({
+    userId: user?.id || null, message: text, metadata: { page: context.current_path, movieId: context.movie_id },
+    deps: { chatModel: { findOrCreateSession: async () => session }, voice: true, allowWatchlist: add },
+  });
+  const movies = result.movies.slice(0, 3).map(({ id, title }) => ({ id, title }));
+  const open = result.actions.find(a => a.type === 'navigate' && /^\/(?:watch|movie)\/[a-f0-9]{24}$/i.test(a.path));
+  if (open && movies.some(m => open.path.endsWith('/' + m.id))) {
+    return voiceReply('Em mở phim ngay.', [{ action: 'VOICE_CMD_NAVIGATE_TO_WATCH', payload: { id: open.path.split('/').pop() } }]);
+  }
+  const answer = result.answer.replace(/[*#_]/g, '').slice(0, 420);
+  const listing = movies.length && !add && !/\b(thong tin|dien vien|noi dung|dao dien)\b/.test(normalized);
+  const reply = listing ? 'Em gợi ý ' + movies.map(m => m.title).join(', ') + '. Bạn chọn phim thứ mấy?' : answer;
+  return { ...voiceReply(reply), chat: true, movies };
+}
+
+module.exports = { findTitle, conversation, preferredAudio };

@@ -171,3 +171,22 @@ test('comment tool only drafts, even with an authenticated user', async t => {
   const result = await executeDeterministicVoiceFallback('Bình luận Hay quá nhé!', { id }, { current_path: '/watch/' + id });
   assert.deepEqual(result.commands, [{ action: 'VOICE_CMD_DRAFT', payload: { movieId: id, content: 'Hay quá nhé!' } }]);
 });
+
+test('resume respects the owner, episode, audio and progress and handles empty history', async t => {
+  const { conversation } = require('../services/timi.service');
+  const users = require('../services/user.service');
+  const get = t.mock.method(users, 'getContinueWatching', async id => ({
+    data: id === 'a' ? [{ movieId: { id: 'film', title: 'Dune' }, episodeId: { episodeId: 4, audioType: 'vietsub' }, watchTime: 97 }] : [],
+  }));
+  const say = user => conversation('Mở tiếp bộ phim đang xem dở', {}, [], user);
+  assert.match((await say(null)).reply, /đăng nhập/);
+  assert.equal(get.mock.callCount(), 0);
+  assert.deepEqual((await say({ id: 'a' })).commands[0].payload, { id: 'film', ep: 4, audio: 'vietsub', resume: 97 });
+  assert.equal((await say({ id: 'b' })).commands.length, 0);
+});
+
+test('latest explicit audio memory wins', () => {
+  const { preferredAudio } = require('../services/timi.service');
+  assert.equal(preferredAudio({ chatMemory: ['Ưu tiên âm thanh: Vietsub', 'Ưu tiên âm thanh: lồng tiếng'] }), 'long-tieng');
+  assert.equal(preferredAudio(null), undefined);
+});

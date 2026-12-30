@@ -1,3 +1,4 @@
+import { checkActive } from "./timiSpeech";
 import http from "../lib/axios";
 import { control, playerState, waitForPlayer } from "./timiPlayer";
 
@@ -65,6 +66,7 @@ function statusReply(text, c) {
 }
 
 async function execute({ action, payload = {} }, session, navigate, signal) {
+  checkActive(signal);
   const name = action.slice("VOICE_CMD_".length);
   if (name === "NAVIGATE") {
     const search = payload.search_query ? "?q=" + encodeURIComponent(payload.search_query) : "";
@@ -72,20 +74,37 @@ async function execute({ action, payload = {} }, session, navigate, signal) {
     if (typeof url === "string") navigate(url);
   } else if (name === "NAVIGATE_TO_WATCH" && /^[a-f\d]{24}$/i.test(payload.id)) {
     const params = new URLSearchParams();
-    if (payload.ep) params.set("ep", payload.ep);
-    if (payload.audio) params.set("audio", payload.audio);
-    navigate("/watch/" + payload.id + (params.size ? "?" + params : ""));
-    const { context } = await waitForPlayer(p => p.context.movie_id === payload.id &&
-      (!payload.ep || p.context.current_episode === Number(payload.ep) ||
-        !p.episodes?.some(e => Number(e.episode) === Number(payload.ep))), signal);
-    if (payload.ep && Number(payload.ep) !== context.current_episode) throw Error("Phim chưa có tập đó.");
-    if (payload.audio && payload.audio !== context.audio_type) throw Error("Tập này chưa có bản tiếng đó.");
+    const target = Number(payload.ep || 1);
+    if (payload.ep) params.set("ep", target);
+    let audio = payload.audio || session.preferredAudio;
+    if (audio || payload.ep) {
+      const { fetchEpisodes } = await import("./movie.service");
+      const episodes = await fetchEpisodes(payload.id);
+      checkActive(signal);
+      const variants = episodes.filter(ep => (Number(ep.episode ?? ep.episodeId) || 1) === target);
+      if (!variants.length) throw Error("Phim chưa có tập đó.");
+      if (!variants.some(ep => ep.audioType === audio)) {
+        if (payload.audio && payload.resume == null) throw Error("Tập này chưa có bản tiếng đó.");
+        audio = null;
+      }
+    }
+    if (audio) params.set("audio", audio);
+    navigate("/watch/" + payload.id + (params.size ? "?" + params : ""),
+      { state: { resumeTime: payload.resume ?? null } });
+    await waitForPlayer(p => p.context.movie_id === payload.id && p.context.current_episode === target &&
+      (!audio || p.context.audio_type === audio), signal);
     session.recent = [payload.id, ...(session.recent || [])].slice(0, 8);
   } else if (name === "SCROLL") {
     window.scrollBy({ top: window.innerHeight * (payload.direction === "UP" ? -0.7 : 0.7), behavior: "smooth" });
   } else if (name === "DRAFT" || name === "CHOOSE") {
     session.pending = { ...payload, path: window.location.href, until: Date.now() + 30000 };
   } else {
+    if (session.sequence && ["SEEK", "SEEK_TO", "PLAY"].includes(name)) {
+      const before = playerState().context;
+      if (!before) throw Error("Bạn cần mở phim trước nhé.");
+      await waitForPlayer(({ video, context }) => context.movie_id === before.movie_id &&
+        context.current_episode === before.current_episode && video?.readyState >= 1, signal);
+    }
     return control(name, payload, signal);
   }
 }
@@ -105,7 +124,7 @@ async function confirm(text, session, navigate, signal) {
   const c = playerState().context;
   if (!yes || !session.userId || c?.movie_id !== pending.movieId) return "Đã hủy bình luận.";
   const { default: service } = await import("./movie.service");
-  signal.throwIfAborted();
+  checkActive(signal);
   await service.postComment(pending.movieId, { content: pending.content, episodeId: c.current_episode });
   window.dispatchEvent(new CustomEvent("VOICE_CMD_REFRESH_DATA"));
   return "Đã đăng bình luận.";
@@ -116,25 +135,72 @@ export function selectIndex(text) {
   return match ? Number(match[1]) - 1 : -1;
 }
 
-export async function runCommand(text, session, navigate, signal) {
+async function single(text, session, navigate, signal) {
   const normalized = fold(text);
-  if (session.pending) return confirm(negative(text) ? "huy" : normalized, session, navigate, signal);
+  const index = selectIndex(normalized);
+  if (session.choices?.length && index >= 0 && session.choiceUntil > Date.now()) {
+    const choice = session.choices[index];
+    if (!choice) throw Error("Số thứ tự này chưa có trong danh sách.");
+    await execute(cmd("NAVIGATE_TO_WATCH", choice), session, navigate, signal);
+    session.choices = [];
+    session.chat = false;
+    return "Đã mở phim.";
+  }
   const comment = /^(?:binh luan|comment) /.test(normalized);
-  if (!comment && negative(text)) return "Dạ, em giữ nguyên.";
-  const context = { current_path: window.location.pathname, ...playerState().context, recent_ids: session.recent };
+  const context = {
+    current_path: window.location.pathname, ...playerState().context, recent_ids: session.recent,
+    chat_followup: session.chat && session.followUp, shown_ids: session.shown,
+  };
   const question = !comment && statusReply(normalized, context.movie_id && context);
   if (question) return question;
   const quick = quickCommand(text);
   if (quick) return (await execute(quick, session, navigate, signal)) || "Dạ được ạ!";
+  const path = window.location.href;
   const { data } = await http.post("/ai/command", {
     transcript: text, context, history: session.history,
   }, { signal, timeout: 30000, meta: { requiresAuth: true } });
-  signal.throwIfAborted();
-  if (window.location.pathname !== context.current_path) return "Đã đổi trang, em hủy lệnh vừa rồi.";
+  checkActive(signal);
+  if (window.location.href !== path) throw Error("Đã đổi trang, em hủy lệnh vừa rồi.");
+  session.preferredAudio = data.preferredAudio || session.preferredAudio;
+  session.chat = !!data.chat;
+  if (data.movies?.length) {
+    session.choices = data.movies;
+    session.choiceUntil = Date.now() + 120000;
+    session.shown = [...(session.shown || []), ...data.movies.map(m => m.id)].slice(-30);
+  }
+  if (!data.success && session.sequence) throw Error(data.reply);
   let reply = data.reply;
+  if (data.commands?.length > 1) session.sequence = true;
   for (const item of data.commands || []) {
     reply = (await execute(item, session, navigate, signal)) || reply;
     if (session.pending) break;
+  }
+  return reply;
+}
+
+export function splitCommands(text) {
+  if (/^(?:binh luan|comment) /.test(fold(text))) return [text];
+  // Split only before another control to preserve film titles containing "và".
+  return text.split(/(?:[,;]\s*(?:(?:rồi|sau đó|và)\s+)?|\s+(?:rồi|sau đó|và|tiếp đến)\s+)(?=(?:chuyển|đổi|tua|tăng|giảm|tắt|bật|dừng|phát|mở toàn|toàn màn|cuộn|kéo)\s)/iu)
+    .map(s => s.trim()).filter(Boolean);
+}
+
+export async function runCommand(text, session, navigate, signal) {
+  const normalized = fold(text);
+  if (session.pending) return confirm(negative(text) ? "huy" : normalized, session, navigate, signal);
+  if (/^(?:thoi|huy|thoi nhe|khong|bo qua|dung lai timi)$/.test(normalized)) {
+    session.chat = false;
+    return "Dạ, em dừng ở đây.";
+  }
+  if (!/^(?:binh luan|comment) /.test(normalized) && negative(text)) return "Dạ, em giữ nguyên.";
+  const parts = splitCommands(text);
+  if (parts.length > 6) return "Bạn chia thành ít lệnh hơn nhé.";
+  session.sequence = parts.length > 1;
+  let reply;
+  for (const part of parts) {
+    checkActive(signal);
+    reply = await single(part, session, navigate, signal);
+    if (session.pending || reply?.endsWith("?")) break;
   }
   return reply;
 }

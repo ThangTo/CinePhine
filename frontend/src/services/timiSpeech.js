@@ -1,3 +1,7 @@
+export function checkActive(signal) {
+  if (signal.aborted) throw new DOMException("Cancelled", "AbortError");
+}
+
 const base = process.env.REACT_APP_TIMI_ASR_BASE ||
   "https://raw.githubusercontent.com/dkaraush/tinyasr/c2e03f26442ab2e4b9e14c3919a85eede2f86d84";
 const assets = (process.env.PUBLIC_URL || "") + "/timi/";
@@ -46,7 +50,7 @@ async function record(ctx, signal, timeout) {
   });
   let source, mic;
   try {
-    signal.throwIfAborted();
+    checkActive(signal);
     if (ctx.state !== "running") throw Error("audio-locked");
     source = ctx.createMediaStreamSource(stream);
     mic = new AudioWorkletNode(ctx, "timi-mic");
@@ -71,7 +75,7 @@ async function record(ctx, signal, timeout) {
       };
       source.connect(mic);
     });
-    signal.throwIfAborted();
+    checkActive(signal);
     return samples.slice(0, length);
   } finally {
     stream.getTracks().forEach(t => t.stop());
@@ -89,7 +93,7 @@ export function createSpeech(ctx, signal, progress) {
   signal.addEventListener("abort", () => worker?.terminate(), { once: true });
 
   function request(data, timeout) {
-    signal.throwIfAborted();
+    checkActive(signal);
     return new Promise((resolve, reject) => {
       const abort = () => finish("aborted");
       const timer = setTimeout(() => finish("timeout"), timeout);
@@ -120,7 +124,7 @@ export function createSpeech(ctx, signal, progress) {
     try {
       worklet ||= ctx.audioWorklet.addModule(assets + "mic.js");
       await worklet;
-      signal.throwIfAborted();
+      checkActive(signal);
       worker = new Worker(assets + "asr.js");
       await request({ base: base.replace(/\/$/, "") }, 120000);
       loaded = true;

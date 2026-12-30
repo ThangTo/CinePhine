@@ -1,3 +1,4 @@
+import { checkActive } from "./timiSpeech";
 import { getEpisodeNumber } from "utils/episodeSelection";
 import replies from "./timiReplies.json";
 
@@ -10,7 +11,7 @@ export function playerState() {
 export async function waitForPlayer(predicate, signal, timeout = 10000) {
   const end = Date.now() + timeout;
   do {
-    signal.throwIfAborted();
+    checkActive(signal);
     const player = playerState();
     if (player.context && predicate(player)) return player;
     await new Promise(resolve => setTimeout(resolve, 80));

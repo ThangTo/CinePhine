@@ -1,7 +1,7 @@
 const { complete } = require('../services/llm');
 const Movie = require('../models/movie.model');
 const UserFavorite = require('../models/user_favorite.model');
-const { findTitle } = require('../services/timi.service');
+const { findTitle, conversation, preferredAudio } = require('../services/timi.service');
 const { generateTtsAudio } = require('../utils/ttsUtils');
 const movieService = require('../services/movie.service');
 
@@ -768,25 +768,28 @@ const processVoiceCommand = async (req, res) => {
     if (!/^(?:bình luận|comment)\s/iu.test(transcript.trim()) && (/^(?:dung co|khong|thoi dung)\b/.test(normalized) || /(?:^|\s)đừng(?:\s|$)/iu.test(transcript))) {
       return res.json({ success: false, commands: [], reply: 'Dạ, em giữ nguyên.' });
     }
+    const safeHistory = Array.isArray(history) ? history.slice(-6).map(msg => ({
+      role: msg?.role === 'assistant' ? 'assistant' : 'user',
+      content: String(msg?.content || '').slice(0, 200),
+    })) : [];
+    const respond = data => res.json({ ...data, preferredAudio: preferredAudio(user) });
+    const comment = /^(?:binh luan|comment) /.test(normalized);
+    if (!comment) {
+      const answer = await conversation(transcript.trim(), context, safeHistory, user);
+      if (answer) return respond(answer);
+    }
     const simple = /^(?:(?:hey )?timi )?(?:hay )?(?:mo|xem|tim|bat|dung|tua|chuyen|doi|cuon|tat|tang|giam|ve|phat|tap|thich|binh luan)\b/.test(normalized)
       && !/\b(?:roi|va|sau do|hay la|khong|goi y)\b|[?]/.test(normalized);
     if (simple || /^(?:binh luan|comment) /.test(normalized)) {
       const matched = await executeDeterministicVoiceFallback(transcript, user, context);
-      if (matched) return res.json({ success: true, commands: matched.commands, reply: matched.directReply || 'Dạ được ạ!' });
+      if (matched) return respond({ success: true, commands: matched.commands, reply: matched.directReply || 'Dạ được ạ!' });
     }
 
     // Xây dựng messages[] có conversation history
     const messages = [
       { role: 'system', content: getSystemPrompt(context, user) },
     ];
-    // Chèn lịch sử hội thoại (tối đa 6 entries = 3 cặp user+assistant)
-    if (Array.isArray(history) && history.length > 0) {
-      const safeHistory = history.slice(-6).map(msg => ({
-        role: msg?.role === 'assistant' ? 'assistant' : 'user',
-        content: String(msg?.content || '').slice(0, 200), // Giới hạn độ dài
-      }));
-      messages.push(...safeHistory);
-    }
+    messages.push(...safeHistory);
     messages.push({ role: 'user', content: transcript.trim() });
 
     const result = await complete({
@@ -800,7 +803,7 @@ const processVoiceCommand = async (req, res) => {
     
     const { commands, directReply } = await executeToolCalls(result.toolCalls || [], user, context);
     const reply = directReply || result.content || (commands.length ? 'Dạ được ạ!' : 'Mình không hiểu ý bạn!');
-    return res.json({ success: commands.length > 0 || !!directReply, commands, reply });
+    return respond({ success: commands.length > 0 || !!directReply, commands, reply });
   } catch (err) {
     if (err.name === 'AbortError') return res.json({ success: false, commands: [], reply: 'Đường truyền đang bị nghẽn ạ.' });
     console.error('[Timi AI] Error:', err.message);

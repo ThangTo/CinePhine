@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { speak } from "services/timiAudio";
 import { runCommand } from "services/timiCommands";
 
-import { createSpeech } from "services/timiSpeech";
+import { checkActive, createSpeech } from "services/timiSpeech";
 
 const VoiceContext = createContext();
 
@@ -126,13 +126,14 @@ export const VoiceProvider = ({ children }) => {
       } catch (err) {
         reply = err.isAxiosError || !err.message?.endsWith(".") ? "Timi chưa thực hiện được lệnh này." : err.message;
       }
-      signal.throwIfAborted();
+      checkActive(signal);
       if (!reply) return;
       session.history = [...session.history, { role: "user", content: text },
         { role: "assistant", content: reply }].slice(-6);
       setLastTranscript(reply);
       setIsThinking(false);
-      await speak(reply, player.current, signal, Boolean(session.pending?.content));
+      await speak(reply, player.current, signal, Boolean(session.pending?.content || session.chat));
+      return Boolean(session.pending || reply.trim().endsWith("?"));
     }
 
     function stopWake() {
@@ -157,29 +158,36 @@ export const VoiceProvider = ({ children }) => {
       window.dispatchEvent(new CustomEvent("VOICE_CMD_DUCK_AUDIO"));
       try {
         await stopWake();
-        signal.throwIfAborted();
+        checkActive(signal);
         playTing();
         await new Promise(resolve => setTimeout(resolve, 300));
-        signal.throwIfAborted();
-        setIsListeningCommand(true);
-        const text = await engine.listen(setLastTranscript, COMMAND_TIMEOUT, () => {
+        checkActive(signal);
+        for (let round = 0; round < 5; round++) {
+          checkActive(signal);
+          session.followUp = round > 0;
+          if (round) window.dispatchEvent(new CustomEvent("VOICE_CMD_DUCK_AUDIO"));
+          setIsListeningCommand(true);
+          const text = await engine.listen(setLastTranscript, round ? 10000 : COMMAND_TIMEOUT, () => {
+            setIsListeningCommand(false);
+            setIsThinking(true);
+          });
+          checkActive(signal);
           setIsListeningCommand(false);
+          window.dispatchEvent(new CustomEvent("VOICE_CMD_RESTORE_AUDIO"));
+          if (!text) break;
           setIsThinking(true);
-        });
-        signal.throwIfAborted();
-        setIsListeningCommand(false);
-        window.dispatchEvent(new CustomEvent("VOICE_CMD_RESTORE_AUDIO"));
-        if (text) {
-          setIsThinking(true);
-          await command(text);
+          const listenAgain = await command(text);
+          if (!listenAgain) break;
+          await new Promise(resolve => setTimeout(resolve, 250));
         }
       } catch (e) {
-        report(e);
+        if (!(session.followUp && e.message === "no-speech")) report(e);
       } finally {
         if (!signal.aborted) {
           window.dispatchEvent(new CustomEvent("VOICE_CMD_RESTORE_AUDIO"));
           setIsListeningCommand(false);
           setIsThinking(false);
+          session.pending = null;
           setLastTranscript("");
           await new Promise(resolve => setTimeout(resolve, 400));
           busy = false;
@@ -196,10 +204,10 @@ export const VoiceProvider = ({ children }) => {
       engine = createSpeech(audio.current, signal, setSetupProgress);
       await import("@tensorflow/tfjs");
       const speechCommands = await import("@tensorflow-models/speech-commands");
-      signal.throwIfAborted();
+      checkActive(signal);
       const model = speechCommands.create("BROWSER_FFT", null, MODEL_URL + "model.json", MODEL_URL + "metadata.json");
       await Promise.all([model.ensureModelLoaded(), engine.prepare()]);
-      signal.throwIfAborted();
+      checkActive(signal);
       rec = model;
       setIsModelLoaded(true);
       await wake();
