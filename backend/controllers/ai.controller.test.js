@@ -140,3 +140,11 @@ test('buildDeterministicVoiceToolCalls covers current movie interactions', () =>
     comment_text: 'phim hay quá',
   });
 });
+
+test('basic command bypasses LLM and speech synthesis', async () => {
+  const { processVoiceCommand } = require('./ai.controller');
+  const body = { transcript: 'Tua 30 giây', context: { is_video_playing: true } };
+  const result = await processVoiceCommand({ body }, { json: x => x });
+  assert.equal(result.commands[0].payload.seconds, 30);
+  assert.equal(result.audioUrl, undefined);
+});

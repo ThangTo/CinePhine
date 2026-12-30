@@ -1,0 +1,14 @@
+{
+  "PLAY": "Dạ, em bật phim đây!",
+  "PAUSE": "Dạ, em dừng rồi ạ!",
+  "NEXT_EPISODE": "Dạ, em chuyển tập ngay!",
+  "PREV_EPISODE": "Dạ, em quay lại tập trước!",
+  "VOLUME_UP": "Dạ, em tăng âm lượng rồi!",
+  "VOLUME_DOWN": "Dạ, em giảm âm lượng rồi!",
+  "MAX_VOLUME": "Đã tăng âm lượng tối đa.",
+  "MUTE": "Dạ, em tắt tiếng rồi!",
+  "UNMUTE": "Dạ, em bật tiếng rồi!",
+  "SEEK": "Dạ, em tua ngay!",
+  "SEEK_TO": "Dạ, em tua ngay!",
+  "ERROR": "Em chưa nghe rõ, bạn nói lại nhé!"
+}

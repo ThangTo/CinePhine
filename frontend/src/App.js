@@ -67,7 +67,7 @@ function AppInner() {
   return (
     <>
       <CursorEffectsSlot activeEffectId={user?.cursorEffectId || "none"} />
-      <Router>
+      <>
         <ScrollToTop />
         <Suspense fallback={<RouteLoading />}>
           <Routes>
@@ -105,7 +105,7 @@ function AppInner() {
             />
           </Routes>
         </Suspense>
-      </Router>
+      </>
       <VoiceWidgets />
     </>
   );
@@ -118,15 +118,17 @@ function App() {
 
   return (
     <ErrorBoundary>
-      <VoiceProvider>
+      <Router>
         <ThemeProvider>
           <AuthProvider>
-            <NotificationProvider>
-              <AppInner />
-            </NotificationProvider>
+            <VoiceProvider>
+              <NotificationProvider>
+                <AppInner />
+              </NotificationProvider>
+            </VoiceProvider>
           </AuthProvider>
         </ThemeProvider>
-      </VoiceProvider>
+      </Router>
     </ErrorBoundary>
   );
 }

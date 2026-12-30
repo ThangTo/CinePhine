@@ -105,8 +105,8 @@ const CommentsSection = ({ movie, episodeId = null, className = "" }) => {
 
   // Fetch comments if not provided in movie prop
   useEffect(() => {
-    const fetchComments = async () => {
-      if (!movie?.id || movie.comments) return;
+    const fetchComments = async (refresh) => {
+      if (!movie?.id || (!refresh && movie.comments)) return;
       try {
         const response = await movieService.getComments(movie.id);
         const commentsData = response.data || [];
@@ -121,6 +121,8 @@ const CommentsSection = ({ movie, episodeId = null, className = "" }) => {
       }
     };
     fetchComments();
+    window.addEventListener("VOICE_CMD_REFRESH_DATA", fetchComments);
+    return () => window.removeEventListener("VOICE_CMD_REFRESH_DATA", fetchComments);
   }, [movie, user]);
 
   // Fetch ratings when switching to ratings view
