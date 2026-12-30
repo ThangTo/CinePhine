@@ -10,6 +10,7 @@ const VoiceIndicator = () => {
   const {
     isEnabled,
     isModelLoaded,
+    setupProgress,
     isListeningWake,
     isListeningCommand,
     isThinking,
@@ -26,6 +27,19 @@ const VoiceIndicator = () => {
 
   // Không hiện gì nếu Timi đã tắt
   if (!isEnabled) return null;
+
+  if (setupProgress != null) {
+    return (
+      <div role="status" style={safeFloatingStyle}
+        className="fixed z-[10000001] max-w-[90vw] rounded-2xl bg-bgColor2/95 border border-primaryColor/30 px-5 py-3 text-sm text-gray-100">
+        Đang thiết lập nhận diện giọng nói cho Timi
+        <div className="mt-2 flex items-center gap-3">
+          <progress className="flex-1 h-2 accent-primaryColor" value={setupProgress} max="100" />
+          <span className="tabular-nums">{setupProgress}%</span>
+        </div>
+      </div>
+    );
+  }
 
   // 1. Trạng thái: Đang tải model
   if (!isModelLoaded && !voiceError) {

@@ -1,18 +1,14 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from "react";
 import http from "../lib/axios";
 
-// ====================================================================
-// HEY TIMI - VOICE ASSISTANT CONTEXT (v7 - WebSocket + Deepgram Streaming)
-// ====================================================================
+import { createSpeech } from "services/timiSpeech";
 
 const VoiceContext = createContext();
 
 const MODEL_URL = process.env.REACT_APP_MODEL_URL || "https://teachablemachine.withgoogle.com/models/EdvGvkVEl/";
 const WAKE_WORD_THRESHOLD = process.env.REACT_APP_WAKE_WORD_THRESHOLD || 0.85;
 const WAKE_WORD_LABEL = process.env.REACT_APP_WAKE_WORD_LABEL || "Class 2";
-const COMMAND_TIMEOUT = process.env.REACT_APP_COMMAND_TIMEOUT || 7000;
-const WAKE_COOLDOWN = process.env.REACT_APP_WAKE_COOLDOWN || 5000;
-const MAX_SPEECH_FAILURES = process.env.REACT_APP_MAX_SPEECH_FAILURES || 3;
+const COMMAND_TIMEOUT = Number(process.env.REACT_APP_COMMAND_TIMEOUT) || 7000;
 const LS_KEY_ENABLED = process.env.REACT_APP_LS_KEY_ENABLED || "timi_enabled";
 
 export const VoiceProvider = ({ children }) => {
@@ -30,45 +26,31 @@ export const VoiceProvider = ({ children }) => {
   const [voiceError, setVoiceError] = useState(null);
   const [isThinking, setIsThinking] = useState(false);
 
-  // Refs
-  const recognizerRef = useRef(null);
-  const speechRecRef = useRef(null);
-  const isProcessingRef = useRef(false);
-  const cooldownRef = useRef(false);
-  const speechFailCountRef = useRef(0);
-  const handleWakeWordRef = useRef(null);
+  const [setupProgress, setSetupProgress] = useState(null);
+  const audio = useRef(null);
+  const player = useRef(null);
+  const history = useRef([]);
 
-  // Conversation Memory: lưu tối đa 6 tin nhắn gần nhất (3 cặp user+assistant)
-  const conversationHistoryRef = useRef([]);
-
-  // Khởi tạo Audio lưu trữ cố định để bypass luật Autoplay của trình duyệt
-  const [ttsAudioPlayer] = useState(() => typeof Audio !== "undefined" ? new Audio() : null);
-  const audioContextUnlockedRef = useRef(false);
-
-  // ============ TOGGLE FUNCTION ============
-  const toggleVoice = useCallback((forceValue) => {
-    const newVal = forceValue !== undefined ? forceValue : !isEnabled;
-    setIsEnabled(newVal);
-    try { localStorage.setItem(LS_KEY_ENABLED, String(newVal)); } catch {}
-
-    // Unlock Audio Context (Bypass browser autoplay policy by playing silent audio on user click)
-    if (newVal && !audioContextUnlockedRef.current && ttsAudioPlayer) {
-      // 0.1s silent wav base64
-      ttsAudioPlayer.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
-      ttsAudioPlayer.play().then(() => {
-        audioContextUnlockedRef.current = true;
-      }).catch(() => {});
+  const unlock = useCallback(() => {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    audio.current ||= new AudioCtx();
+    audio.current.resume().catch(() => {});
+    if (!player.current) {
+      const el = new Audio("data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA");
+      player.current = el;
+      el.play().catch(() => {});
     }
+  }, []);
 
-    // Nếu đây là lần đầu bật (chưa xem onboarding)
-    if (newVal) {
-      try {
-        if (!localStorage.getItem("timi_onboarding_seen")) {
-          setShowOnboarding(true);
-        }
-      } catch {}
-    }
-  }, [isEnabled, ttsAudioPlayer]);
+  const toggleVoice = useCallback((value = !isEnabled) => {
+    if (value) unlock();
+    setIsEnabled(value);
+    try {
+      localStorage.setItem(LS_KEY_ENABLED, String(value));
+      if (value && !localStorage.getItem("timi_onboarding_seen")) setShowOnboarding(true);
+    } catch {}
+  }, [isEnabled, unlock]);
 
   const dismissOnboarding = useCallback(() => {
     setShowOnboarding(false);
@@ -82,11 +64,8 @@ export const VoiceProvider = ({ children }) => {
   // ============ PHÁT ÂM THANH TING ============
   const playTing = useCallback(() => {
     try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      if (ctx.state === "suspended") ctx.resume().catch(() => {});
-
+      const ctx = audio.current;
+      if (ctx?.state !== "running") return;
       const playNote = (freq, start, dur) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -103,47 +82,12 @@ export const VoiceProvider = ({ children }) => {
       const now = ctx.currentTime;
       playNote(880, now, 0.15);
       playNote(1175, now + 0.12, 0.2);
-      setTimeout(() => ctx.close().catch(() => {}), 1000);
+
     } catch (e) {
       console.warn("[Timi] Ting error:", e.message);
     }
   }, []);
 
-  // ============ TTS: TIMI NÓI PHẢN HỒI ============
-  const speakReply = useCallback((text, audioUrl) => {
-    if (!text || typeof text !== "string") return;
-    try {
-      window.speechSynthesis.cancel(); // Dừng giọng ngầm định cũ nếu có
-      if (ttsAudioPlayer) {
-        ttsAudioPlayer.pause();
-        ttsAudioPlayer.currentTime = 0;
-      }
-
-      if (audioUrl && ttsAudioPlayer) {
-        // Dùng API Voice chất lượng cao đã unlock
-        ttsAudioPlayer.src = audioUrl;
-        ttsAudioPlayer.play().catch(err => {
-          console.warn("[Timi] Trình duyệt chặn tự động phát Audio:", err);
-          // Fallback
-          const utter = new SpeechSynthesisUtterance(text);
-          utter.lang = "vi-VN";
-          utter.rate = 1.1;
-          window.speechSynthesis.speak(utter);
-        });
-      } else {
-        // Dự phòng: WebSpeech cổ điển
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = "vi-VN";
-        utter.rate = 1.1;
-        utter.pitch = 1.0;
-        window.speechSynthesis.speak(utter);
-      }
-    } catch (e) {
-      console.warn("[Timi] TTS error:", e.message);
-    }
-  }, [ttsAudioPlayer]);
-
-  // ============ EXECUTE COMMANDS (SHARED LOGIC) ============
   const executeCommands = useCallback((data) => {
     if (data.success && data.commands && data.commands.length > 0) {
       for (const cmd of data.commands) {
@@ -196,348 +140,157 @@ export const VoiceProvider = ({ children }) => {
     }
   }, []);
 
-  // ============ XỬ LÝ LỆNH QUA HTTP FALLBACK ============
-  const processCommandHTTP = useCallback(async (transcript) => {
-    const text = transcript.trim();
-    if (!text || text.length < 2) return false;
+  useEffect(() => {
+    if (!isEnabled) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let rec, engine, busy = false, started = false, clearError;
 
-    console.log("[Timi] 🧠 [HTTP Fallback] Gửi tới AI:", text);
-    setIsThinking(true);
+    function report(err) {
+      if (signal.aborted) return;
+      const code = err.name === "Error" ? err.message : err.name;
+      const message = {
+        "not-allowed": "Hãy cho phép Timi sử dụng micro.",
+        NotAllowedError: "Hãy cho phép Timi sử dụng micro.",
+        NotFoundError: "Không tìm thấy micro.",
+        "audio-capture": "Không thể thu âm từ micro.",
+        "no-speech": "Em chưa nghe rõ, bạn gọi lại nhé.",
+        "audio-locked": "Chạm vào trang để bật âm thanh.",
+      }[code];
+      setVoiceError(message || "Timi gặp lỗi. Hãy thử bật lại.");
+      clearTimeout(clearError);
+      if (rec) clearError = setTimeout(() => setVoiceError(null), 4500);
+    }
 
-    try {
-      const videoEl = document.querySelector("video");
-      const uiContext = {
+    async function command(text) {
+      const video = document.querySelector("video");
+      const context = {
         current_path: window.location.pathname,
-        is_video_playing: window.location.pathname.includes('/watch'),
-        video_duration: videoEl?.duration ? Math.floor(videoEl.duration) : null,
+        is_video_playing: Boolean(video),
+        video_duration: Math.floor(video?.duration) || null,
       };
-
-      const resp = await http.post("/ai/command", {
-        transcript: text,
-        context: uiContext,
-        history: conversationHistoryRef.current,
-      }, { timeout: 30000 });
-
-      const data = resp.data;
-      console.log("[Timi] 🤖 AI Response:", data);
-
+      const { data } = await http.post("/ai/command", {
+        transcript: text, context, history: history.current,
+      }, { signal, timeout: 30000, meta: { requiresAuth: true } });
+      signal.throwIfAborted();
       executeCommands(data);
-
-      if (data.reply) {
-        speakReply(data.reply, data.audioUrl);
-        setLastTranscript(data.reply);
+      const { reply, audioUrl } = data;
+      if (!reply) return;
+      history.current = [...history.current, { role: "user", content: text },
+        { role: "assistant", content: reply }].slice(-6);
+      setLastTranscript(reply);
+      if (audioUrl && player.current) {
+        player.current.src = audioUrl;
+        try { await player.current.play(); return; } catch {}
       }
-
-      conversationHistoryRef.current.push({ role: 'user', content: text });
-      if (data.reply) conversationHistoryRef.current.push({ role: 'assistant', content: data.reply });
-      if (conversationHistoryRef.current.length > 6) {
-        conversationHistoryRef.current = conversationHistoryRef.current.slice(-6);
+      if (window.speechSynthesis && !signal.aborted) {
+        const utterance = new SpeechSynthesisUtterance(reply);
+        utterance.lang = "vi-VN";
+        window.speechSynthesis.speak(utterance);
       }
-
-      return data.success;
-    } catch (err) {
-      console.error("[Timi] AI fetch error:", err);
-      speakReply("Xin lỗi, Timi đang bị lỗi kết nối.");
-      return false;
-    } finally {
-      setIsThinking(false);
     }
-  }, [speakReply, executeCommands]);
 
-  // ============ RESET TRẠNG THÁI ============
-  const resetState = useCallback(() => {
-    isProcessingRef.current = false;
-    setIsListeningCommand(false);
-    setLastTranscript("");
-    window.dispatchEvent(new CustomEvent("VOICE_CMD_RESTORE_AUDIO"));
-  }, []);
+    function stopWake() {
+      if (rec?.isListening()) return rec.stopListening().catch(() => {});
+    }
 
-  // ============ KHỞI ĐỘNG LẠI TFJS WAKE WORD ============
-  const startWakeWordListening = useCallback(async () => {
-    const rec = recognizerRef.current;
-    if (!rec) return;
-
-    await new Promise((r) => setTimeout(r, 1500));
-
-    try {
-      try {
-        if (rec.isListening()) {
-          try { 
-            const p = rec.stopListening();
-            if (p && p.catch) p.catch(() => {});
-          } catch (e) {}
-          await new Promise((r) => setTimeout(r, 300));
-        }
-      } catch (e) {}
-
-      await rec.listen(
-        (result) => {
-          if (handleWakeWordRef.current) handleWakeWordRef.current(result);
-        },
-        {
-          includeSpectrogram: false,
-          probabilityThreshold: 0.5,
-          invokeCallbackOnNoiseAndUnknown: false,
-          overlapFactor: 0.5,
-        }
-      );
+    async function wake() {
+      if (signal.aborted) return;
+      const index = rec.wordLabels().indexOf(WAKE_WORD_LABEL);
+      if (index < 0) throw Error("label");
+      await rec.listen(({ scores }) => {
+        if (!busy && !signal.aborted && scores[index] > WAKE_WORD_THRESHOLD) turn();
+      }, { probabilityThreshold: 0.5, overlapFactor: 0.5, invokeCallbackOnNoiseAndUnknown: false });
+      if (signal.aborted) return stopWake();
       setIsListeningWake(true);
-      console.log("[Timi] 🎧 Đang lắng nghe 'Hey Timi'...");
-    } catch (err) {
-      console.error("[Timi] Lỗi khởi động TFJS:", err);
-    }
-  }, []);
-
-  // ============ WEB SPEECH STT (CLASSIC) ============
-  const startCommandListeningFallback = useCallback(() => {
-    if (speechFailCountRef.current >= MAX_SPEECH_FAILURES) {
-      setVoiceError("Speech API không khả dụng. Hãy dùng Chrome và kiểm tra mạng.");
-      setTimeout(() => setVoiceError(null), 8000);
-      resetState();
-      startWakeWordListening();
-      return;
     }
 
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      speechFailCountRef.current = MAX_SPEECH_FAILURES;
-      setVoiceError("Trình duyệt không hỗ trợ (hãy dùng Chrome).");
-      setTimeout(() => setVoiceError(null), 8000);
-      resetState();
-      startWakeWordListening();
-      return;
+    async function turn() {
+      busy = true;
+      setVoiceError(null);
+      setIsListeningWake(false);
+      window.dispatchEvent(new CustomEvent("VOICE_CMD_DUCK_AUDIO"));
+      try {
+        await stopWake();
+        signal.throwIfAborted();
+        playTing();
+        await new Promise(resolve => setTimeout(resolve, 300));
+        signal.throwIfAborted();
+        setIsListeningCommand(true);
+        const text = await engine.listen(setLastTranscript, COMMAND_TIMEOUT, () => {
+          setIsListeningCommand(false);
+          setIsThinking(true);
+        });
+        signal.throwIfAborted();
+        setIsListeningCommand(false);
+        if (text) {
+          setIsThinking(true);
+          await command(text);
+        }
+      } catch (e) {
+        report(e);
+      } finally {
+        if (!signal.aborted) {
+          window.dispatchEvent(new CustomEvent("VOICE_CMD_RESTORE_AUDIO"));
+          setIsListeningCommand(false);
+          setIsThinking(false);
+          setLastTranscript("");
+          await new Promise(resolve => setTimeout(resolve, 400));
+          busy = false;
+          wake().catch(report);
+        }
+      }
     }
 
-    const recognition = new SpeechRecognition();
-    recognition.lang = "vi-VN";
-    recognition.continuous = false; // Tắt continuous để tránh việc STT tự động sửa lỗi sai (vd: Trục Ngọc -> trùng Ngọc) khi người dùng ngưng nói
-    recognition.interimResults = true;
-    recognition.maxAlternatives = 1;
-    speechRecRef.current = recognition;
-
-    let timeoutId = null;
-    let hasReset = false;
-    let finalTranscript = "";
-
-    const doReset = () => {
-      if (hasReset) return;
-      hasReset = true;
-      clearTimeout(timeoutId);
-      resetState();
-      startWakeWordListening();
-    };
-
-    // Khi speech kết thúc, gửi transcript cuối cùng tới AI
-    const sendToAI = async () => {
-      if (finalTranscript.trim()) {
-        setLastTranscript(finalTranscript.trim());
-        await processCommandHTTP(finalTranscript);
-      }
-    };
-
-    recognition.onresult = (event) => {
-      let transcript = "";
-      for (let i = event.resultIndex; i < event.results.length; ++i) {
-        transcript += event.results[i][0].transcript;
-      }
-      const trimmed = transcript.trim();
-      if (trimmed) {
-        finalTranscript = trimmed;
-        setLastTranscript(trimmed);
-      }
-    };
-
-    recognition.onerror = (event) => {
-      console.warn("[Timi] Speech Error:", event.error);
-      if (event.error === "network") {
-        speechFailCountRef.current += 1;
-        setVoiceError("Lỗi kết nối giọng nói. Hãy kiểm tra mạng hoặc dùng Chrome.");
-      } else if (event.error === "not-allowed") {
-        speechFailCountRef.current = MAX_SPEECH_FAILURES;
-        setVoiceError("Mic bị chặn. Hãy cho phép truy cập.");
-      } else if (event.error !== "no-speech" && event.error !== "aborted") {
-        setVoiceError(`Lỗi giọng nói: ${event.error}`);
-      }
-      setTimeout(() => setVoiceError(null), 5000);
-      doReset();
-    };
-
-    recognition.onend = async () => {
-      // Gửi tới AI khi mic kết thúc
-      speechFailCountRef.current = 0;
-      await sendToAI();
-      doReset();
-    };
-
-    try {
-      recognition.start();
-      setIsListeningCommand(true);
-      console.log("[Timi] 🎙️ Đang nghe lệnh...");
-      timeoutId = setTimeout(() => {
-        try { if (speechRecRef.current) speechRecRef.current.stop(); } catch (e) {}
-      }, COMMAND_TIMEOUT);
-    } catch (err) {
-      speechFailCountRef.current += 1;
-      doReset();
+    async function boot() {
+      if (started || signal.aborted) return;
+      unlock();
+      if (!audio.current) throw Error("audio-locked");
+      started = true;
+      engine = createSpeech(audio.current, signal, setSetupProgress);
+      await import("@tensorflow/tfjs");
+      const speechCommands = await import("@tensorflow-models/speech-commands");
+      signal.throwIfAborted();
+      const model = speechCommands.create("BROWSER_FFT", null, MODEL_URL + "model.json", MODEL_URL + "metadata.json");
+      await Promise.all([model.ensureModelLoaded(), engine.prepare()]);
+      signal.throwIfAborted();
+      rec = model;
+      setIsModelLoaded(true);
+      await wake();
     }
-  }, [processCommandHTTP, resetState, startWakeWordListening]);
-
-  // ============ WAKE WORD HANDLER ============
-  const handleWakeWord = useCallback(
-    (result) => {
-      if (isProcessingRef.current || cooldownRef.current) return;
-
-      const { scores } = result;
-      const rec = recognizerRef.current;
-      if (!rec) return;
-
-      const labels = rec.wordLabels();
-      const wakeIdx = labels.indexOf(WAKE_WORD_LABEL);
-      if (wakeIdx === -1) return;
-
-      const wakeScore = scores[wakeIdx];
-
-      if (wakeScore > WAKE_WORD_THRESHOLD) {
-        console.log(`[Timi] 🔔 DETECTED! Score: ${(wakeScore * 100).toFixed(1)}%`);
-        isProcessingRef.current = true;
-        cooldownRef.current = true;
-        setTimeout(() => { cooldownRef.current = false; }, WAKE_COOLDOWN);
-
-        setTimeout(() => {
-          if (isProcessingRef.current) {
-            console.warn("[Timi] Watchdog reset!");
-            resetState();
-            startWakeWordListening();
-          }
-        }, 25000);
-
-        window.dispatchEvent(new CustomEvent("VOICE_CMD_DUCK_AUDIO"));
-
-        try {
-          if (rec.isListening()) {
-            try { 
-              const p = rec.stopListening();
-              if (p && p.catch) p.catch(() => {});
-            } catch (e) {}
-            setIsListeningWake(false);
-          }
-        } catch (e) {}
-
-        if (speechFailCountRef.current < MAX_SPEECH_FAILURES) playTing();
-
-        // KÍCH HOẠT NHẬN DIỆN GIỌNG NÓI CHÍNH (WEB SPEECH API)
-        setTimeout(() => {
-          startCommandListeningFallback();
-        }, 700);
-      }
-    },
-    [playTing, startCommandListeningFallback, resetState, startWakeWordListening]
-  );
-
-  useEffect(() => {
-    handleWakeWordRef.current = handleWakeWord;
-  }, [handleWakeWord]);
-
-  // ============ KHỞI TẠO / HUỶ TFJS MODEL (LAZY LOAD — chỉ khi isEnabled) ============
-  useEffect(() => {
-    if (!isEnabled) {
-      // TẮT: Dọn dẹp mọi thứ
-      if (recognizerRef.current) {
-        try {
-          if (recognizerRef.current.isListening()) {
-            try { 
-              const p = recognizerRef.current.stopListening();
-              if (p && p.catch) p.catch(() => {});
-            } catch (e) {}
-          }
-        } catch (e) {}
-        recognizerRef.current = null;
-      }
-      if (speechRecRef.current) {
-        try { speechRecRef.current.abort(); } catch (e) {}
-        speechRecRef.current = null;
-      }
+    const activate = () => boot().catch(report);
+    if (audio.current || navigator.userActivation?.hasBeenActive) activate();
+    else setVoiceError("Chạm vào trang để bật Timi.");
+    const interact = () => {
+      if (!started) {
+        setVoiceError(null);
+        activate();
+      } else if (audio.current?.state === "suspended") unlock();
+    };
+    window.addEventListener("click", interact);
+    window.addEventListener("keydown", interact);
+    return () => {
+      controller.abort();
+      window.removeEventListener("click", interact);
+      window.removeEventListener("keydown", interact);
+      clearTimeout(clearError);
+      stopWake();
+      player.current?.pause();
+      player.current = null;
+      audio.current?.close().catch(() => {});
+      audio.current = null;
+      window.speechSynthesis?.cancel();
+      window.dispatchEvent(new CustomEvent("VOICE_CMD_RESTORE_AUDIO"));
+      setSetupProgress(null);
       setIsModelLoaded(false);
       setIsListeningWake(false);
       setIsListeningCommand(false);
-      setLastTranscript("");
+      setIsThinking(false);
       setVoiceError(null);
-      isProcessingRef.current = false;
-      cooldownRef.current = false;
-      speechFailCountRef.current = 0;
-      console.log("[Timi] 🔴 Timi đã tắt.");
-      return;
-    }
-
-    // BẬT: Lazy-load model
-    let isMounted = true;
-
-    const initModel = async () => {
-      try {
-        await import("@tensorflow/tfjs");
-        const speechCommands = await import("@tensorflow-models/speech-commands");
-
-        console.log("[Timi] Đang tải model...");
-
-        const recognizer = speechCommands.create(
-          "BROWSER_FFT",
-          null,
-          MODEL_URL + "model.json",
-          MODEL_URL + "metadata.json"
-        );
-
-        await recognizer.ensureModelLoaded();
-        console.log("[Timi] ✅ Model loaded! Labels:", recognizer.wordLabels());
-
-        if (!isMounted) return;
-        recognizerRef.current = recognizer;
-        setIsModelLoaded(true);
-
-        await recognizer.listen(
-          (result) => {
-            if (handleWakeWordRef.current) handleWakeWordRef.current(result);
-          },
-          {
-            includeSpectrogram: false,
-            probabilityThreshold: 0.5,
-            invokeCallbackOnNoiseAndUnknown: false,
-            overlapFactor: 0.5,
-          }
-        );
-
-        if (isMounted) {
-          setIsListeningWake(true);
-          console.log("[Timi] 🎧 Đang lắng nghe 'Hey Timi'...");
-        }
-      } catch (err) {
-        console.error("[Timi] ❌ Init error:", err);
-        if (isMounted) {
-          if (err.name === 'NotFoundError' || err.message.includes('NotFound')) {
-            setVoiceError("Không tìm thấy Microphone! Vui lòng cắm Mic vào máy tính.");
-          } else if (err.name === 'NotAllowedError' || err.message.includes('NotAllowed')) {
-            setVoiceError("Mic bị chặn. Vui lòng cấp quyền Microphone trên trình duyệt.");
-          } else {
-            setVoiceError("Không thể tải Voice Model. Lỗi: " + err.message);
-          }
-        }
-      }
+      setLastTranscript("");
+      history.current = [];
     };
-
-    initModel();
-
-    return () => {
-      isMounted = false;
-      try {
-        if (recognizerRef.current && recognizerRef.current.isListening()) {
-          try { 
-            const p = recognizerRef.current.stopListening();
-            if (p && p.catch) p.catch(() => {});
-          } catch (e) {}
-        }
-      } catch (e) {}
-      try { speechRecRef.current?.abort(); } catch (e) {}
-    };
-  }, [isEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isEnabled, unlock, playTing, executeCommands]);
 
   // ============ CONTEXT VALUE ============
   return (
@@ -545,6 +298,7 @@ export const VoiceProvider = ({ children }) => {
       value={{
         isEnabled,
         isModelLoaded,
+        setupProgress,
         isListeningWake,
         isListeningCommand,
         isThinking,

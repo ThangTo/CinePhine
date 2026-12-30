@@ -49,3 +49,7 @@ Mỗi phase có commit riêng và kiểm tra hồi quy trước khi chuyển bư
 | Chi phí API STT / tải TinyASR khi Web Speech tốt | 0 USD / 0 byte |
 
 Đây là tiêu chí đo, chưa phải số liệu vận hành. Chi phí lưu trữ, truyền model, LLM và TTS tính riêng.
+
+### Phân phối TinyASR
+
+Mặc định worker tải đúng phiên bản [TinyASR](https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84) theo nhu cầu từ GitHub. Có thể đặt REACT_APP_TIMI_ASR_BASE thành URL thư mục trên R2/CDN cho production. Giữ nguyên đường dẫn web/tinyasr.wasm, models/vi.tzf.gz và models/silero_vad.onnx.gz. Cho phép CORS GET từ frontend và giữ nguyên byte .gz, tránh Content-Encoding gzip cho tệp đã nén sẵn. Khi phân phối lại, kèm LICENSE Apache 2.0 và ghi công TinyASR cùng Silero VAD theo README của tác giả. Khi nâng cấp phải cập nhật mã phiên bản, kích thước và SHA-256 trong worker. Cache theo URL, kiểm tra hash trước khi dùng.
