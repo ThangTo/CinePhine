@@ -2,6 +2,7 @@ import { checkActive } from "./timiSpeech";
 import http from "../lib/axios";
 import { getEpisodeNumber } from "utils/episodeSelection";
 import { control, playerState, waitForPlayer } from "./timiPlayer";
+import replies from "./timiReplies.json";
 
 export const fold = text => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
   .replace(/đ/g, "d").replace(/[.,!?;:]+/g, " ").replace(/\s+/g, " ").trim();
@@ -37,12 +38,13 @@ const negative = text => /(?:^|[\s.,!?])(?:đừng|chớ|không được|khỏi)
 export function quickCommand(transcript) {
   if (negative(transcript)) return null;
   const words = fold(transcript.replace(/(tập|tap)\s+sau(?=\s|[.,!?]|$)/iu, "$1 tiếp theo")).replace(/\b(?:cho|giup) (?:anh|toi|em|minh)\b/g, "").replace(/\s+/g, " ").trim()
-    .replace(/^dung phin$/, "dung phim").replace(/^bac phim/, "bat phim")
+    .replace(/^bac phim/, "bat phim")
     .replace(/^phat tiet$/, "phat tiep").replace(/^(tat|bat|tang|giam) tien$/, "$1 tieng")
     .replace(/(^| )long tien$/, "$1long tieng")
-    .replace(/^tiep tuc chieu/, "phat tiep").replace(/^tu (lui|toi) /, "tua $1 ")
+    .replace(/^tiep tuc chieu/, "phat tiep").replace(/^(?:tu|toi|thua|thue) (lui|toi) /, "tua $1 ")
     .replace(/^quay lai doan vua roi$/, "tua lui 10 giay").replace(/^(?:hey )?timi (?:oi )?/, "")
-    .replace(/^(?:hay |lam on )/, "").replace(/(?: (?:giup|cho) (?:anh|em|toi|minh))?(?: (?:nhe|di|nha))?$/, "");
+    .replace(/^(?:hay |lam on )/, "").replace(/(?: (?:giup|cho) (?:anh|em|toi|minh))?(?: (?:nhe|di|nha|nay))?$/, "")
+    .replace(/^(?:dinh|nhin|dung) phi[mn]$/, "dung phim");
   for (const [pattern, name] of actions) if (pattern.test(words)) return cmd(name);
   const text = numbers(words);
   const page = text.match(/^(?:mo |ve |vao )?(trang chu|trang ca nhan|tai khoan|trang tim kiem)$/);
@@ -128,6 +130,7 @@ const accepts = transcript => {
   return /^(?:(?:dạ|vâng|ừ) )?đúng(?: (?:rồi|vậy|thế|ạ|nhé|đấy|đó))*$/u.test(raw) ||
     /^(?:da )?(?:co|ok|oke|u|vang|phai|chinh xac|dong y|xac nhan|dang|gui)(?: (?:a|nhe|nha|roi|di|luon|dang))*$/.test(fold(raw));
 };
+
 const declines = text => /^(?:da )?(?:khong|huy|thoi|bo qua|dung)(?: |$)/.test(text);
 
 async function confirm(transcript, session, navigate, signal) {
@@ -217,10 +220,28 @@ export function splitCommands(text) {
     .map(s => s.trim()).filter(Boolean);
 }
 
+export const isGoodbye = text =>
+  /^(?:thoi|huy|thoi nhe|khong|bo qua|dung lai timi|xong roi|c[au]m on(?: (?:em|timi|ban))?(?: (?:nhe|nha|nhieu))?)$/.test(fold(text));
+
+// Short enough to be ordinary film dialogue, unlike "dừng phim" or "tua tới 10 giây".
+const everyday = /^(?:khoan da|im lang|xem|mo|bat|phat)$/;
+export function isControl(text) {
+  const parts = splitCommands(text);
+  return parts.length > 0 && parts.every(part => {
+    const quick = quickCommand(part);
+    return quick && quick.action !== "VOICE_CMD_NAVIGATE" && !everyday.test(fold(part));
+  });
+}
+
+// The film itself shows that these worked, so a chime is enough. Anything else is worth saying.
+const { ERROR, ...confirmations } = replies;
+const done = new Set([...Object.values(confirmations), "Dạ được ạ!", "Đã đổi bản tiếng."]);
+export const isDone = reply => done.has(reply) || /^Đã chuyển sang tập \d+\.$/.test(reply);
+
 export async function runCommand(text, session, navigate, signal) {
   const normalized = fold(text);
   if (session.pending) return confirm(negative(text) ? "hủy" : text, session, navigate, signal);
-  if (/^(?:thoi|huy|thoi nhe|khong|bo qua|dung lai timi)$/.test(normalized)) {
+  if (isGoodbye(text)) {
     session.chat = false;
     return "Dạ, em dừng ở đây.";
   }

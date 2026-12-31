@@ -34,7 +34,7 @@ const STEPS = [
     icon: "fa-rotate",
     title: "Timi tự động quay lại",
     description:
-      'Khi Timi hỏi lại, bạn có thể trả lời ngay trong 10 giây mà không cần gọi "Hey Timi".',
+      'Sau mỗi lệnh, bạn có thể nói tiếp trong khoảng 8 giây mà không cần gọi lại "Hey Timi". Khi phim đang phát, Timi chỉ nhận tiếp các lệnh điều khiển phim.',
     tip: 'Nếu bạn im lặng, Timi sẽ đợi bạn gọi lại.',
   },
 ];

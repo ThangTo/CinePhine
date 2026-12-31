@@ -2,9 +2,10 @@ import React, { createContext, useContext, useState, useEffect, useRef, useCallb
 import useAuth from "hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { speak } from "services/timiAudio";
-import { runCommand } from "services/timiCommands";
+import { isDone, runCommand } from "services/timiCommands";
 import { isFilmAudible } from "services/timiPlayer";
 import { checkActive, createSpeech } from "services/timiSpeech";
+import { converse } from "services/timiTurn";
 
 const VoiceContext = createContext();
 
@@ -28,6 +29,7 @@ export const VoiceProvider = ({ children }) => {
   const [isListeningWake, setIsListeningWake] = useState(false);
   const [isListeningCommand, setIsListeningCommand] = useState(false);
   const [lastTranscript, setLastTranscript] = useState("");
+  const [lastReply, setLastReply] = useState("");
   const [voiceError, setVoiceError] = useState(null);
   const [isThinking, setIsThinking] = useState(false);
 
@@ -121,7 +123,34 @@ export const VoiceProvider = ({ children }) => {
       if (rec) clearError = setTimeout(() => setVoiceError(null), 4500);
     }
 
+    // Let the chime end before the microphone opens.
+    async function cue() {
+      playTing();
+      await new Promise(resolve => setTimeout(resolve, 300));
+      checkActive(signal);
+    }
+
+    async function hear(timeout, accept) {
+      checkActive(signal);
+      window.dispatchEvent(new CustomEvent("VOICE_CMD_DUCK_AUDIO"));
+      setIsThinking(false);
+      setLastTranscript("");
+      setIsListeningCommand(true);
+      // Film dialogue must not show up as the user's words.
+      const preview = text => { if (!accept || accept(text)) setLastTranscript(text); };
+      const text = await engine.listen(preview, timeout, async () => {
+        window.dispatchEvent(new CustomEvent("VOICE_CMD_DUCK_AUDIO"));
+        await cue();
+      }, accept);
+      checkActive(signal);
+      return text;
+    }
+
     async function command(text) {
+      window.dispatchEvent(new CustomEvent("VOICE_CMD_RESTORE_AUDIO"));
+      setLastTranscript(text);
+      setIsListeningCommand(false);
+      setIsThinking(true);
       let reply;
       try {
         reply = await runCommand(text, session, route.current, signal);
@@ -129,12 +158,18 @@ export const VoiceProvider = ({ children }) => {
         reply = err.isAxiosError || !err.message?.endsWith(".") ? "Timi chưa thực hiện được lệnh này." : err.message;
       }
       checkActive(signal);
-      if (!reply) return;
+      if (!reply) return false;
       session.history = [...session.history, { role: "user", content: text },
         { role: "assistant", content: reply }].slice(-6);
-      setLastTranscript(reply);
-      setIsThinking(false);
-      await speak(reply, player.current, signal, Boolean(session.pending?.content || session.chat));
+      setLastReply(reply);
+      if (isDone(reply)) {
+        await cue();
+      } else {
+        setLastTranscript(reply);
+        setIsThinking(false);
+        await speak(reply, player.current, signal, Boolean(session.pending?.content || session.chat));
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
       return Boolean(session.pending || reply.trim().endsWith("?"));
     }
 
@@ -175,34 +210,12 @@ export const VoiceProvider = ({ children }) => {
       try {
         await stopWake();
         checkActive(signal);
-        playTing();
-        await new Promise(resolve => setTimeout(resolve, 300));
-        checkActive(signal);
-        for (let round = 0; round < 5; round++) {
-          checkActive(signal);
-          session.followUp = round > 0;
-          if (round) window.dispatchEvent(new CustomEvent("VOICE_CMD_DUCK_AUDIO"));
-          setIsListeningCommand(true);
-          const text = await engine.listen(setLastTranscript, round ? 10000 : COMMAND_TIMEOUT, () => {
-            setIsListeningCommand(false);
-            setIsThinking(true);
-          }, async () => {
-            window.dispatchEvent(new CustomEvent("VOICE_CMD_DUCK_AUDIO"));
-            playTing();
-            await new Promise(resolve => setTimeout(resolve, 300));
-          });
-          checkActive(signal);
-          setIsListeningCommand(false);
-          window.dispatchEvent(new CustomEvent("VOICE_CMD_RESTORE_AUDIO"));
-          setLastTranscript(text);
-          setIsThinking(true);
-          const listenAgain = await command(text);
-          if (!listenAgain) break;
-          await new Promise(resolve => setTimeout(resolve, 250));
-        }
+        await cue();
+        await converse(session, {
+          listen: hear, respond: command, called: cue, audible: isFilmAudible, timeout: COMMAND_TIMEOUT,
+        });
       } catch (e) {
-        // Saying nothing is not an error, Timi just waits for the next call.
-        if (e.message !== "no-speech") report(e);
+        report(e);
       } finally {
         if (!signal.aborted) {
           window.dispatchEvent(new CustomEvent("VOICE_CMD_RESTORE_AUDIO"));
@@ -210,6 +223,7 @@ export const VoiceProvider = ({ children }) => {
           setIsThinking(false);
           session.pending = null;
           setLastTranscript("");
+          setLastReply("");
           await new Promise(resolve => setTimeout(resolve, 400));
           busy = false;
           wake().catch(report);
@@ -263,6 +277,7 @@ export const VoiceProvider = ({ children }) => {
       setIsThinking(false);
       setVoiceError(null);
       setLastTranscript("");
+      setLastReply("");
     };
   }, [isEnabled, unlock, playTing, userId]);
 
@@ -277,6 +292,7 @@ export const VoiceProvider = ({ children }) => {
         isListeningCommand,
         isThinking,
         lastTranscript,
+        lastReply,
         voiceError,
         showOnboarding,
         toggleVoice,

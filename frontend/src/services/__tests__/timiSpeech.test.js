@@ -45,7 +45,7 @@ test("a service failure switches once and disabling during the retry cue stops c
   };
   try {
     const speech = createSpeech({ audioWorklet: { addModule: jest.fn() } }, c.signal, jest.fn());
-    await expect(speech.listen(jest.fn(), 7000, jest.fn(), retry)).rejects.toMatchObject({ name: "AbortError" });
+    await expect(speech.listen(jest.fn(), 7000, retry)).rejects.toMatchObject({ name: "AbortError" });
     expect(retry).toHaveBeenCalledTimes(1);
     expect(sessionStorage.getItem("timi_stt_engine")).toBe("tinyasr");
   } finally {
@@ -86,14 +86,14 @@ describe("listening with the local engine", () => {
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: original.media });
   });
 
-  const start = async () => {
+  const start = async accept => {
     const ctx = { state: "running", audioWorklet: { addModule: jest.fn() },
       createMediaStreamSource: () => ({ connect() {}, disconnect() {} }) };
-    const processing = jest.fn();
-    const result = createSpeech(ctx, new AbortController().signal, jest.fn()).listen(jest.fn(), 7000, processing);
+    const preview = jest.fn();
+    const result = createSpeech(ctx, new AbortController().signal, jest.fn()).listen(preview, 7000, jest.fn(), accept);
     result.catch(() => {});
     await flush();
-    return { result, processing };
+    return { result, preview };
   };
   // The microphone sends 40 ms blocks of 640 samples.
   const hear = async (ms, level) => {
@@ -117,21 +117,66 @@ describe("listening with the local engine", () => {
     expect(tracks[0].stop).toHaveBeenCalledTimes(1);
   });
 
-  test("silence for the whole turn ends as no-speech without a thinking state", async () => {
-    const { result, processing } = await start();
+  test("words appear while the user is still speaking, and the full sentence is returned", async () => {
+    replies = ["Tua", "Tua tới", "Tua tới 10 giây"];
+    const { result, preview } = await start();
+    await hear(900, 0.1);
+    expect(preview).toHaveBeenLastCalledWith("Tua");
+    await hear(900, 0.1);
+    expect(preview).toHaveBeenLastCalledWith("Tua tới");
+    expect(tracks[0].stop).not.toHaveBeenCalled();
+    await hear(400, 0);
+    expect(preview).toHaveBeenLastCalledWith("Tua tới 10 giây");
+    await hear(400, 0);
+    await expect(result).resolves.toBe("Tua tới 10 giây");
+    // Nothing is transcribed again once the last words are covered.
+    expect(requests).toHaveLength(3);
+  });
+
+  test("a command right after film dialogue is heard on its own, even while the dialogue is still being checked", async () => {
+    // The worker is slow: it answers only when told to.
+    const waiting = [];
+    window.Worker.prototype.postMessage = function (data) {
+      if (data.base) return this.onmessage({ data: { ready: true } });
+      requests.push(data.samples.length);
+      waiting.push(text => this.onmessage({ data: { text } }));
+    };
+    const { result } = await start(text => text === "Dừng phim");
+    await hear(600, 0.1);
+    await hear(1000, 0);
+    await hear(600, 0.2);
+    waiting.shift()("Em yêu anh");
+    await hear(400, 0);
+    waiting.shift()("Dừng phim");
+    await hear(500, 0);
+    await expect(result).resolves.toBe("Dừng phim");
+    // Neither request mixes the two sentences.
+    expect(requests).toHaveLength(2);
+    expect(Math.max(...requests)).toBeLessThan(2000 * 16);
+    expect(tracks[0].stop).toHaveBeenCalledTimes(1);
+  });
+
+  test("a turn with only rejected words ends as no-speech", async () => {
+    replies = ["Em yêu anh"];
+    const { result } = await start(() => false);
+    await hear(600, 0.1);
+    await hear(6500, 0);
+    await expect(result).rejects.toThrow("no-speech");
+  });
+
+  test("silence for the whole turn ends as no-speech", async () => {
+    const { result } = await start();
     await hear(7100, 0);
     await expect(result).rejects.toThrow("no-speech");
-    expect(processing).not.toHaveBeenCalled();
     expect(tracks[0].stop).toHaveBeenCalledTimes(1);
   });
 
   test("speech that is still running at the time limit is transcribed", async () => {
-    replies = ["Mở phim Mai"];
-    const { result, processing } = await start();
+    replies = ["Mở phim", "Mở phim Mai"];
+    const { result } = await start();
     await hear(6000, 0);
     await hear(1100, 0.1);
     await expect(result).resolves.toBe("Mở phim Mai");
-    expect(processing).toHaveBeenCalledTimes(1);
   });
 });
 

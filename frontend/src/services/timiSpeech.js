@@ -6,6 +6,9 @@ const base = process.env.REACT_APP_TIMI_ASR_BASE ||
   "https://raw.githubusercontent.com/dkaraush/tinyasr/c2e03f26442ab2e4b9e14c3919a85eede2f86d84";
 const assets = (process.env.PUBLIC_URL || "") + "/timi/";
 const key = "timi_stt_engine";
+// In 16 kHz samples: a sentence ends after 700 ms of silence. Words are written down every 800 ms
+// while the user speaks, and once more 240 ms into a pause so they are ready when the sentence ends.
+const END = 11200, STEP = 12800, PAUSE = 3840, TAIL = 3200;
 const NAME_TAIL = 350; // ms, the wake model can fire just before the name ends
 const NAME_SAMPLES = 37600; // 2 s before the wake model fired plus the tail, at 16 kHz
 export const serviceFailure = code =>
@@ -49,7 +52,7 @@ export function webSpeech(Recognition, signal, preview, timeout) {
 
 // Keep the microphone open until the transcriber finds words or time runs out. Sounds
 // without words, such as Timi's own chime, must not end the user's turn.
-async function hear(ctx, signal, timeout, transcribe, processing) {
+async function hear(ctx, signal, timeout, transcribe, preview, accept) {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
   });
@@ -60,7 +63,9 @@ async function hear(ctx, signal, timeout, transcribe, processing) {
     source = ctx.createMediaStreamSource(stream);
     mic = new AudioWorkletNode(ctx, "timi-mic");
     const samples = new Float32Array(Math.ceil(timeout * 16) + 640);
-    let length = 0, from = 0, lastVoice = 0, pending = null;
+    // The current sentence starts at "from" and, once silence follows it, stops at "end".
+    // "heardTo" is how far the latest "words" reach.
+    let length = 0, from = 0, end = 0, lastVoice = 0, heardTo = 0, words = "", pending = null;
     const text = await new Promise((resolve, reject) => {
       const timer = setTimeout(finish, timeout);
       function close() {
@@ -72,28 +77,33 @@ async function hear(ctx, signal, timeout, transcribe, processing) {
         close();
         reject(new Error("aborted"));
       }
-      function check() {
-        const chunk = samples.slice(from, length);
-        from = length;
-        lastVoice = 0;
-        pending = transcribe(chunk).then(words => {
+      function check(to) {
+        heardTo = to;
+        pending = transcribe(samples.slice(from, to)).then(text => {
           pending = null;
-          if (words) {
-            close();
-            resolve(words);
-          }
-          return words;
+          words = text;
+          if (words) preview(words);
         });
         pending.catch(e => { close(); reject(e); });
         return pending;
       }
+      const accepted = () => words && (!accept || accept(words));
+      // Drop a sentence that was not for Timi and go on with what came after it.
+      function next() {
+        from = heardTo = end;
+        if (lastVoice <= end) lastVoice = 0;
+        end = 0;
+        words = "";
+      }
       async function finish() {
         close();
         try {
-          if (await pending) return;
+          await pending;
           if (signal.aborted) return abort();
-          if (lastVoice) processing();
-          resolve(length > from ? await check() : "");
+          if (end && heardTo < end) await check(end);
+          if (end && !accepted()) next();
+          if (!end && length > heardTo && (!words || heardTo < lastVoice)) await check(length);
+          resolve(accepted() ? words : "");
         } catch (e) { reject(e); }
       }
       signal.addEventListener("abort", abort);
@@ -101,10 +111,23 @@ async function hear(ctx, signal, timeout, transcribe, processing) {
         samples.set(data, length);
         length += data.length;
         const power = data.reduce((sum, n) => sum + n * n, 0) / data.length;
-        if (power > 0.0001) lastVoice = length;
-        if (length >= timeout * 16) finish();
+        if (power > 0.0001) {
+          if (!lastVoice) heardTo = length;
+          lastVoice = length;
+        }
+        if (length >= timeout * 16) return finish();
+        if (!lastVoice) return;
         // ponytail: loudness only decides when to check, Silero in the worker decides what is speech.
-        else if (!pending && lastVoice && length - lastVoice >= 11200) check();
+        const silence = length - lastVoice;
+        if (!end && silence >= END) end = lastVoice + TAIL;
+        if (pending) return;
+        if (end) {
+          if (heardTo < end) check(end);
+          else if (accepted()) {
+            close();
+            resolve(words);
+          } else next();
+        } else if (heardTo < lastVoice + TAIL && (silence >= PAUSE || (!silence && length - heardTo >= STEP))) check(length);
       };
       source.connect(mic);
     });
@@ -252,7 +275,7 @@ export function createSpeech(ctx, signal, progress) {
     }
   }
 
-  async function listen(preview, timeout, processing, onRetry) {
+  async function listen(preview, timeout, onRetry, accept) {
     checkActive(signal);
     if (!local) {
       try {
@@ -272,7 +295,7 @@ export function createSpeech(ctx, signal, progress) {
     }
     await prepare();
     checkActive(signal);
-    return hear(ctx, signal, timeout, samples => transcribe(samples, 15000), processing);
+    return hear(ctx, signal, timeout, samples => transcribe(samples, 15000), preview, accept);
   }
   return { prepare, listen, warm, watch, unwatch, heardName };
 }

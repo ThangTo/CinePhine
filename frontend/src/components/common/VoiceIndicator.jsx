@@ -15,6 +15,7 @@ const VoiceIndicator = () => {
     isListeningCommand,
     isThinking,
     lastTranscript,
+    lastReply,
     voiceError,
     showOnboardingAgain,
   } = useVoice();
@@ -105,10 +106,12 @@ const VoiceIndicator = () => {
         {/* Text hiển thị */}
         <div className="flex flex-col">
           <span className="font-bold text-primaryColor tracking-wide">Timi đang nghe...</span>
-          {lastTranscript && (
+          {lastTranscript ? (
             <span className="text-[11px] text-gray-300 mt-0.5 max-w-[220px] truncate italic">
               "{lastTranscript}"
             </span>
+          ) : lastReply && (
+            <span className="text-[11px] text-gray-300 mt-0.5 max-w-[220px] truncate">{lastReply}</span>
           )}
         </div>
       </div>
