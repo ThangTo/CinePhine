@@ -29,11 +29,13 @@ export function numbers(text) {
 }
 
 const isComment = text => /^(?:(?:hey|timi|oi|lam|on|giup|minh|hay|cho|toi|em) )*(?:binh luan|comment)(?: |$)/.test(text);
-const negative = text => /(?:^|\s)(?:đừng|chớ|không được|khỏi)(?:\s|$)/iu.test(text);
+const negative = text => /(?:^|[\s.,!?])(?:đừng|chớ|không được|khỏi)(?:[\s.,!?]|$)/iu.test(text);
 export function quickCommand(transcript) {
   if (negative(transcript)) return null;
   const words = fold(transcript.replace(/(tập|tap)\s+sau(?=\s|[.,!?]|$)/iu, "$1 tiếp theo")).replace(/\b(?:cho|giup) (?:anh|toi|em|minh)\b/g, "").replace(/\s+/g, " ").trim()
     .replace(/^dung phin$/, "dung phim").replace(/^bac phim/, "bat phim")
+    .replace(/^phat tiet$/, "phat tiep").replace(/^(tat|bat|tang|giam) tien$/, "$1 tieng")
+    .replace(/(^| )long tien$/, "$1long tieng")
     .replace(/^tiep tuc chieu/, "phat tiep").replace(/^tu (lui|toi) /, "tua $1 ")
     .replace(/^quay lai doan vua roi$/, "tua lui 10 giay").replace(/^(?:hey )?timi (?:oi )?/, "")
     .replace(/^(?:hay |lam on )/, "").replace(/(?: (?:giup|cho) (?:anh|em|toi|minh))?(?: (?:nhe|di|nha))?$/, "");

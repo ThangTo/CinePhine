@@ -93,3 +93,12 @@ test("a draft needs explicit approval on the same account and episode", async ()
     expect(session.pending).toBeNull();
   } finally { window.removeEventListener("TIMI_PLAYER", describe); }
 });
+
+test("short ASR corrections only match complete player commands", () => {
+  expect(quickCommand("Phát tiết.").action).toBe("VOICE_CMD_PLAY");
+  expect(quickCommand("Tắt tiền").action).toBe("VOICE_CMD_MUTE");
+  expect(quickCommand("Giảm tiến").action).toBe("VOICE_CMD_VOLUME_DOWN");
+  expect(quickCommand("Chuyển sang lồng tiến").payload.audio_type).toBe("long-tieng");
+  expect(quickCommand("Đừng!")).toBeNull();
+  expect(quickCommand("Mở phim Tắt tiền")).toBeNull();
+});

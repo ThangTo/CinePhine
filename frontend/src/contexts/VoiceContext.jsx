@@ -180,7 +180,8 @@ export const VoiceProvider = ({ children }) => {
           checkActive(signal);
           setIsListeningCommand(false);
           window.dispatchEvent(new CustomEvent("VOICE_CMD_RESTORE_AUDIO"));
-          if (!text) break;
+          if (!text) throw Error("no-speech");
+          setLastTranscript(text);
           setIsThinking(true);
           const listenAgain = await command(text);
           if (!listenAgain) break;
