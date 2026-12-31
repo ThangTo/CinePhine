@@ -113,7 +113,7 @@ export const VoiceProvider = ({ children }) => {
         NotAllowedError: "Hãy cho phép Timi sử dụng micro.",
         NotFoundError: "Không tìm thấy micro.",
         "audio-capture": "Không thể thu âm từ micro.",
-        "no-speech": "Em chưa nghe rõ, bạn gọi lại nhé.",
+        unclear: "Em chưa nghe rõ, bạn gọi lại nhé.",
         "audio-locked": "Chạm vào trang để bật âm thanh.",
       }[code];
       setVoiceError(message || "Timi gặp lỗi. Hãy thử bật lại.");
@@ -180,7 +180,6 @@ export const VoiceProvider = ({ children }) => {
           checkActive(signal);
           setIsListeningCommand(false);
           window.dispatchEvent(new CustomEvent("VOICE_CMD_RESTORE_AUDIO"));
-          if (!text) throw Error("no-speech");
           setLastTranscript(text);
           setIsThinking(true);
           const listenAgain = await command(text);
@@ -188,7 +187,8 @@ export const VoiceProvider = ({ children }) => {
           await new Promise(resolve => setTimeout(resolve, 250));
         }
       } catch (e) {
-        if (!(session.followUp && e.message === "no-speech")) report(e);
+        // Saying nothing is not an error, Timi just waits for the next call.
+        if (e.message !== "no-speech") report(e);
       } finally {
         if (!signal.aborted) {
           window.dispatchEvent(new CustomEvent("VOICE_CMD_RESTORE_AUDIO"));

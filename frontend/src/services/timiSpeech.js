@@ -15,7 +15,7 @@ export function webSpeech(Recognition, signal, preview, timeout) {
     rec.lang = "vi-VN";
     rec.interimResults = true;
     rec.continuous = false;
-    let final = "";
+    let final = "", heard = false;
     const abort = () => finish("aborted");
     const timer = setTimeout(() => {
       try { rec.stop(); } catch { finish("aborted"); }
@@ -35,16 +35,19 @@ export function webSpeech(Recognition, signal, preview, timeout) {
       const results = Array.from(e.results);
       const join = rows => rows.map(row => row[0].transcript).join(" ").trim();
       final = join(results.filter(row => row.isFinal));
+      heard ||= !!join(results);
       preview(join(results));
     };
     rec.onerror = e => finish(e.error);
-    rec.onend = () => finish();
+    rec.onend = () => finish(final.trim() ? null : heard ? "unclear" : "no-speech");
     signal.addEventListener("abort", abort);
     try { rec.start(); } catch (e) { finish(e.name); }
   });
 }
 
-async function record(ctx, signal, timeout) {
+// Keep the microphone open until the transcriber finds words or time runs out. Sounds
+// without words, such as Timi's own chime, must not end the user's turn.
+async function hear(ctx, signal, timeout, transcribe, processing) {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
   });
@@ -55,28 +58,56 @@ async function record(ctx, signal, timeout) {
     source = ctx.createMediaStreamSource(stream);
     mic = new AudioWorkletNode(ctx, "timi-mic");
     const samples = new Float32Array(Math.ceil(timeout * 16) + 640);
-    let length = 0, lastVoice = 0;
-    await new Promise(resolve => {
-      const timer = setTimeout(end, timeout);
-      function end() {
+    let length = 0, from = 0, lastVoice = 0, pending = null;
+    const text = await new Promise((resolve, reject) => {
+      const timer = setTimeout(finish, timeout);
+      function close() {
         clearTimeout(timer);
-        signal.removeEventListener("abort", end);
+        signal.removeEventListener("abort", abort);
         mic.port.onmessage = null;
-        resolve();
       }
-      signal.addEventListener("abort", end);
+      function abort() {
+        close();
+        reject(new Error("aborted"));
+      }
+      function check() {
+        const chunk = samples.slice(from, length);
+        from = length;
+        lastVoice = 0;
+        pending = transcribe(chunk).then(words => {
+          pending = null;
+          if (words) {
+            close();
+            resolve(words);
+          }
+          return words;
+        });
+        pending.catch(e => { close(); reject(e); });
+        return pending;
+      }
+      async function finish() {
+        close();
+        try {
+          if (await pending) return;
+          if (signal.aborted) return abort();
+          if (lastVoice) processing();
+          resolve(length > from ? await check() : "");
+        } catch (e) { reject(e); }
+      }
+      signal.addEventListener("abort", abort);
       mic.port.onmessage = ({ data }) => {
         samples.set(data, length);
         length += data.length;
-        // ponytail: stop on a quiet tail, Silero filters non-speech in the final pass.
         const power = data.reduce((sum, n) => sum + n * n, 0) / data.length;
         if (power > 0.0001) lastVoice = length;
-        if (length >= timeout * 16 || (lastVoice && length - lastVoice >= 11200)) end();
+        if (length >= timeout * 16) finish();
+        // ponytail: loudness only decides when to check, Silero in the worker decides what is speech.
+        else if (!pending && lastVoice && length - lastVoice >= 11200) check();
       };
       source.connect(mic);
     });
-    checkActive(signal);
-    return samples.slice(0, length);
+    if (!text) throw Error("no-speech");
+    return text;
   } finally {
     stream.getTracks().forEach(t => t.stop());
     source?.disconnect();
@@ -154,9 +185,7 @@ export function createSpeech(ctx, signal, progress) {
     }
     await prepare();
     checkActive(signal);
-    const samples = await record(ctx, signal, timeout);
-    processing();
-    return request({ samples }, 15000);
+    return hear(ctx, signal, timeout, samples => request({ samples }, 15000), processing);
   }
   return { prepare, listen };
 }
