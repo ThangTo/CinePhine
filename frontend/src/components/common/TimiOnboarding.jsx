@@ -20,29 +20,30 @@ const STEPS = [
     description:
       "Timi được tích hợp AI thông minh! Bạn không cần nói các lệnh cứng nhắc để điều khiển, cứ nói chuyện tự nhiên như bình thường là được.",
     commands: [
-      { cmd: '"Mở phim Mai lồng tiếng"', desc: "Tìm & bật phim ẩn" },
+      { cmd: '"Mở phim Mai lồng tiếng"', desc: "Chọn phim và bản tiếng" },
       { cmd: '"Tìm kiếm phim Conan"', desc: "Tìm kiếm phim" },
       { cmd: '"Tua tới giữa phim đi"', desc: "Tua theo ngữ cảnh" },
       { cmd: '"Dừng phim / phát tiếp"', desc: "Tạm dừng / Phát tiếp" },
       { cmd: '"Chuyển sang tập 5"', desc: "Chuyển tập phim" },
       { cmd: '"Chuyển sang bản vietsub"', desc: "Tự đổi định dạng audio" },
       { cmd: '"Lưu phim này vào tủ"', desc: "Tương tác phim đang xem" },
-      { cmd: '"Bình luận phim rất hay"', desc: "Tự động viết review" },
+      { cmd: '"Bình luận phim rất hay"', desc: "Đọc lại để bạn xác nhận" },
     ],
   },
   {
     icon: "fa-rotate",
     title: "Timi tự động quay lại",
     description:
-      'Sau khi thực hiện lệnh, Timi sẽ tự động quay lại trạng thái lắng nghe. Bạn có thể gọi "Hey Timi" bất kỳ lúc nào!',
-    tip: 'Nếu sau 7 giây bạn không nói gì, Timi sẽ tự tắt micro và đợi bạn gọi lại.',
+      'Khi Timi hỏi lại, bạn có thể trả lời ngay trong 10 giây mà không cần gọi "Hey Timi".',
+    tip: 'Nếu bạn im lặng, Timi sẽ đợi bạn gọi lại.',
   },
 ];
 
 const API_BASE_URL = process.env.REACT_APP_API_URL || "http://localhost:5000/api/v1";
 
 const TimiOnboarding = () => {
-  const { showOnboarding, dismissOnboarding } = useVoice();
+  const { showOnboarding, dismissOnboarding, setupProgress } = useVoice();
+  const visible = showOnboarding && setupProgress == null;
   const [step, setStep] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
   const audioRef = useRef(new Audio());
@@ -50,7 +51,7 @@ const TimiOnboarding = () => {
   // === XỬ LÝ ÂM THANH ELEVENLABS TỰ ĐỘNG ===
   useEffect(() => {
     // Dừng âm thanh nếu đóng modal hoặc bị mute
-    if (!showOnboarding || isMuted) {
+    if (!visible || isMuted) {
       audioRef.current.pause();
       return;
     }
@@ -68,7 +69,7 @@ const TimiOnboarding = () => {
       .then(res => res.json())
       .then(data => {
         if (!isActive) return;
-        if (data.success && data.audioUrl && showOnboarding && !isMuted) {
+        if (data.success && data.audioUrl) {
           audioElement.src = data.audioUrl;
           audioElement.play().catch(e => console.log('Autoplay chặn:', e));
         }
@@ -81,9 +82,9 @@ const TimiOnboarding = () => {
         audioElement.pause();
       }
     };
-  }, [step, showOnboarding, isMuted]);
+  }, [step, visible, isMuted]);
 
-  if (!showOnboarding) return null;
+  if (!visible) return null;
 
   const current = STEPS[step];
   const isLast = step === STEPS.length - 1;

@@ -20,6 +20,8 @@ export const VoiceProvider = ({ children }) => {
     try { return localStorage.getItem(LS_KEY_ENABLED) === "true"; } catch { return false; }
   });
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const onboarding = useRef(false);
+  useEffect(() => { onboarding.current = showOnboarding; }, [showOnboarding]);
 
   // ============ VOICE STATE ============
   const [isModelLoaded, setIsModelLoaded] = useState(false);
@@ -145,7 +147,7 @@ export const VoiceProvider = ({ children }) => {
       const index = rec.wordLabels().indexOf(WAKE_WORD_LABEL);
       if (index < 0) throw Error("label");
       await rec.listen(({ scores }) => {
-        if (!busy && !signal.aborted && scores[index] > WAKE_WORD_THRESHOLD) turn();
+        if (!busy && !onboarding.current && !signal.aborted && scores[index] > WAKE_WORD_THRESHOLD) turn();
       }, { probabilityThreshold: 0.5, overlapFactor: 0.5, invokeCallbackOnNoiseAndUnknown: false });
       if (signal.aborted) return stopWake();
       setIsListeningWake(true);
@@ -170,6 +172,10 @@ export const VoiceProvider = ({ children }) => {
           const text = await engine.listen(setLastTranscript, round ? 10000 : COMMAND_TIMEOUT, () => {
             setIsListeningCommand(false);
             setIsThinking(true);
+          }, async () => {
+            window.dispatchEvent(new CustomEvent("VOICE_CMD_DUCK_AUDIO"));
+            playTing();
+            await new Promise(resolve => setTimeout(resolve, 300));
           });
           checkActive(signal);
           setIsListeningCommand(false);

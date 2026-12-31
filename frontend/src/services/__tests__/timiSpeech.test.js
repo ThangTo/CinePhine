@@ -30,3 +30,27 @@ test("working Web Speech loads no worker and cancellation does not retry", async
   await expect(result).rejects.toThrow("aborted");
   delete window.SpeechRecognition;
 });
+
+test("a service failure switches once and disabling during the retry cue stops capture", async () => {
+  const c = new AbortController();
+  const retry = jest.fn(() => c.abort());
+  const original = window.Worker;
+  window.SpeechRecognition = class {
+    start() { this.onerror({ error: "network" }); this.onend?.(); }
+    abort() {}
+  };
+  window.Worker = class {
+    postMessage() { this.onmessage({ data: { ready: true } }); }
+    terminate() {}
+  };
+  try {
+    const speech = createSpeech({ audioWorklet: { addModule: jest.fn() } }, c.signal, jest.fn());
+    await expect(speech.listen(jest.fn(), 7000, jest.fn(), retry)).rejects.toMatchObject({ name: "AbortError" });
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem("timi_stt_engine")).toBe("tinyasr");
+  } finally {
+    sessionStorage.removeItem("timi_stt_engine");
+    window.Worker = original;
+    delete window.SpeechRecognition;
+  }
+});

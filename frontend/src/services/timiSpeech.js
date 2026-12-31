@@ -134,7 +134,8 @@ export function createSpeech(ctx, signal, progress) {
     }
   }
 
-  async function listen(preview, timeout, processing) {
+  async function listen(preview, timeout, processing, onRetry) {
+    checkActive(signal);
     if (!local) {
       try {
         const text = await webSpeech(Recognition, signal, preview, timeout);
@@ -145,11 +146,14 @@ export function createSpeech(ctx, signal, progress) {
       } catch (e) {
         if (!serviceFailure(e.message)) throw e;
         local = true;
+        preview("");
         await prepare();
-        return listen(preview, timeout, processing);
+        checkActive(signal);
+        await onRetry?.();
       }
     }
     await prepare();
+    checkActive(signal);
     const samples = await record(ctx, signal, timeout);
     processing();
     return request({ samples }, 15000);
