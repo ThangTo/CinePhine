@@ -146,10 +146,25 @@ const chatLimiter = createRateLimiter(
   'Bạn gửi tin nhắn quá nhanh, vui lòng thử lại sau ít phút.',
 );
 
+// Voice commands may call the LLM and speech may call ElevenLabs, so both cost money.
+const timiLimiter = createRateLimiter(
+  60 * 1000,
+  process.env.RATE_LIMIT_MAX_TIMI || 10,
+  'Bạn gọi Timi quá nhanh, vui lòng thử lại sau ít phút.',
+);
+
+const ttsLimiter = createRateLimiter(
+  60 * 1000,
+  process.env.RATE_LIMIT_MAX_TTS || 30,
+  'Bạn yêu cầu giọng đọc quá nhanh, vui lòng thử lại sau ít phút.',
+);
+
 // Apply rate limiting
 app.use('/api/v1/', apiLimiter);
 // app.post (not app.use) so req.path keeps the full path and the limiter's skip('/') does not fire.
 app.post(['/api/v1/chat', '/api/v1/chat/stream'], chatLimiter);
+app.post('/api/v1/ai/command', timiLimiter);
+app.post('/api/v1/ai/tts', ttsLimiter);
 app.use('/api/v1/auth/login', authLimiter);
 app.use('/api/v1/auth/register', authLimiter);
 
