@@ -253,3 +253,44 @@ test('a negative word inside a movie title does not cancel the request', async t
     assert.deepEqual([result.success, result.commands], [false, []], text);
   }
 });
+
+test('seek rules keep the spoken unit and tell a mark from a duration', () => {
+  const cases = [
+    ['Tua đến phút 30', { time: 1800 }],
+    ['Tua tới phút thứ bốn mươi lăm', { time: 2700 }],
+    ['Quay lại phút 10 giây 30', { time: 630 }],
+    ['Tua 1 tiếng', { seconds: 3600 }],
+    ['Tua một phút rưỡi', { seconds: 90 }],
+    ['Tua lùi 1 giờ rưỡi', { seconds: -5400 }],
+    ['Tua nửa tiếng', { seconds: 1800 }],
+    ['Tua hai mươi lăm phút', { seconds: 1500 }],
+    ['Tua 1 tiếng 20 phút', { seconds: 4800 }],
+    ['Tua 1 tiếng 20', { seconds: 4800 }],
+    ['Tua 1 phút 30', { seconds: 90 }],
+    ['Tua 30', { seconds: 30 }],
+  ];
+  for (const [text, expected] of cases) {
+    const [call] = buildDeterministicVoiceToolCalls(text);
+    assert.deepEqual(call && getToolArguments(call), expected, text);
+  }
+});
+
+test('an ambiguous seek asks again instead of moving the video', async () => {
+  const { processVoiceCommand } = require('./ai.controller');
+  const say = transcript => processVoiceCommand({ body: { transcript, context: { has_video: true } } }, { json: x => x });
+  for (const text of ['Tua đến 30 phút', 'Tua đến giây 90']) {
+    const result = await say(text);
+    assert.deepEqual([result.success, result.commands], [false, []], text);
+    assert.match(result.reply, /phút 30/);
+  }
+  assert.deepEqual((await say('Tua đến phút 30')).commands, [{ action: 'VOICE_CMD_SEEK_TO', payload: { time: 1800 } }]);
+});
+
+test('episode numbers read compound words and leave titles alone', () => {
+  const parse = text => getToolArguments(buildDeterministicVoiceToolCalls(text)[0]);
+  assert.deepEqual(parse('Xem tập mười hai'), { action: 'CHANGE_EPISODE', episode_number: 12 });
+  assert.deepEqual(parse('Xem tập hai mươi lăm'), { action: 'CHANGE_EPISODE', episode_number: 25 });
+  assert.deepEqual(parse('Mở tập mười lăm phim Mai'), { movie_name: 'Mai', episode_number: 15 });
+  assert.deepEqual(parse('Mở phim Mai tập mười'), { movie_name: 'Mai', episode_number: 10 });
+  assert.deepEqual(parse('Xem phim Tập Làm Người Xấu'), { movie_name: 'Tập Làm Người Xấu' });
+});

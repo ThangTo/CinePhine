@@ -162,3 +162,22 @@ test("movie titles containing a negative word still reach the search", async () 
     expect(await runCommand(text, {}, jest.fn(), signal)).toBe("Dạ, em giữ nguyên.");
   expect(http.post).not.toHaveBeenCalled();
 });
+
+test("seeking to a minute mark is absolute, seeking by a duration is relative", () => {
+  const cases = [
+    ["Tua đến phút 30", "SEEK_TO", { time: 1800 }],
+    ["Tua tới phút thứ bốn mươi lăm nhé", "SEEK_TO", { time: 2700 }],
+    ["Quay lại phút 10 giây 30", "SEEK_TO", { time: 630 }],
+    ["Tua 30 phút", "SEEK", { seconds: 1800 }],
+    ["Tua thêm 30 phút", "SEEK", { seconds: 1800 }],
+    ["Tua 1 tiếng", "SEEK", { seconds: 3600 }],
+    ["Tua lùi một tiếng rưỡi", "SEEK", { seconds: -5400 }],
+    ["Tua một phút rưỡi", "SEEK", { seconds: 90 }],
+    ["Tua nửa tiếng", "SEEK", { seconds: 1800 }],
+    ["Tua 1 giờ 20 phút", "SEEK", { seconds: 4800 }],
+  ];
+  for (const [text, name, payload] of cases)
+    expect([text, quickCommand(text)]).toEqual([text, { action: "VOICE_CMD_" + name, payload }]);
+  // Unclear or not a command: leave it to the backend.
+  for (const text of ["Phút 30", "Tua đến 30 phút", "Tập làm"]) expect([text, quickCommand(text)]).toEqual([text, null]);
+});

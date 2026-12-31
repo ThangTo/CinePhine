@@ -45,6 +45,7 @@ const TOOLS = [
         type: 'object',
         properties: {
           seconds: { type: 'number', description: 'Số giây tua tiến (+) hoặc lùi (-). Bỏ qua nếu dùng position.' },
+          time: { type: 'number', description: 'Mốc thời gian tuyệt đối tính bằng giây, dùng khi người dùng nói "đến phút 30" (time=1800).' },
           position: { type: 'string', enum: ['BEGINNING', 'MIDDLE', 'END'], description: 'Vị trí nhảy tới. BEGINNING=đầu phim, MIDDLE=giữa phim, END=gần cuối phim (90%).' }
         },
       },
@@ -256,12 +257,10 @@ function parseOpenMovieCommand(originalTokens, normalizedTokens, startIndex) {
     tokens.splice(i, count);
   };
   const episode = tokens.indexOf('tap');
-  if (episode !== -1 && parseNumberAt(tokens, episode + 1)) {
-    const count = tokens[episode + 2] === 'muoi' ? 2 : 1;
-    const unit = tokens[episode + count] === 'muoi' && parseNumberAt(tokens, episode + count + 1) < 10
-      ? parseNumberAt(tokens, episode + count + 1) : null;
-    args.episode_number = parseNumberAt(tokens, episode + 1) * (count === 2 ? 10 : 1) + (unit || 0);
-    strip(episode, count + 1 + (unit ? 1 : 0));
+  const count = episode === -1 ? null : parseCount(tokens, episode + 1);
+  if (count) {
+    args.episode_number = count.value;
+    strip(episode, count.length + 1);
   }
   for (let i = 0; i < tokens.length; i++) {
     const hint = parseAudioHint(tokens, i);
@@ -291,58 +290,75 @@ function findCommandStart(normalizedTokens, patterns) {
   return -1;
 }
 
-function parseNumberAt(tokens, index) {
+const DIGITS = { mot: 1, hai: 2, ba: 3, bon: 4, tu: 4, nam: 5, sau: 6, bay: 7, tam: 8, chin: 9 };
+
+// Read one number, including spoken tens such as "hai muoi lam". "lam" only counts
+// after "muoi", so the verb in "Tap Lam Nguoi Xau" is not an episode number.
+function parseCount(tokens, index) {
   const token = tokens[index];
-  if (!token) return null;
-  if (/^\d+$/.test(token)) return Number(token);
-
-  const simpleNumbers = {
-    mot: 1,
-    hai: 2,
-    ba: 3,
-    bon: 4,
-    tu: 4,
-    nam: 5,
-    lam: 5,
-    sau: 6,
-    bay: 7,
-    tam: 8,
-    chin: 9,
-    muoi: 10,
-  };
-
-  return simpleNumbers[token] || null;
+  if (/^\d+$/.test(token || '')) return Number(token) ? { value: Number(token), length: 1 } : null;
+  const tensLength = token === 'muoi' ? 1 : DIGITS[token] && tokens[index + 1] === 'muoi' ? 2 : 0;
+  if (!tensLength) return DIGITS[token] ? { value: DIGITS[token], length: 1 } : null;
+  const last = tokens[index + tensLength];
+  const ones = last === 'lam' ? 5 : DIGITS[last] || 0;
+  return { value: (tensLength === 2 ? DIGITS[token] : 1) * 10 + ones, length: tensLength + (ones ? 1 : 0) };
 }
 
 function findEpisodeNumber(tokens) {
   for (let index = 0; index < tokens.length - 1; index += 1) {
-    if (tokens[index] === 'tap') {
-      const number = parseNumberAt(tokens, index + 1);
-      if (number) return number;
-    }
+    const count = tokens[index] === 'tap' && parseCount(tokens, index + 1);
+    if (count) return count.value;
   }
 
   return null;
 }
 
+const UNIT_SECONDS = { tieng: 3600, gio: 3600, phut: 60, minute: 60, minutes: 60, giay: 1, second: 1, seconds: 1 };
+
+// Return null when a number cannot be tied to a unit, so the caller asks again.
 function parseDurationSeconds(tokens) {
   let total = 0;
+  let lastUnit = null;
 
   for (let index = 0; index < tokens.length; index += 1) {
-    const number = parseNumberAt(tokens, index);
-    if (!number) continue;
+    if (tokens[index] === 'nua' && UNIT_SECONDS[tokens[index + 1]]) {
+      total += UNIT_SECONDS[tokens[index + 1]] / 2;
+      index += 1;
+      continue;
+    }
+    const count = parseCount(tokens, index);
+    if (!count) continue;
 
-    const unit = tokens[index + 1];
-    if (unit === 'phut' || unit === 'minute' || unit === 'minutes') {
-      total += number * 60;
-    } else if (unit === 'giay' || unit === 'second' || unit === 'seconds') {
-      total += number;
-    } else if (total === 0) {
-      total += number;
+    index += count.length;
+    const unit = UNIT_SECONDS[tokens[index]];
+    if (unit) {
+      total += count.value * unit;
+      lastUnit = unit;
+      if (tokens[index + 1] === 'ruoi') total += unit / 2;
+    } else if (lastUnit > 1) {
+      // "1 tieng 20" and "1 phut 30" leave out the smaller unit.
+      total += count.value * lastUnit / 60;
+      lastUnit = null;
+    } else if (!tokens.some((token) => UNIT_SECONDS[token])) {
+      return count.value;
+    } else {
+      return null;
     }
   }
 
   return total > 0 ? total : null;
+}
+
+// "phut 30" is a mark on the timeline, "30 phut" is a duration.
+function parseMinuteMark(tokens) {
+  const start = tokens.indexOf('phut');
+  if (start === -1 || tokens.slice(0, start).some((_, index) => parseCount(tokens, index))) return null;
+  const rest = tokens.slice(start + 1).filter((token) => token !== 'thu');
+  const minutes = parseCount(rest, 0);
+  if (!minutes) return null;
+  const tail = rest.slice(minutes.length);
+  const seconds = parseCount(tail, tail[0] === 'giay' ? 1 : 0);
+  return minutes.value * 60 + (tail.includes('giay') && seconds ? seconds.value : 0);
 }
 
 function buildSeekToolCall(normalizedTokens) {
@@ -371,7 +387,11 @@ function buildSeekToolCall(normalizedTokens) {
     return createDeterministicToolCall('seek_video', { position: 'BEGINNING' });
   }
 
-  const durationSeconds = parseDurationSeconds(normalizedTokens);
+  const time = parseMinuteMark(normalizedTokens);
+  if (time !== null) return createDeterministicToolCall('seek_video', { time });
+
+  // "den 30 phut" can mean a mark or a duration.
+  const durationSeconds = hasPhrase(normalizedTokens, ['den']) ? null : parseDurationSeconds(normalizedTokens);
   if (!durationSeconds) return null;
 
   const isBackward = hasAnyPhrase(normalizedTokens, [
@@ -663,6 +683,8 @@ async function executeToolCalls(toolCalls, user, context) {
             if (args.position === 'MIDDLE') directReply = 'Dạ tua tới giữa phim ngay!';
             else if (args.position === 'END') directReply = 'Dạ tua gần cuối phim luôn!';
             else directReply = 'Dạ quay lại đầu phim!';
+          } else if (Number.isFinite(args.time) && args.time >= 0) {
+            commands.push({ action: 'VOICE_CMD_SEEK_TO', payload: { time: args.time } });
           } else {
             commands.push({ action: 'VOICE_CMD_SEEK', payload: { seconds: seekSeconds } });
           }
@@ -775,7 +797,7 @@ const processVoiceCommand = async (req, res) => {
     }
 
     if (tokens.normalizedTokens[0] === 'tua' && !buildSeekToolCall(tokens.normalizedTokens)) {
-      return respond({ success: false, commands: [], reply: 'Bạn nói lại lệnh tua kèm thời gian hoặc vị trí nhé.' });
+      return respond({ success: false, commands: [], reply: 'Bạn nói "tua đến phút 30" hoặc "tua thêm 30 phút" giúp em nhé.' });
     }
 
     // Xây dựng messages[] có conversation history

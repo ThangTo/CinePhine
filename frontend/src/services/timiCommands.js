@@ -25,7 +25,7 @@ const digits = { mot: 1, hai: 2, ba: 3, bon: 4, tu: 4, nam: 5, lam: 5, sau: 6, b
 export function numbers(text) {
   return text.replace(/\b(?:(mot|hai|ba|bon|nam|sau|bay|tam|chin) )?muoi(?: (mot|hai|ba|bon|tu|nam|lam|sau|bay|tam|chin))?\b/g,
     (_, tens, ones) => String((digits[tens] || 1) * 10 + (digits[ones] || 0)))
-    .replace(/\b(mot|hai|ba|bon|tu|nam|lam|sau|bay|tam|chin)\b/g, word => digits[word]);
+    .replace(/\b(mot|hai|ba|bon|tu|nam|sau|bay|tam|chin)\b/g, word => digits[word]);
 }
 
 const isComment = text => /^(?:(?:hey|timi|oi|lam|on|giup|minh|hay|cho|toi|em) )*(?:binh luan|comment)(?: |$)/.test(text);
@@ -54,9 +54,13 @@ export function quickCommand(transcript) {
   if (audio) return cmd("CHANGE_AUDIO", { audio_type: audio[1] === "phu de" ? "vietsub" : audio[1].replace(" ", "-") });
   const place = text.match(/^(?:tua )?(?:ve |toi |den |quay lai )?(dau|giua|cuoi) phim$/);
   if (place) return cmd("SEEK_TO", { fraction: { dau: 0, giua: 0.5, cuoi: 0.9 }[place[1]] });
-  const time = text.match(/^(?:tua )?(lui |lai |tien |toi |qua |quay lai )?(?:(\d+) phut ?)?(?:(\d+) giay)?(?: dau)?$/);
+  // "phút 30" is a mark on the timeline, "30 phút" is a duration.
+  const mark = text.match(/^(?:tua )?(?:(?:den|toi|ve|qua|quay lai) )?phut (?:thu )?(\d+)(?: giay (\d+)| (\d+) giay)?$/);
+  if (mark && !text.startsWith("phut")) return cmd("SEEK_TO", { time: mark[1] * 60 + Number(mark[2] || mark[3] || 0) });
+  const time = text.replace(/\bnua (?:tieng|gio)\b/, "30 phut")
+    .match(/^(?:tua )?(lui |lai |tien |toi |qua |them |quay lai )?(?:(\d+) (?:tieng|gio)( ruoi)? ?)?(?:(\d+) phut( ruoi)? ?)?(?:(\d+) giay)?(?: dau)?$/);
   if (time && (text.startsWith("tua ") || time[1])) {
-    const seconds = Number(time[2] || 0) * 60 + Number(time[3] || 0);
+    const seconds = Number(time[2] || 0) * 3600 + (time[3] ? 1800 : 0) + Number(time[4] || 0) * 60 + (time[5] ? 30 : 0) + Number(time[6] || 0);
     if (seconds > 0) return cmd(text.endsWith(" dau") ? "SEEK_TO" : "SEEK",
       text.endsWith(" dau") ? { time: seconds } : { seconds: /lui|lai/.test(text) ? -seconds : seconds });
   }
