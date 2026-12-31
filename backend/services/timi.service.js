@@ -1,5 +1,5 @@
 const movieService = require('./movie.service');
-const { fold, toMovieCard } = require('./chat/tools');
+const { fold, toMovieCard, executeTool } = require('./chat/tools');
 
 function similarity(a, b) {
   if (!a || !b) return 0;
@@ -58,7 +58,6 @@ async function findTitle(args, context) {
 
 
 const { runAgent } = require('./chat');
-const { executeTool } = require('./chat/tools');
 const userService = require('./user.service');
 const voices = { 'long tieng': 'long-tieng', 'thuyet minh': 'thuyet-minh', vietsub: 'vietsub', 'phu de': 'vietsub' };
 const preferencePrefix = 'Ưu tiên âm thanh: ';
@@ -94,12 +93,14 @@ async function conversation(text, context, history, user) {
     if (!user?.id) return voiceReply('Bạn đăng nhập để em ghi nhớ sở thích nhé.');
     const label = { 'long-tieng': 'lồng tiếng', 'thuyet-minh': 'thuyết minh', vietsub: 'Vietsub' }[voices[preference[1]]];
     const out = await executeTool('update_memory', { action: 'add', note: preferencePrefix + label }, { userId: user.id });
-    return voiceReply(out.result.ok ? 'Em sẽ ưu tiên bản ' + label + '.' : 'Em chưa lưu được sở thích.');
+    return { ...voiceReply(out.result.ok ? 'Em sẽ ưu tiên bản ' + label + '.' : 'Em chưa lưu được sở thích.'),
+      preferredAudio: out.result.ok ? voices[preference[1]] : preferredAudio(user) };
   }
-  if (/^(?:mo|xem|phat|cho .* xem) (?:tiep (?:bo|phim)|.*(?:hom qua|dang xem do|xem do|xem gan nhat))/.test(normalized)) {
+  if (/^(?:mo|xem|phat|cho .* xem) (?:tiep (?:bo )?phim|(?:lai |tiep )?(?:bo )?phim (?:.* )?(?:xem do|xem gan nhat|xem hom qua)|(?:lai |tiep )?(?:bo )?phim hom qua)(?: nhe| di)?$/.test(normalized)) {
     return resume(user, normalized.includes('hom qua'));
   }
-  const add = /^(?:them|luu|bo sung) .*xem sau/.test(normalized);
+  const add = /^(?:them|luu|bo sung) .*xem sau(?: nhe| di)?$/.test(normalized) &&
+    !/\b(?:khong|dung|hay la)\b/.test(normalized) && !text.trim().endsWith('?');
   if (!add && !context.chat_followup && !/\b(goi y|de xuat|tu van|chon giup|hop gu|dien vien|dao dien|the loai|xem gi|phim gi|lich su xem|danh sach xem sau|phim yeu thich|nap xu|cinephine|khac di|phim tuong tu|thong tin phim|phim nao|tim cho|tim giup|lam sao|huong dan)\b/.test(normalized)
     && !/^(?:tim |cho .* )?phim .*\b(hai|han quoc|tinh cam|hanh dong|phut|kinh di|nam nay|moi)\b/.test(normalized)) return null;
 
@@ -115,7 +116,7 @@ async function conversation(text, context, history, user) {
   });
   const movies = result.movies.slice(0, 3).map(({ id, title }) => ({ id, title }));
   const open = result.actions.find(a => a.type === 'navigate' && /^\/(?:watch|movie)\/[a-f0-9]{24}$/i.test(a.path));
-  if (open && movies.some(m => open.path.endsWith('/' + m.id))) {
+  if (/^(?:mo|xem|phat|bat) /.test(normalized) && open && movies.some(m => open.path.endsWith('/' + m.id))) {
     return voiceReply('Em mở phim ngay.', [{ action: 'VOICE_CMD_NAVIGATE_TO_WATCH', payload: { id: open.path.split('/').pop() } }]);
   }
   const answer = result.answer.replace(/[*#_]/g, '').slice(0, 420);

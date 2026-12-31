@@ -771,7 +771,7 @@ const processVoiceCommand = async (req, res) => {
       role: msg?.role === 'assistant' ? 'assistant' : 'user',
       content: String(msg?.content || '').slice(0, 200),
     })) : [];
-    const respond = data => res.json({ ...data, preferredAudio: preferredAudio(user) });
+    const respond = data => res.json({ preferredAudio: preferredAudio(user), ...data });
     if (!interaction) {
       const answer = await conversation(transcript.trim(), context, safeHistory, user);
       if (answer) return respond(answer);

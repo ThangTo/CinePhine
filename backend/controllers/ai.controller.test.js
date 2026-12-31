@@ -213,3 +213,21 @@ test('a corrupted seek transcript never guesses a duration', async () => {
   assert.equal(result.success, false);
   assert.deepEqual(result.commands, []);
 });
+
+test('a movie title containing yesterday does not trigger resume', async () => {
+  const { conversation } = require('../services/timi.service');
+  assert.equal(await conversation('Mở phim Ngày hôm qua', {}, [], null), null);
+  assert.match((await conversation('Mở lại phim tôi xem hôm qua', {}, [], null)).reply, /đăng nhập/);
+});
+
+test('new audio preference applies immediately and only the signed-in user can save it', async t => {
+  const { processVoiceCommand } = require('./ai.controller');
+  const write = t.mock.method(require('../models/user.model'), 'updateOne', async () => ({}));
+  const say = user => processVoiceCommand({ body: { transcript: 'Ưu tiên bản lồng tiếng' }, user }, { json: x => x });
+  assert.match((await say(null)).reply, /đăng nhập/);
+  assert.equal(write.mock.callCount(), 0);
+  const result = await say({ id: 'A', chatMemory: ['Ưu tiên âm thanh: Vietsub'] });
+  assert.equal(result.preferredAudio, 'long-tieng');
+  assert.equal(write.mock.callCount(), 1);
+  assert.deepEqual(write.mock.calls[0].arguments[0], { _id: 'A' });
+});

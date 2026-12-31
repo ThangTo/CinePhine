@@ -347,3 +347,23 @@ test('taste profile: favorites and high ratings outweigh history; low ratings an
   assert.equal(tasteReason(m('x2', ['hanh-dong', 'vien-tuong']), taste), 'Cùng thể loại HANH-DONG bạn hay xem');
   assert.equal(tasteReason(m('x3', ['tinh-cam']), taste), undefined);
 });
+
+test('voice suggestions reject unsolicited memory and watchlist writes even in model output', async () => {
+  const events = [];
+  const blocked = ['update_memory', 'add_to_watchlist'];
+  let names;
+  const result = await runAgent({
+    message: 'Gợi ý phim', userId: 'A', onEvent: event => events.push(event),
+    deps: baseDeps({
+      voice: true, toolDeps: { models: {} },
+      llmComplete: async ({ tools }) => {
+        names = tools.map(tool => tool.function.name);
+        return { content: 'ok', toolCalls: blocked.map(name => ({ id: name, function: { name, arguments: '{}' } })) };
+      },
+    }),
+  });
+  assert.ok(names.includes('search_movies'));
+  assert.ok(blocked.every(name => !names.includes(name)));
+  assert.deepEqual(events, [{ type: 'token', content: 'ok' }]);
+  assert.equal(result.answer, 'ok');
+});
