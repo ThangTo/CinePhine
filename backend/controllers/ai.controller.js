@@ -386,6 +386,12 @@ function buildSeekToolCall(normalizedTokens) {
   });
 }
 
+// A title follows "mở/xem/tìm ... phim", so a negative word there is a name, not a refusal.
+function isRefusal(transcript) {
+  const command = transcript.trim().replace(/^((?:(?:hey|timi|ơi|hãy|cho|giúp|anh|em|tôi|mình)[\s,]+)*(?:mở|bật|xem|coi|phát|tìm)\s(?:.*?\s)?phim\s).*/iu, '$1');
+  return /^(?:dung co|khong|thoi dung)\b/.test(normalizeVoiceText(command)) || /(?:^|\s)đừng(?:\s|$)/iu.test(command);
+}
+
 function interactionIntent({ originalTokens, normalizedTokens }) {
   const start = findCommandStart(normalizedTokens, [['binh', 'luan'], ['comment']]);
   if (start !== -1) {
@@ -749,7 +755,7 @@ const processVoiceCommand = async (req, res) => {
     const normalized = normalizeVoiceText(transcript);
     const tokens = getVoiceTokens(transcript);
     const interaction = interactionIntent(tokens);
-    if (interaction?.action !== 'COMMENT' && (/^(?:dung co|khong|thoi dung)\b/.test(normalized) || /(?:^|\s)đừng(?:\s|$)/iu.test(transcript))) {
+    if (interaction?.action !== 'COMMENT' && isRefusal(transcript)) {
       return res.json({ success: false, commands: [], reply: 'Dạ, em giữ nguyên.' });
     }
     const safeHistory = Array.isArray(history) ? history.slice(-6).map(msg => ({
@@ -761,7 +767,7 @@ const processVoiceCommand = async (req, res) => {
       const answer = await conversation(transcript.trim(), context, safeHistory, user);
       if (answer) return respond(answer);
     }
-    const simple = /^(?:(?:hey )?timi )?(?:hay )?(?:mo|xem|tim|bat|dung|tua|chuyen|doi|cuon|tat|tang|giam|ve|phat|tap|thich|binh luan)\b/.test(normalized)
+    const simple = /^(?:(?:hey )?timi (?:oi )?)?(?:hay )?(?:mo|xem|tim|bat|dung|tua|chuyen|doi|cuon|tat|tang|giam|ve|phat|tap|thich|binh luan)\b/.test(normalized)
       && !/\b(?:roi|va|sau do|hay la|khong|goi y)\b|[?]/.test(normalized);
     if (simple || interaction) {
       const matched = await executeDeterministicVoiceFallback(transcript, user, context);

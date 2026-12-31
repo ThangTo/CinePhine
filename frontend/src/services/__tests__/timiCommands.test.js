@@ -147,3 +147,18 @@ describe("answers to a pending question", () => {
     expect(movie.postComment).toHaveBeenCalledTimes(4);
   });
 });
+
+test("movie titles containing a negative word still reach the search", async () => {
+  const signal = new AbortController().signal;
+  const reply = { data: { success: true, reply: "ok", commands: [] } };
+  for (const text of ["Mở phim Đừng Đốt", "Timi ơi xem phim Đừng Nói Khi Yêu", "Tìm phim Đừng Gọi Anh Là Bố", "Mở tập 2 phim Đừng Đốt"]) {
+    http.post.mockClear();
+    http.post.mockResolvedValueOnce(reply);
+    expect(await runCommand(text, {}, jest.fn(), signal)).toBe("ok");
+    expect(http.post.mock.calls[0][1].transcript).toBe(text);
+  }
+  http.post.mockClear();
+  for (const text of ["Đừng mở phim Mai", "Timi đừng dừng phim", "Đừng tắt tiếng"])
+    expect(await runCommand(text, {}, jest.fn(), signal)).toBe("Dạ, em giữ nguyên.");
+  expect(http.post).not.toHaveBeenCalled();
+});

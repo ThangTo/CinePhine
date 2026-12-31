@@ -239,3 +239,17 @@ test('navigation keywords inside movie titles do not change the destination', ()
     assert.equal(getToolArguments(call).movie_name, title);
   }
 });
+
+test('a negative word inside a movie title does not cancel the request', async t => {
+  const { processVoiceCommand } = require('./ai.controller');
+  t.mock.method(movieService, 'search', async title => ({ data: [{ id: 'film', title }] }));
+  const say = transcript => processVoiceCommand({ body: { transcript, context: { has_video: true } } }, { json: x => x });
+  for (const text of ['Mở phim Đừng Đốt', 'Timi ơi xem phim Đừng Đốt']) {
+    assert.deepEqual((await say(text)).commands, [{ action: 'VOICE_CMD_NAVIGATE_TO_WATCH', payload: { id: 'film' } }], text);
+  }
+  assert.equal((await say('Tìm phim Đừng Đốt')).commands[0].payload.search_query, 'Đừng Đốt');
+  for (const text of ['Đừng mở phim Mai', 'Timi đừng dừng phim', 'Thôi đừng tua']) {
+    const result = await say(text);
+    assert.deepEqual([result.success, result.commands], [false, []], text);
+  }
+});
