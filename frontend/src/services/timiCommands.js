@@ -19,6 +19,7 @@ const actions = [
   [/^tang (?:am luong|tieng|loa|them (?:mot|1) chut)$/, "VOLUME_UP"],
   [/^(?:giam|ha) (?:am luong|tieng|loa)$/, "VOLUME_DOWN"],
   [/^(?:mo |bat |phong to )?toan man hinh$/, "FULLSCREEN"],
+  [/^(?:tat|thoat|dong|bo)(?: khoi)?(?: che do)? toan man hinh$/, "EXIT_FULLSCREEN"],
 ];
 
 const digits = { mot: 1, hai: 2, ba: 3, bon: 4, tu: 4, nam: 5, lam: 5, sau: 6, bay: 7, tam: 8, chin: 9 };
@@ -30,7 +31,8 @@ export function numbers(text) {
 
 const isComment = text => /^(?:(?:hey|timi|oi|lam|on|giup|minh|hay|cho|toi|em) )*(?:binh luan|comment)(?: |$)/.test(text);
 // A title follows "mở/xem/tìm ... phim", so a negative word there is a name, not a refusal.
-const beforeTitle = text => text.replace(/^((?:(?:hey|timi|ơi|hãy|cho|giúp|anh|em|tôi|mình)[\s,]+)*(?:mở|bật|xem|coi|phát|tìm)\s(?:.*?\s)?phim\s).*/iu, "$1");
+// "Thoát khỏi" (leave) is not the refusal "khỏi" either.
+const beforeTitle = text => text.replace(/^((?:(?:hey|timi|ơi|hãy|cho|giúp|anh|em|tôi|mình)[\s,]+)*(?:mở|bật|xem|coi|phát|tìm)\s(?:.*?\s)?phim\s).*/iu, "$1").replace(/thoát khỏi/giu, "thoát");
 const negative = text => /(?:^|[\s.,!?])(?:đừng|chớ|không được|khỏi)(?:[\s.,!?]|$)/iu.test(beforeTitle(text));
 export function quickCommand(transcript) {
   if (negative(transcript)) return null;
@@ -211,7 +213,7 @@ async function single(text, session, navigate, signal) {
 export function splitCommands(text) {
   if (isComment(fold(text))) return [text];
   // Split only before another control to preserve film titles containing "và".
-  return text.split(/(?:[,;]\s*(?:(?:rồi|sau đó|và)\s+)?|\s+(?:rồi|sau đó|và|tiếp đến)\s+)(?=(?:chuyển|đổi|tua|tăng|giảm|tắt|bật|dừng|phát|mở toàn|toàn màn|cuộn|kéo)\s)/iu)
+  return text.split(/(?:[,;]\s*(?:(?:rồi|sau đó|và)\s+)?|\s+(?:rồi|sau đó|và|tiếp đến)\s+)(?=(?:chuyển|đổi|tua|tăng|giảm|tắt|bật|dừng|phát|mở toàn|toàn màn|cuộn|kéo|thoát)\s)/iu)
     .map(s => s.trim()).filter(Boolean);
 }
 

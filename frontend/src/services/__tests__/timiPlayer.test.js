@@ -1,4 +1,6 @@
-import { chooseEpisode } from "../timiPlayer";
+import { chooseEpisode, control } from "../timiPlayer";
+import { quickCommand, splitCommands } from "../timiCommands";
+jest.mock("../../lib/axios", () => ({ post: jest.fn() }));
 
 test("episode checks use actual variants, never the default fallback episode", () => {
   const player = { change: jest.fn(), context: { current_episode: 1, audio_type: "vietsub" },
@@ -6,4 +8,36 @@ test("episode checks use actual variants, never the default fallback episode", (
   expect(chooseEpisode(player,"NEXT_EPISODE",{})).toEqual({ target:2,voice:"long-tieng" });
   expect(() => chooseEpisode(player,"CHANGE_AUDIO",{audio_type:"long-tieng"})).toThrow();
   expect(() => chooseEpisode(player,"CHANGE_EPISODE",{episode_number:100})).toThrow();
+});
+
+describe("leaving fullscreen by voice", () => {
+  const run = async (isFullscreen, video = {}, toggled = true) => {
+    const toggleFullscreen = jest.fn(async () => toggled);
+    const describePlayer = e => Object.assign(e.detail, {
+      video, toggleFullscreen, adjust: {}, context: { movie_id: "a", current_episode: 1, is_fullscreen: isFullscreen } });
+    window.addEventListener("TIMI_PLAYER", describePlayer);
+    try {
+      return { reply: await control("EXIT_FULLSCREEN", {}, new AbortController().signal), toggleFullscreen };
+    } finally { window.removeEventListener("TIMI_PLAYER", describePlayer); }
+  };
+
+  test("recognizes the command alone and inside a sequence", () => {
+    for (const text of ["Tắt toàn màn hình", "Thoát toàn màn hình nhé", "Thoát khỏi chế độ toàn màn hình"])
+      expect([text, quickCommand(text)?.action]).toEqual([text, "VOICE_CMD_EXIT_FULLSCREEN"]);
+    expect(quickCommand("Mở toàn màn hình").action).toBe("VOICE_CMD_FULLSCREEN");
+    expect(splitCommands("Dừng phim rồi thoát toàn màn hình")).toHaveLength(2);
+  });
+
+  test("exits only when the player is fullscreen", async () => {
+    expect((await run(true)).toggleFullscreen).toHaveBeenCalledTimes(1);
+    expect((await run(false)).toggleFullscreen).not.toHaveBeenCalled();
+    await expect(run(true, {}, false)).rejects.toThrow(/thoát/);
+  });
+
+  test("uses the native exit for the iOS video player", async () => {
+    const video = { webkitDisplayingFullscreen: true, webkitExitFullscreen: jest.fn() };
+    const { toggleFullscreen } = await run(true, video);
+    expect(video.webkitExitFullscreen).toHaveBeenCalledTimes(1);
+    expect(toggleFullscreen).not.toHaveBeenCalled();
+  });
 });

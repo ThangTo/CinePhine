@@ -294,3 +294,9 @@ test('episode numbers read compound words and leave titles alone', () => {
   assert.deepEqual(parse('Mở phim Mai tập mười'), { movie_name: 'Mai', episode_number: 10 });
   assert.deepEqual(parse('Xem phim Tập Làm Người Xấu'), { movie_name: 'Tập Làm Người Xấu' });
 });
+
+test('leaving fullscreen is a separate command from entering it', () => {
+  const action = text => getToolArguments(buildDeterministicVoiceToolCalls(text)[0]).action;
+  for (const text of ['Tắt toàn màn hình', 'Thoát toàn màn hình', 'Thoát khỏi chế độ toàn màn hình']) assert.equal(action(text), 'EXIT_FULLSCREEN', text);
+  assert.equal(action('Phóng to toàn màn hình'), 'FULLSCREEN');
+});

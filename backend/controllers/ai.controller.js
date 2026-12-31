@@ -13,14 +13,14 @@ const TOOLS = [
     type: 'function',
     function: {
       name: 'control_player',
-      description: 'Điều khiển trình phát: PLAY, PAUSE, NEXT_EP, FULLSCREEN, VOLUME_UP, VOLUME_DOWN, MUTE, UNMUTE.',
+      description: 'Điều khiển trình phát: PLAY, PAUSE, NEXT_EP, FULLSCREEN, EXIT_FULLSCREEN, VOLUME_UP, VOLUME_DOWN, MUTE, UNMUTE.',
           parameters: {
             type: 'object',
             properties: {
               action: {
                 type: 'string',
                 description: 'Hành động điều khiển: Mở phim/Tạm dừng/Phát lại/Qua tập...',
-                enum: ['PLAY', 'PAUSE', 'NEXT_EPISODE', 'PREV_EPISODE', 'MUTE', 'UNMUTE', 'VOLUME_UP', 'VOLUME_DOWN', 'MAX_VOLUME', 'FULLSCREEN', 'CHANGE_EPISODE', 'CHANGE_AUDIO']
+                enum: ['PLAY', 'PAUSE', 'NEXT_EPISODE', 'PREV_EPISODE', 'MUTE', 'UNMUTE', 'VOLUME_UP', 'VOLUME_DOWN', 'MAX_VOLUME', 'FULLSCREEN', 'EXIT_FULLSCREEN', 'CHANGE_EPISODE', 'CHANGE_AUDIO']
               },
               episode_number: {
                 type: 'number',
@@ -583,6 +583,11 @@ function buildDeterministicVoiceToolCalls(transcript) {
     return [createControlToolCall('VOLUME_DOWN')];
   }
 
+  if (hasAnyPhrase(normalizedTokens, [['toan', 'man', 'hinh'], ['fullscreen']])
+    && hasAnyPhrase(normalizedTokens, [['tat'], ['thoat'], ['dong'], ['bo']])) {
+    return [createControlToolCall('EXIT_FULLSCREEN')];
+  }
+
   if (hasAnyPhrase(normalizedTokens, [
     ['toan', 'man', 'hinh'],
     ['full', 'man', 'hinh'],
@@ -789,7 +794,7 @@ const processVoiceCommand = async (req, res) => {
       const answer = await conversation(transcript.trim(), context, safeHistory, user);
       if (answer) return respond(answer);
     }
-    const simple = /^(?:(?:hey )?timi (?:oi )?)?(?:hay )?(?:mo|xem|tim|bat|dung|tua|chuyen|doi|cuon|tat|tang|giam|ve|phat|tap|thich|binh luan)\b/.test(normalized)
+    const simple = /^(?:(?:hey )?timi (?:oi )?)?(?:hay )?(?:mo|xem|tim|bat|dung|tua|chuyen|doi|cuon|tat|thoat|tang|giam|ve|phat|tap|thich|binh luan)\b/.test(normalized)
       && !/\b(?:roi|va|sau do|hay la|khong|goi y)\b|[?]/.test(normalized);
     if (simple || interaction) {
       const matched = await executeDeterministicVoiceFallback(transcript, user, context);

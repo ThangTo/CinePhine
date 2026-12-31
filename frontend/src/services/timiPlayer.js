@@ -62,6 +62,11 @@ export async function control(name, payload, signal) {
   } else if (name === "FULLSCREEN") {
     if (c.is_fullscreen) return "Phim đang ở chế độ toàn màn hình.";
     if (!await p.toggleFullscreen()) throw Error("Trình duyệt yêu cầu bạn bấm nút toàn màn hình.");
+  } else if (name === "EXIT_FULLSCREEN") {
+    // iOS plays fullscreen in the native video player, which the container toggle cannot close.
+    if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen();
+    else if (!c.is_fullscreen) return "Phim không ở chế độ toàn màn hình.";
+    else if (!await p.toggleFullscreen()) throw Error("Em chưa thoát được toàn màn hình.");
   } else if (Object.hasOwn(p.adjust, name)) {
     if ((name === "VOLUME_UP" || name === "MAX_VOLUME") && c.volume >= p.maxVolume && !c.is_muted)
       return "Âm lượng đã tối đa rồi.";
