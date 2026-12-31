@@ -114,15 +114,28 @@ async function execute({ action, payload = {} }, session, navigate, signal) {
   }
 }
 
-async function confirm(text, session, navigate, signal) {
+// Folding turns both "đúng" (right) and "dừng" (stop) into "dung", so check that word with its accents.
+const accepts = transcript => {
+  const raw = transcript.normalize("NFC").toLowerCase().replace(/[.,!?]+/g, " ").replace(/\s+/g, " ").trim();
+  return /^(?:(?:dạ|vâng|ừ) )?đúng(?: (?:rồi|vậy|thế|ạ|nhé|đấy|đó))*$/u.test(raw) ||
+    /^(?:da )?(?:co|ok|oke|u|vang|phai|chinh xac|dong y|xac nhan|dang|gui)(?: (?:a|nhe|nha|roi|di|luon|dang))*$/.test(fold(raw));
+};
+const declines = text => /^(?:da )?(?:khong|huy|thoi|bo qua|dung)(?: |$)/.test(text);
+
+async function confirm(transcript, session, navigate, signal) {
   const pending = session.pending;
   session.pending = null;
   if (pending.path !== window.location.href || pending.until < Date.now()) return "Yêu cầu đã hết hạn.";
-  const yes = /^(?:co|ok|vang|dong y|dang di|xac nhan|gui di)$/.test(text);
+  const text = fold(transcript);
+  const yes = accepts(transcript);
   if (pending.choices) {
     const n = selectIndex(text);
     const choice = pending.choices[yes && pending.choices.length === 1 ? 0 : n];
-    if (!choice) return "Đã hủy chọn phim.";
+    if (!choice) {
+      if (pending.asked || declines(text)) return "Đã hủy chọn phim.";
+      session.pending = { ...pending, asked: true, until: Date.now() + 30000 };
+      return pending.choices.length === 1 ? "Em chưa nghe rõ, bạn có mở phim này không?" : "Em chưa nghe rõ, bạn chọn phim thứ mấy?";
+    }
     await execute(cmd("NAVIGATE_TO_WATCH", choice), session, navigate, signal);
     return "Đã mở phim.";
   }
@@ -138,7 +151,7 @@ async function confirm(text, session, navigate, signal) {
 }
 
 export function selectIndex(text) {
-  const match = numbers(text).match(/^(?:(?:mo|xem|chon) )?(?:phim |bo )?(?:thu |so )?(\d+)(?: di)?$/);
+  const match = numbers(text.replace(/\b(?:thu nhat|dau tien)\b/, "thu 1")).match(/^(?:(?:mo|xem|chon) )?(?:phim |bo )?(?:thu |so )?(\d+)(?: di)?$/);
   return match ? Number(match[1]) - 1 : -1;
 }
 
@@ -198,7 +211,7 @@ export function splitCommands(text) {
 
 export async function runCommand(text, session, navigate, signal) {
   const normalized = fold(text);
-  if (session.pending) return confirm(negative(text) ? "huy" : normalized, session, navigate, signal);
+  if (session.pending) return confirm(negative(text) ? "hủy" : text, session, navigate, signal);
   if (/^(?:thoi|huy|thoi nhe|khong|bo qua|dung lai timi)$/.test(normalized)) {
     session.chat = false;
     return "Dạ, em dừng ở đây.";

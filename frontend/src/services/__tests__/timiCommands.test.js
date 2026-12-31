@@ -102,3 +102,48 @@ test("short ASR corrections only match complete player commands", () => {
   expect(quickCommand("Đừng!")).toBeNull();
   expect(quickCommand("Mở phim Tắt tiền")).toBeNull();
 });
+
+describe("answers to a pending question", () => {
+  const signal = new AbortController().signal;
+  const ask = pending => ({ userId: "A", pending: {
+    path: window.location.href, until: Date.now() + 10000, userId: "A", ...pending } });
+  const ids = ["a", "b"].map(c => c.repeat(24));
+  const choose = (n = 1) => ask({ choices: ids.slice(0, n).map(id => ({ id })) });
+  const onPlayer = e => { e.detail.context = { movie_id: ids[0], current_episode: 1 }; };
+  beforeEach(() => window.addEventListener("TIMI_PLAYER", onPlayer));
+  afterEach(() => window.removeEventListener("TIMI_PLAYER", onPlayer));
+
+  test.each(["Đúng", "Đúng rồi.", "Dạ đúng ạ", "Ừ", "Phải", "Có ạ", "Vâng ạ", "Ok"])(
+    "%s accepts the only suggested movie", async answer => {
+      expect(await runCommand(answer, choose(), jest.fn(), signal)).toBe("Đã mở phim.");
+    });
+
+  test.each(["Phim đầu tiên", "Phim thứ nhất", "Số 1"])("%s picks the first of several", async answer => {
+    expect(await runCommand(answer, choose(2), jest.fn(), signal)).toBe("Đã mở phim.");
+  });
+
+  test("an unclear choice is asked again once, then cancelled", async () => {
+    const session = choose(2);
+    expect(await runCommand("Con mèo", session, jest.fn(), signal)).toMatch(/\?$/);
+    expect(session.pending.choices).toHaveLength(2);
+    expect(await runCommand("Con mèo", session, jest.fn(), signal)).toMatch(/hủy/);
+    expect(session.pending).toBeNull();
+  });
+
+  test.each(["Không", "Không phải", "Dừng", "Dừng lại", "Thôi", "Hủy", "Đừng"])(
+    "%s cancels the choice immediately", async answer => {
+      const session = choose();
+      expect(await runCommand(answer, session, jest.fn(), signal)).toMatch(/hủy/);
+      expect(session.pending).toBeNull();
+    });
+
+  test("comments accept natural approval and reject anything unclear", async () => {
+    const { default: movie } = await import("../movie.service");
+    const say = answer => runCommand(answer, ask({ content: "Hay", movieId: ids[0], episode: 1 }), jest.fn(), signal);
+    movie.postComment.mockClear();
+    for (const no of ["Dừng rồi", "Dừng", "Không đúng", "Đúng không", "Con mèo"]) expect(await say(no)).toMatch(/hủy/);
+    expect(movie.postComment).not.toHaveBeenCalled();
+    for (const yes of ["Đúng rồi", "Ừ", "Đăng", "Ok đăng đi"]) expect(await say(yes)).toBe("Đã đăng bình luận.");
+    expect(movie.postComment).toHaveBeenCalledTimes(4);
+  });
+});
