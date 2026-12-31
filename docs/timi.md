@@ -57,3 +57,50 @@ Mặc định worker tải đúng phiên bản [TinyASR](https://github.com/dkar
 ### Phản hồi cố định
 
 Chạy `node scripts/warmTimiReplies.js` từ backend khi có khóa ElevenLabs và quyền ghi R2 để tạo trước các câu trong timiReplies.json. Thao tác này dùng hạn mức thật nếu cache chưa có. Khi chưa chạy, lần phát đầu tự tạo qua /ai/tts. Trình duyệt ghi nhớ URL các câu cố định trong phiên và dùng giọng hệ thống khi dịch vụ lỗi.
+
+## Triển khai và kiểm chứng
+
+| Phase | Commit chính | Bổ sung |
+| --- | --- | --- |
+| 1. Nhận diện | `c0b6ee3` | `ef11f1a` phát lại tiếng báo sau khi chuyển sang TinyASR |
+| 2. Độ trễ | `5cf5fe3` | Điều khiển cục bộ, thực hiện trước khi đọc phản hồi |
+| 3. Độ chính xác | `24f7cd8` | `1ced091`, `58ba725`, `b634ddc` bảo vệ bản nháp, xử lý câu thiếu dữ liệu và tên phim |
+| 4. Hội thoại | `0fd5bed` | `f459326` phân biệt lịch sử, tên phim và yêu cầu ghi dữ liệu |
+
+Giới hạn hiện tại là 6 thao tác trong một câu và 5 lượt nghe mỗi lần gọi. Timi nghe tiếp tối đa 10 giây sau câu hỏi. Bản nháp có hiệu lực tối đa 30 giây trong cùng lượt tương tác, trên cùng trang, tài khoản và tập phim. Tắt Timi, đổi tài khoản hoặc không trả lời sẽ hủy. Câu trả lời có nội dung bình luận và hội thoại dùng giọng trình duyệt. Trình duyệt có thể yêu cầu bấm nút để phát phim hoặc mở toàn màn hình.
+
+### Cách chạy lại kiểm thử
+
+Chạy từ thư mục gốc. Tùy chọn Jest cho phép hai bộ kiểm thử có sẵn của dự án đọc Axios dạng ES module.
+
+```bash
+node --test backend/controllers/ai.controller.test.js backend/services/chat/chat.test.js
+cd frontend
+CI=true npm test -- --watchAll=false --runInBand --transformIgnorePatterns='node_modules/(?!axios/)'
+GENERATE_SOURCEMAP=false npm run build
+```
+
+### Kết quả thử cục bộ
+
+- Trên Brave headless với micro giả, mô phỏng Web Speech trả lỗi `network`. Worker dùng đúng ba tệp đã ghim phiên bản từ máy chủ thử cục bộ. Hai lượt khởi tạo đều đạt 100%, mỗi tệp chỉ tải một lần. Tín hiệu nghe lại phát một lần. Không dùng micro của người dùng.
+- Thử 40 lệnh văn bản về điều khiển, tua và tập, lặp 25 lần trong Jest với trình phát giả lập. Không có yêu cầu đến API xử lý lệnh. P95 dưới 0,5 ms cho phần xử lý văn bản. Thời gian nghe, tải video, yêu cầu mạng và đọc phản hồi được tính riêng.
+- Bộ tách tên phim giữ đúng tên trong 40/40 câu văn bản “Mở phim …”. Phép thử không kiểm tra phim có trong kho hay tìm được đúng bản phát.
+- 117 kiểm thử frontend và 36 kiểm thử backend Timi/chat qua. Build production thành công với mã đã commit trong thư mục tạm, không dùng cấu hình bí mật của máy.
+
+### TinyASR trên giọng tổng hợp
+
+Dùng Brave headless, đưa PCM mono 16 kHz vào worker đã tải model. Mỗi bộ có 100 câu. So sánh toàn câu sau khi bỏ dấu, dấu câu, khoảng trắng và phân biệt hoa thường. Nhóm có tiếng nền trộn 80% lệnh và 16% lời thoại tổng hợp. Không dùng âm thanh của khách truy cập.
+
+| Nhóm 20 câu | Khớp với Piper vi_VN-vais1000 | Khớp với eSpeak NG vi |
+| --- | ---: | ---: |
+| Điều khiển | 14 | 1 |
+| Tua và tập | 12 | 0 |
+| Mở phim có tên Trung Quốc đọc bằng tiếng Việt | 8 | 0 |
+| Mở phim có tên tiếng Anh | 0 | 0 |
+| Điều khiển có tiếng nền | 14 | 1 |
+| Tổng | 48/100 | 2/100 |
+| Kết quả rỗng | 2/100 | 81/100 |
+
+Trong 60 câu điều khiển, tua và tập của Piper, bộ xử lý cục bộ khớp đúng thao tác và tham số cho 48 câu sau khi bổ sung quy tắc từ mẫu lỗi. 12 câu còn lại không khớp lệnh nhanh. Chưa đo kết quả sau khi chuyển tiếp cho LLM. Đây là bộ dùng để tinh chỉnh, cần đánh giá lại với dữ liệu độc lập.
+
+Thời gian xử lý riêng trong worker với Piper có trung vị 1,31 giây và p95 1,98 giây. Máy đồng thời chạy build trong một phần phép thử. Chưa đạt mục tiêu dưới 1 giây ở nhánh dự phòng. Giọng tổng hợp tiếng Việt đọc tên tiếng Anh có thể sai ngay từ đầu vào. Cần thử giọng thật ba miền, micro điện thoại, loa khi phát HLS, Chrome và Brave trước khi kết luận về độ chính xác hoặc dùng TinyASR làm mặc định. Chưa kiểm tra dịch vụ LLM, ElevenLabs và R2 bằng tài khoản thật.
