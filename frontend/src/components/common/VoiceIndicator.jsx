@@ -30,12 +30,31 @@ const VoiceIndicator = () => {
 
   if (setupProgress != null) {
     return (
-      <div role="status" style={safeFloatingStyle}
-        className="fixed z-[10000001] max-w-[90vw] rounded-2xl bg-bgColor2/95 border border-primaryColor/30 px-5 py-3 text-sm text-gray-100">
-        Đang thiết lập nhận diện giọng nói cho Timi
-        <div className="mt-2 flex items-center gap-3">
-          <progress className="flex-1 h-2 accent-primaryColor" value={setupProgress} max="100" />
-          <span className="tabular-nums">{setupProgress}%</span>
+      <div
+        style={safeFloatingStyle}
+        className="fixed z-[10000001] max-w-[calc(100vw-2.5rem)] flex items-center gap-4 bg-bgColor2/90 backdrop-blur-xl text-gray-100 text-sm pl-4 pr-6 py-3.5 rounded-full border border-primaryColor/40 shadow-[0_0_25px_rgba(var(--primary-color-rgb),0.2)] animate-[scaleIn_0.3s_ease-out]"
+      >
+        <div className="shrink-0 flex items-center justify-center w-9 h-9 rounded-full bg-primaryColor/15 border border-primaryColor/30">
+          <i className="fa-solid fa-robot text-primaryColor text-sm" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-4">
+            <span className="font-medium leading-snug">Đang thiết lập nhận diện giọng nói cho Timi</span>
+            <span className="font-bold text-primaryColor tabular-nums">{setupProgress}%</span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label="Đang thiết lập nhận diện giọng nói cho Timi"
+            aria-valuenow={setupProgress}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="mt-2 h-1 rounded-full bg-white/10 overflow-hidden"
+          >
+            <div
+              className="h-full w-full rounded-full bg-primaryColor transition-transform duration-300 ease-out"
+              style={{ transform: `translateX(${setupProgress - 100}%)` }}
+            />
+          </div>
         </div>
       </div>
     );
