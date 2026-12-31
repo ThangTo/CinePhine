@@ -422,29 +422,14 @@ function buildDeterministicVoiceToolCalls(transcript) {
     })];
   }
 
-  if (hasAnyPhrase(normalizedTokens, [
-    ['trang', 'chu'],
-    ['ve', 'nha'],
-    ['home'],
-  ])) {
+  const page = normalizedTokens.join(' ').replace(/^(?:mo|ve|vao|quay lai) /, '').replace(/ (?:di|nhe|nha)$/, '');
+  if (['trang chu', 'nha', 'home'].includes(page)) {
     return [createDeterministicToolCall('navigate', { destination: 'HOME' })];
   }
-
-  if (hasAnyPhrase(normalizedTokens, [
-    ['tai', 'khoan'],
-    ['profile'],
-    ['ho', 'so'],
-    ['trang', 'ca', 'nhan'],
-    ['ca', 'nhan'],
-  ])) {
+  if (['tai khoan', 'profile', 'ho so', 'trang ca nhan', 'ca nhan'].includes(page)) {
     return [createDeterministicToolCall('navigate', { destination: 'PROFILE' })];
   }
-
-  if (hasAnyPhrase(normalizedTokens, [
-    ['trang', 'tim', 'kiem'],
-    ['mo', 'tim', 'kiem'],
-    ['vao', 'tim', 'kiem'],
-  ])) {
+  if (['trang tim kiem', 'tim kiem'].includes(page)) {
     return [createDeterministicToolCall('navigate', { destination: 'SEARCH', search_query: '' })];
   }
 

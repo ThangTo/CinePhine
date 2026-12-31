@@ -231,3 +231,11 @@ test('new audio preference applies immediately and only the signed-in user can s
   assert.equal(write.mock.callCount(), 1);
   assert.deepEqual(write.mock.calls[0].arguments[0], { _id: 'A' });
 });
+
+test('navigation keywords inside movie titles do not change the destination', () => {
+  for (const title of ['Home Alone', 'Về Nhà Đi Con', 'Hồ Sơ Trinh Sát']) {
+    const [call] = buildDeterministicVoiceToolCalls('Mở phim ' + title);
+    assert.equal(call.function.name, 'play_specific_movie');
+    assert.equal(getToolArguments(call).movie_name, title);
+  }
+});
