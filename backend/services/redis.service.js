@@ -295,6 +295,20 @@ class RedisService {
     }
   }
 
+  // Atomic counter. Returns null when Redis is unavailable.
+  async increment(key, expirationSeconds) {
+    if (!this.isConnected || !this.client) return null;
+
+    try {
+      const count = Number(await this.client.sendCommand(['INCR', key]));
+      await this.client.sendCommand(['EXPIRE', key, String(expirationSeconds)]);
+      return count;
+    } catch (error) {
+      this._logOperationalError('Redis INCR error', error);
+      return null;
+    }
+  }
+
   async exists(key) {
     if (!this.isConnected || !this.client) return false;
 
