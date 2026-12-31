@@ -125,7 +125,7 @@ LUÔN GỌI TOOL để thao tác. Có thể gọi NỀU context phù hợp.
 1. NẾU người dùng yêu cầu Tua (seek), Bật/Tắt (control_player) nhưng [CONTEXT] báo KHÔNG có video -> KHÔNG GỌI TOOL ĐÓ, chỉ nói "Bạn đang không xem phim nào!".
 2. NẾU người dùng yêu cầu Bình luận hoặc Thích phim (interact_current_movie) nhưng CHƯA ĐĂNG NHẬP -> KHÔNG GỌI TOOL, chỉ nói "Bạn cần đăng nhập trước nhé!".
 3. NẾU người dùng yêu cầu Thích/Bình luận mà KHÔNG PHẢI trang xem phim -> chỉ nói "Bạn cần mở một bộ phim để tương tác!".
-4. LỖI NHẬN DIỆN GIỌNG NÓI: Đầu vào của người dùng là từ micro chuyển thành văn bản, nên THƯỜNG XUYÊN CÓ lỗi chính tả âm thanh/sai dấu. Ví dụ: "Dựng phim" hay "Dừng phin" = "Dừng phim" (PAUSE), "Bặc" hay "Bậc" = "Bật" (PLAY), "Tu đi" = "Tua đi" (SEEK_VIDEO). BẠN PHẢI TỰ ĐỘNG SỬA LỖI, thông cảm và ĐOÁN Ý ĐỊNH dựa theo ngữ cảnh xem phim. Tuyệt đối không từ chối ví dụ như "Tôi không hiểu dựng phim là gì", hãy tự hiểu đó là "Dừng phim" và gọi tool ngay lập tức!
+4. LỖI NHẬN DIỆN GIỌNG NÓI: Đầu vào của người dùng là từ micro chuyển thành văn bản, nên THƯỜNG XUYÊN CÓ lỗi chính tả âm thanh/sai dấu. Ví dụ: "Dựng phim" hay "Dừng phin" = "Dừng phim" (PAUSE), "Bặc" hay "Bậc" = "Bật" (PLAY). Nếu chưa rõ ý định, tên phim, thời gian hoặc số tập, hãy hỏi lại và không gọi tool.
 5. BẮT BUỘC: KHÔNG BAO GIỜ được để trống câu trả lời. Luôn phải trả lời một câu ngắn gọn thân thiện như người thật. NÓI RÕ RÀNG bạn sắp làm gì.
 6. Bình luận chỉ là bản nháp. Giữ nguyên lời người dùng để họ xác nhận trước khi đăng.
 7. KHI MỞ PHIM KÈM TẬP: Nếu người dùng nói "mở tập 10 lồng tiếng phim X", gọi play_specific_movie với movie_name, episode_number=10, audio_type="long-tieng".
@@ -386,9 +386,23 @@ function buildSeekToolCall(normalizedTokens) {
   });
 }
 
+function interactionIntent({ originalTokens, normalizedTokens }) {
+  const start = findCommandStart(normalizedTokens, [['binh', 'luan'], ['comment']]);
+  if (start !== -1) {
+    const content = originalTokens.slice(start).join(' ');
+    return { action: 'COMMENT', ...(content ? { comment_text: content } : {}) };
+  }
+  if (/^(?:(?:yeu )?thich phim|luu phim|them (?:phim (?:nay )?)?(?:vao )?(?:danh sach )?yeu thich)(?: nay| vao tu| di| nhe)*$/.test(normalizedTokens.join(' '))) {
+    return { action: 'FAVORITE' };
+  }
+}
+
 function buildDeterministicVoiceToolCalls(transcript) {
   const { originalTokens, normalizedTokens } = getVoiceTokens(transcript);
   if (normalizedTokens.length === 0) return [];
+
+  const interaction = interactionIntent({ originalTokens, normalizedTokens });
+  if (interaction) return [createDeterministicToolCall('interact_current_movie', interaction)];
 
   const searchStart = findCommandStart(normalizedTokens, [
     ['tim', 'kiem', 'phim'],
@@ -452,29 +466,6 @@ function buildDeterministicVoiceToolCalls(transcript) {
     if (args) {
       return [createDeterministicToolCall('play_specific_movie', args)];
     }
-  }
-
-  if (hasAnyPhrase(normalizedTokens, [
-    ['thich', 'phim'],
-    ['luu', 'phim'],
-    ['yeu', 'thich', 'phim'],
-    ['them', 'yeu', 'thich'],
-    ['them', 'vao', 'yeu', 'thich'],
-  ])) {
-    return [createDeterministicToolCall('interact_current_movie', { action: 'FAVORITE' })];
-  }
-
-  const commentStart = findCommandStart(normalizedTokens, [
-    ['binh', 'luan'],
-    ['comment'],
-  ]);
-
-  if (commentStart !== -1) {
-    const commentText = originalTokens.slice(commentStart).join(' ').slice(0, 500);
-    return [createDeterministicToolCall('interact_current_movie', {
-      action: 'COMMENT',
-      ...(commentText ? { comment_text: commentText } : {}),
-    })];
   }
 
   if (hasAnyPhrase(normalizedTokens, [
@@ -619,7 +610,7 @@ async function executeDeterministicVoiceFallback(transcript, user, context) {
   const toolCalls = buildDeterministicVoiceToolCalls(transcript);
   if (toolCalls.length === 0) return null;
 
-  const result = await executeToolCalls(toolCalls, user, context);
+  const result = await executeToolCalls(toolCalls, user, { ...context, _transcript: transcript });
   const firstCall = toolCalls[0];
   const firstArgs = JSON.parse(firstCall.function.arguments || '{}');
 
@@ -703,6 +694,11 @@ async function executeToolCalls(toolCalls, user, context) {
       }
 
       case 'interact_current_movie': {
+        const intent = interactionIntent(getVoiceTokens(context._transcript));
+        if (!intent || intent.action !== args.action) {
+          directReply = 'Bạn nói rõ yêu cầu tương tác với phim nhé.';
+          break;
+        }
         if (!user) {
           directReply = "Bạn vui lòng đăng nhập trước nhé!";
           break;
@@ -730,9 +726,10 @@ async function executeToolCalls(toolCalls, user, context) {
             }
             directReply = "Đã lưu phim vào danh sách yêu thích nha!";
           } else if (args.action === 'COMMENT') {
-            const content = String(args.comment_text || '').trim().slice(0, 500);
-            if (!content) {
-              directReply = 'Bạn muốn bình luận gì?';
+            const content = intent.comment_text;
+            if (!content || content.length > 500) {
+              directReply = content ? 'Bạn rút ngắn bình luận còn tối đa 500 ký tự nhé.'
+                : 'Bạn nói “Bình luận” kèm nội dung muốn đăng nhé.';
               break;
             }
             commands.push({ action: 'VOICE_CMD_DRAFT', payload: { movieId, content } });
@@ -765,7 +762,9 @@ const processVoiceCommand = async (req, res) => {
     }
     context._transcript = transcript.trim();
     const normalized = normalizeVoiceText(transcript);
-    if (!/^(?:bình luận|comment)\s/iu.test(transcript.trim()) && (/^(?:dung co|khong|thoi dung)\b/.test(normalized) || /(?:^|\s)đừng(?:\s|$)/iu.test(transcript))) {
+    const tokens = getVoiceTokens(transcript);
+    const interaction = interactionIntent(tokens);
+    if (interaction?.action !== 'COMMENT' && (/^(?:dung co|khong|thoi dung)\b/.test(normalized) || /(?:^|\s)đừng(?:\s|$)/iu.test(transcript))) {
       return res.json({ success: false, commands: [], reply: 'Dạ, em giữ nguyên.' });
     }
     const safeHistory = Array.isArray(history) ? history.slice(-6).map(msg => ({
@@ -773,16 +772,19 @@ const processVoiceCommand = async (req, res) => {
       content: String(msg?.content || '').slice(0, 200),
     })) : [];
     const respond = data => res.json({ ...data, preferredAudio: preferredAudio(user) });
-    const comment = /^(?:binh luan|comment) /.test(normalized);
-    if (!comment) {
+    if (!interaction) {
       const answer = await conversation(transcript.trim(), context, safeHistory, user);
       if (answer) return respond(answer);
     }
     const simple = /^(?:(?:hey )?timi )?(?:hay )?(?:mo|xem|tim|bat|dung|tua|chuyen|doi|cuon|tat|tang|giam|ve|phat|tap|thich|binh luan)\b/.test(normalized)
       && !/\b(?:roi|va|sau do|hay la|khong|goi y)\b|[?]/.test(normalized);
-    if (simple || /^(?:binh luan|comment) /.test(normalized)) {
+    if (simple || interaction) {
       const matched = await executeDeterministicVoiceFallback(transcript, user, context);
       if (matched) return respond({ success: true, commands: matched.commands, reply: matched.directReply || 'Dạ được ạ!' });
+    }
+
+    if (tokens.normalizedTokens[0] === 'tua' && !buildSeekToolCall(tokens.normalizedTokens)) {
+      return respond({ success: false, commands: [], reply: 'Bạn nói lại lệnh tua kèm thời gian hoặc vị trí nhé.' });
     }
 
     // Xây dựng messages[] có conversation history

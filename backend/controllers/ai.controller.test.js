@@ -190,3 +190,26 @@ test('latest explicit audio memory wins', () => {
   assert.equal(preferredAudio({ chatMemory: ['Ưu tiên âm thanh: Vietsub', 'Ưu tiên âm thanh: lồng tiếng'] }), 'long-tieng');
   assert.equal(preferredAudio(null), undefined);
 });
+
+test('comment dictation takes precedence over words inside the draft', async t => {
+  const { processVoiceCommand, executeToolCalls } = require('./ai.controller');
+  const id = '65abcdef0123456789abcdef';
+  const user = { id };
+  const context = { current_path: '/watch/' + id };
+  t.mock.method(require('../models/movie.model'), 'findById', () => ({ lean: async () => ({ _id: id }) }));
+  const say = transcript => processVoiceCommand({ body: { transcript, context }, user }, { json: x => x });
+  const content = 'Tôi thích phim này và đừng về trang chủ!';
+  const result = await say('Timi ơi bình luận ' + content);
+  assert.deepEqual(result.commands, [{ action: 'VOICE_CMD_DRAFT', payload: { movieId: id, content } }]);
+  assert.deepEqual((await say('Bình luận ' + 'a'.repeat(501))).commands, []);
+  const fake = buildDeterministicVoiceToolCalls('Thích phim');
+  const rejected = await executeToolCalls(fake, user, { ...context, _transcript: 'Dừng phim' });
+  assert.match(rejected.directReply, /nói rõ/);
+});
+
+test('a corrupted seek transcript never guesses a duration', async () => {
+  const { processVoiceCommand } = require('./ai.controller');
+  const result = await processVoiceCommand({ body: { transcript: 'Tua, đường dây', context: { has_video: true } } }, { json: x => x });
+  assert.equal(result.success, false);
+  assert.deepEqual(result.commands, []);
+});

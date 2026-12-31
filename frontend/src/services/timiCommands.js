@@ -1,5 +1,6 @@
 import { checkActive } from "./timiSpeech";
 import http from "../lib/axios";
+import { getEpisodeNumber } from "utils/episodeSelection";
 import { control, playerState, waitForPlayer } from "./timiPlayer";
 
 export const fold = text => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -10,12 +11,12 @@ export const cmd = (name, payload = {}) => ({ action: "VOICE_CMD_" + name, paylo
 const actions = [
   [/^(?:tam )?dung(?: phim| lai| video)?$|^khoan da$/, "PAUSE"],
   [/^(?:bat|phat|xem|mo)(?: phim| lai| tiep| phim len)?$|^tiep tuc(?: chieu| phat)?$/, "PLAY"],
-  [/^(?:chuyen |qua |sang )?tap (?:tiep theo|sau|ke tiep)$/, "NEXT_EPISODE"],
+  [/^(?:chuyen |qua |mo )?(?:sang )?tap (?:tiep theo|ke tiep)$/, "NEXT_EPISODE"],
   [/^(?:quay lai |ve |chuyen )?tap truoc$/, "PREV_EPISODE"],
   [/^(?:tat tieng|tat am|im lang)$/, "MUTE"],
   [/^(?:bat|mo) (?:lai )?tieng$/, "UNMUTE"],
   [/^(?:tang |mo )?(?:am luong |loa )?(?:toi da|max)$/, "MAX_VOLUME"],
-  [/^tang (?:am luong|tieng|loa|them 1 chut)$/, "VOLUME_UP"],
+  [/^tang (?:am luong|tieng|loa|them (?:mot|1) chut)$/, "VOLUME_UP"],
   [/^(?:giam|ha) (?:am luong|tieng|loa)$/, "VOLUME_DOWN"],
   [/^(?:mo |bat |phong to )?toan man hinh$/, "FULLSCREEN"],
 ];
@@ -27,15 +28,17 @@ export function numbers(text) {
     .replace(/\b(mot|hai|ba|bon|tu|nam|lam|sau|bay|tam|chin)\b/g, word => digits[word]);
 }
 
+const isComment = text => /^(?:(?:hey|timi|oi|lam|on|giup|minh|hay|cho|toi|em) )*(?:binh luan|comment)(?: |$)/.test(text);
 const negative = text => /(?:^|\s)(?:đừng|chớ|không được|khỏi)(?:\s|$)/iu.test(text);
 export function quickCommand(transcript) {
   if (negative(transcript)) return null;
-  const text = numbers(fold(transcript).replace(/\b(?:cho|giup) (?:anh|toi|em|minh)\b/g, "").replace(/\s+/g, " ").trim()
+  const words = fold(transcript.replace(/(tập|tap)\s+sau(?=\s|[.,!?]|$)/iu, "$1 tiếp theo")).replace(/\b(?:cho|giup) (?:anh|toi|em|minh)\b/g, "").replace(/\s+/g, " ").trim()
     .replace(/^dung phin$/, "dung phim").replace(/^bac phim/, "bat phim")
     .replace(/^tiep tuc chieu/, "phat tiep").replace(/^tu (lui|toi) /, "tua $1 ")
     .replace(/^quay lai doan vua roi$/, "tua lui 10 giay").replace(/^(?:hey )?timi (?:oi )?/, "")
-    .replace(/^(?:hay |lam on )/, "").replace(/(?: (?:giup|cho) (?:anh|em|toi|minh))?(?: (?:nhe|di|nha))?$/, ""));
-  for (const [pattern, name] of actions) if (pattern.test(text)) return cmd(name);
+    .replace(/^(?:hay |lam on )/, "").replace(/(?: (?:giup|cho) (?:anh|em|toi|minh))?(?: (?:nhe|di|nha))?$/, "");
+  for (const [pattern, name] of actions) if (pattern.test(words)) return cmd(name);
+  const text = numbers(words);
   const page = text.match(/^(?:mo |ve |vao )?(trang chu|trang ca nhan|tai khoan|trang tim kiem)$/);
   if (page) return cmd("NAVIGATE", {
     destination: page[1] === "trang chu" ? "HOME" : page[1] === "trang tim kiem" ? "SEARCH" : "PROFILE",
@@ -81,7 +84,7 @@ async function execute({ action, payload = {} }, session, navigate, signal) {
       const { fetchEpisodes } = await import("./movie.service");
       const episodes = await fetchEpisodes(payload.id);
       checkActive(signal);
-      const variants = episodes.filter(ep => (Number(ep.episode ?? ep.episodeId) || 1) === target);
+      const variants = episodes.filter(ep => (getEpisodeNumber(ep) || 1) === target);
       if (!variants.length) throw Error("Phim chưa có tập đó.");
       if (!variants.some(ep => ep.audioType === audio)) {
         if (payload.audio && payload.resume == null) throw Error("Tập này chưa có bản tiếng đó.");
@@ -97,7 +100,7 @@ async function execute({ action, payload = {} }, session, navigate, signal) {
   } else if (name === "SCROLL") {
     window.scrollBy({ top: window.innerHeight * (payload.direction === "UP" ? -0.7 : 0.7), behavior: "smooth" });
   } else if (name === "DRAFT" || name === "CHOOSE") {
-    session.pending = { ...payload, path: window.location.href, until: Date.now() + 30000 };
+    session.pending = { ...payload, userId: session.userId, episode: playerState().context?.current_episode, path: window.location.href, until: Date.now() + 30000 };
   } else {
     if (session.sequence && ["SEEK", "SEEK_TO", "PLAY"].includes(name)) {
       const before = playerState().context;
@@ -113,7 +116,7 @@ async function confirm(text, session, navigate, signal) {
   const pending = session.pending;
   session.pending = null;
   if (pending.path !== window.location.href || pending.until < Date.now()) return "Yêu cầu đã hết hạn.";
-  const yes = /^(?:co|ok|vang|dong y|dung roi|dang di|xac nhan|gui di)$/.test(text);
+  const yes = /^(?:co|ok|vang|dong y|dang di|xac nhan|gui di)$/.test(text);
   if (pending.choices) {
     const n = selectIndex(text);
     const choice = pending.choices[yes && pending.choices.length === 1 ? 0 : n];
@@ -121,10 +124,12 @@ async function confirm(text, session, navigate, signal) {
     await execute(cmd("NAVIGATE_TO_WATCH", choice), session, navigate, signal);
     return "Đã mở phim.";
   }
-  const c = playerState().context;
-  if (!yes || !session.userId || c?.movie_id !== pending.movieId) return "Đã hủy bình luận.";
+  if (!yes || !session.userId || !pending.content) return "Đã hủy bình luận.";
   const { default: service } = await import("./movie.service");
   checkActive(signal);
+  const c = playerState().context;
+  if (pending.userId !== session.userId || pending.path !== window.location.href || pending.until < Date.now() ||
+      c?.movie_id !== pending.movieId || c?.current_episode !== pending.episode) return "Đã hủy bình luận.";
   await service.postComment(pending.movieId, { content: pending.content, episodeId: c.current_episode });
   window.dispatchEvent(new CustomEvent("VOICE_CMD_REFRESH_DATA"));
   return "Đã đăng bình luận.";
@@ -146,13 +151,17 @@ async function single(text, session, navigate, signal) {
     session.chat = false;
     return "Đã mở phim.";
   }
-  const comment = /^(?:binh luan|comment) /.test(normalized);
+  const comment = isComment(normalized);
   const context = {
     current_path: window.location.pathname, ...playerState().context, recent_ids: session.recent,
     chat_followup: session.chat && session.followUp, shown_ids: session.shown,
   };
   const question = !comment && statusReply(normalized, context.movie_id && context);
   if (question) return question;
+  if (normalized === "xem phim" || normalized === "mo phim") {
+    session.askTitle = true;
+    return "Bạn muốn xem phim nào?";
+  }
   const quick = quickCommand(text);
   if (quick) return (await execute(quick, session, navigate, signal)) || "Dạ được ạ!";
   const path = window.location.href;
@@ -179,7 +188,7 @@ async function single(text, session, navigate, signal) {
 }
 
 export function splitCommands(text) {
-  if (/^(?:binh luan|comment) /.test(fold(text))) return [text];
+  if (isComment(fold(text))) return [text];
   // Split only before another control to preserve film titles containing "và".
   return text.split(/(?:[,;]\s*(?:(?:rồi|sau đó|và)\s+)?|\s+(?:rồi|sau đó|và|tiếp đến)\s+)(?=(?:chuyển|đổi|tua|tăng|giảm|tắt|bật|dừng|phát|mở toàn|toàn màn|cuộn|kéo)\s)/iu)
     .map(s => s.trim()).filter(Boolean);
@@ -192,7 +201,10 @@ export async function runCommand(text, session, navigate, signal) {
     session.chat = false;
     return "Dạ, em dừng ở đây.";
   }
-  if (!/^(?:binh luan|comment) /.test(normalized) && negative(text)) return "Dạ, em giữ nguyên.";
+  if (!isComment(normalized) && negative(text)) return "Dạ, em giữ nguyên.";
+  if (session.askTitle && session.followUp && !/^(?:mo|xem|tim|bat|phat|binh luan|comment) /u.test(normalized) &&
+      !quickCommand(text)) text = "Mở phim " + text;
+  session.askTitle = false;
   const parts = splitCommands(text);
   if (parts.length > 6) return "Bạn chia thành ít lệnh hơn nhé.";
   session.sequence = parts.length > 1;

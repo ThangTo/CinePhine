@@ -49,3 +49,47 @@ test("run controls in sequence and stop after a failed action", async () => {
     expect(sequence).toEqual(["pause","pause","mute"]);
   } finally { window.removeEventListener("TIMI_PLAYER",describe); }
 });
+
+jest.mock("../movie.service", () => ({ __esModule: true, default: { postComment: jest.fn() } }));
+
+test("preserve distinctions lost when folding Vietnamese accents", () => {
+  expect(quickCommand("Tạm dừng").action).toBe("VOICE_CMD_PAUSE");
+  expect(quickCommand("Chuyển sang tập sau nhé.").action).toBe("VOICE_CMD_NEXT_EPISODE");
+  expect(quickCommand("Tập sáu").payload.episode_number).toBe(6);
+  expect(quickCommand("Tập sáu mươi hai").payload.episode_number).toBe(62);
+  expect(splitCommands("Timi ơi bình luận Hay rồi tắt tiếng")).toHaveLength(1);
+});
+
+test("a draft needs explicit approval on the same account and episode", async () => {
+  const { default: movie } = await import("../movie.service");
+  const context = { movie_id: "a", current_episode: 3 };
+  const describe = e => { e.detail.context = context; };
+  window.addEventListener("TIMI_PLAYER", describe);
+  const session = { userId: "A" };
+  const say = text => runCommand(text, session, jest.fn(), new AbortController().signal);
+  const draft = async () => {
+    http.post.mockResolvedValueOnce({ data: { success: true, commands: [
+      { action: "VOICE_CMD_DRAFT", payload: { movieId: "a", content: "Tôi thích phim này!" } },
+    ] } });
+    await say("Bình luận Tôi thích phim này!");
+  };
+  try {
+    await draft();
+    await say("Dừng rồi");
+    await draft();
+    session.userId = "B";
+    await say("Xác nhận");
+    await draft();
+    context.current_episode++;
+    await say("Đăng đi");
+    await draft();
+    session.pending.until = 1;
+    await say("Đồng ý");
+    expect(movie.postComment).not.toHaveBeenCalled();
+    await draft();
+    await say("Đăng đi");
+    expect(movie.postComment).toHaveBeenCalledTimes(1);
+    expect(movie.postComment).toHaveBeenCalledWith("a", { content: "Tôi thích phim này!", episodeId: 4 });
+    expect(session.pending).toBeNull();
+  } finally { window.removeEventListener("TIMI_PLAYER", describe); }
+});
