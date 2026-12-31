@@ -6,6 +6,8 @@ const base = process.env.REACT_APP_TIMI_ASR_BASE ||
   "https://raw.githubusercontent.com/dkaraush/tinyasr/c2e03f26442ab2e4b9e14c3919a85eede2f86d84";
 const assets = (process.env.PUBLIC_URL || "") + "/timi/";
 const key = "timi_stt_engine";
+const NAME_TAIL = 350; // ms, the wake model can fire just before the name ends
+const NAME_SAMPLES = 37600; // 2 s before the wake model fired plus the tail, at 16 kHz
 export const serviceFailure = code =>
   ["network", "service-not-allowed", "language-not-supported"].includes(code);
 
@@ -116,12 +118,22 @@ async function hear(ctx, signal, timeout, transcribe, processing) {
   }
 }
 
+// The local engine has no word for "Timi": "Hey Timi" comes out as "Hay ti mi", "Hai mỹ", "Hate me"
+// or just "Hai". Film dialogue almost never takes that shape.
+export function isTimiName(text) {
+  const words = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z ]/g, "").trim();
+  return /^h[ae][iyt]( ?[a-z ]{0,5}?m[iey]\b|$)|\bt[hr]?[iy] ?m[iy]\b/.test(words);
+}
+
 // One instance per enabled session. Only one turn can use the worker at a time.
 export function createSpeech(ctx, signal, progress) {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let local = !Recognition, worker, loaded = false, worklet;
+  let local = !Recognition, worker, loaded = false, worklet, loading, showProgress = false;
+  const recent = new Float32Array(NAME_SAMPLES);
+  let stream, ear, queue = Promise.resolve();
   try { local ||= sessionStorage.getItem(key) === "tinyasr"; } catch {}
-  signal.addEventListener("abort", () => worker?.terminate(), { once: true });
+  signal.addEventListener("abort", () => { worker?.terminate(); unwatch(); }, { once: true });
 
   function request(data, timeout) {
     checkActive(signal);
@@ -142,26 +154,101 @@ export function createSpeech(ctx, signal, progress) {
       worker.onerror = () => finish("worker");
       worker.onmessage = ({ data }) => {
         if (data.error) return finish(data.error);
-        if (data.progress != null) progress(data.progress);
+        if (data.progress != null && showProgress) progress(data.progress);
         if (data.ready || typeof data.text === "string") finish(null, data.text);
       };
       worker.postMessage(data, data.samples ? [data.samples.buffer] : []);
     });
   }
 
-  async function prepare() {
-    if (!local || loaded) return;
-    progress(0);
-    try {
+  // The worker answers one request at a time: a wake check may still run when a turn starts.
+  function transcribe(samples, timeout) {
+    const result = queue.then(async () => {
+      if (!loaded) await load();
+      return request({ samples }, timeout);
+    });
+    queue = result.catch(() => {});
+    return result;
+  }
+
+  function load() {
+    loading ||= (async () => {
       worklet ||= ctx.audioWorklet.addModule(assets + "mic.js");
       await worklet;
       checkActive(signal);
       worker = new Worker(assets + "asr.js");
       await request({ base: base.replace(/\/$/, "") }, 120000);
       loaded = true;
+      attach();
+    })().finally(() => { loading = null; });
+    return loading;
+  }
+
+  async function prepare() {
+    if (!local || loaded) return;
+    showProgress = true;
+    progress(0);
+    try {
+      await load();
       try { sessionStorage.setItem(key, "tinyasr"); } catch {}
     } finally {
+      showProgress = false;
       if (!signal.aborted) progress(null);
+    }
+  }
+
+  // Load the engine quietly, only to check the wake phrase.
+  function warm() {
+    if (!loaded) load().catch(e => console.warn("[Timi] Wake check unavailable:", e.message));
+  }
+
+  function attach() {
+    if (!stream || !loaded || ear) return;
+    try {
+      const source = ctx.createMediaStreamSource(stream);
+      const mic = new AudioWorkletNode(ctx, "timi-mic");
+      mic.port.onmessage = ({ data }) => {
+        recent.copyWithin(0, data.length);
+        recent.set(data, recent.length - data.length);
+      };
+      source.connect(mic);
+      ear = { source, mic };
+    } catch (e) {
+      console.warn("[Timi] Wake check unavailable:", e.message);
+    }
+  }
+
+  // Keep the last moments of the microphone the wake model listens to.
+  function watch(wakeStream) {
+    unwatch();
+    stream = wakeStream;
+    attach();
+  }
+
+  function unwatch() {
+    stream = null;
+    if (!ear) return;
+    ear.mic.port.onmessage = null;
+    ear.source.disconnect();
+    ear.mic.disconnect();
+    ear.mic.port.close();
+    ear = null;
+    recent.fill(0);
+  }
+
+  // Whether the sound that woke Timi really was its name. When it cannot tell, the call counts.
+  async function heardName() {
+    if (!loaded || !ear) return true;
+    await new Promise(resolve => setTimeout(resolve, NAME_TAIL));
+    if (!loaded || !ear) return true;
+    const peak = recent.reduce((max, n) => Math.max(max, Math.abs(n)), 0);
+    if (!peak) return true;
+    const gain = Math.min(10, 0.6 / peak);
+    try {
+      return isTimiName(await transcribe(recent.map(n => n * gain), 5000));
+    } catch (e) {
+      console.warn("[Timi] Wake check failed:", e.message);
+      return true;
     }
   }
 
@@ -185,7 +272,7 @@ export function createSpeech(ctx, signal, progress) {
     }
     await prepare();
     checkActive(signal);
-    return hear(ctx, signal, timeout, samples => request({ samples }, 15000), processing);
+    return hear(ctx, signal, timeout, samples => transcribe(samples, 15000), processing);
   }
-  return { prepare, listen };
+  return { prepare, listen, warm, watch, unwatch, heardName };
 }

@@ -1,4 +1,4 @@
-import { createSpeech, serviceFailure, webSpeech } from "../timiSpeech";
+import { createSpeech, isTimiName, serviceFailure, webSpeech } from "../timiSpeech";
 
 test("recognition only commits final text once", async () => {
   let rec;
@@ -146,4 +146,128 @@ test("Web Speech separates silence from words it could not confirm", async () =>
   rec.onresult({ results: [[{ transcript: "ừm" }]] });
   rec.onend();
   await expect(unclear).rejects.toThrow("unclear");
+});
+
+// What the local engine wrote for the wake phrase and for film scenes that fooled the wake model.
+test.each(["Hay ti me.", "Hai, mỹ,", "Hate me.", "Hate to me.", "Hatime.", "Hay thì mỹ", "Hai,", "Hay timi.",
+  "Hatimi.", "Hay tây mỹ.", "Hai, mỹ, tôi không.", "Hey Timi", "Ê Timi ơi"])("%s is the wake phrase", text => {
+  expect(isTimiName(text)).toBe(true);
+});
+test.each(["", "Du bố", "Cho cưa đông hơn nữa.", "He, was the story with cris? It is.", "Bốn nữa kim cô.",
+  "Kỳ lạ.", "Hai người đi đâu đấy?", "Hay mình về đi", "He told me.", "Let's cool, let's cool.",
+  "Một couple is anyway by hearted."])("%s is not the wake phrase", text => {
+  expect(isTimiName(text)).toBe(false);
+});
+
+describe("checking the wake phrase", () => {
+  const original = { Worker: window.Worker, node: global.AudioWorkletNode };
+  const ctx = { state: "running", audioWorklet: { addModule: jest.fn() },
+    createMediaStreamSource: () => ({ connect() {}, disconnect() {} }) };
+  let mic, reply, requests, progress, ready;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    window.SpeechRecognition = class {};
+    requests = [];
+    mic = null;
+    ready = true;
+    progress = jest.fn();
+    window.Worker = class {
+      postMessage(data) {
+        if (data.base) return ready && this.onmessage({ data: { progress: 50, ready: true } });
+        requests.push(data.samples);
+        this.onmessage({ data: reply });
+      }
+      terminate() {}
+    };
+    global.AudioWorkletNode = class {
+      constructor() { mic = this; this.port = { close: jest.fn() }; }
+      disconnect() {}
+    };
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    delete window.SpeechRecognition;
+    window.Worker = original.Worker;
+    global.AudioWorkletNode = original.node;
+  });
+  const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+  const check = async speech => {
+    const result = speech.heardName();
+    await flush();
+    jest.advanceTimersByTime(400);
+    return result;
+  };
+
+  test("only the recent sound decides, and loading it shows no setup bar", async () => {
+    const speech = createSpeech(ctx, new AbortController().signal, progress);
+    speech.watch({});
+    speech.warm();
+    await flush();
+    mic.port.onmessage({ data: new Float32Array(640).fill(0.1) });
+    reply = { text: "Kỳ lạ." };
+    await expect(check(speech)).resolves.toBe(false);
+    reply = { text: "Hay timi." };
+    await expect(check(speech)).resolves.toBe(true);
+    // Quiet sound is raised, the latest block sits at the end.
+    expect(requests[0][requests[0].length - 1]).toBeCloseTo(0.6);
+    expect(requests[0][0]).toBe(0);
+    expect(progress).not.toHaveBeenCalled();
+  });
+
+  test("the call goes through while the engine is not ready or has failed", async () => {
+    ready = false;
+    const speech = createSpeech(ctx, new AbortController().signal, progress);
+    speech.watch({});
+    await expect(check(speech)).resolves.toBe(true);
+    ready = true;
+    const other = createSpeech(ctx, new AbortController().signal, progress);
+    other.watch({});
+    other.warm();
+    await flush();
+    reply = { error: "broken" };
+    await expect(check(other)).resolves.toBe(true);
+  });
+
+  test("a call during another check keeps its own sound and waits for the worker", async () => {
+    const pending = [];
+    window.Worker = class {
+      postMessage(data) {
+        if (data.base) return this.onmessage({ data: { ready: true } });
+        pending.push({ samples: data.samples, answer: text => this.onmessage({ data: { text } }) });
+      }
+      terminate() {}
+    };
+    const speech = createSpeech(ctx, new AbortController().signal, progress);
+    speech.watch({});
+    speech.warm();
+    await flush();
+    const say = level => mic.port.onmessage({ data: new Float32Array(640).fill(level) });
+    say(0.6);
+    const film = check(speech);
+    await flush();
+    await flush();
+    say(-0.6);
+    const call = check(speech);
+    await flush();
+    await flush();
+    // The film moves on while the first check is still running.
+    for (let i = 0; i < 100; i++) say(0.3);
+    expect(pending).toHaveLength(1);
+    pending[0].answer("Kỳ lạ.");
+    await expect(film).resolves.toBe(false);
+    await flush();
+    expect(pending[1].samples[pending[1].samples.length - 1]).toBeCloseTo(-0.6);
+    pending[1].answer("Hay timi.");
+    await expect(call).resolves.toBe(true);
+  });
+
+  test("unwatching closes the tap", async () => {
+    const speech = createSpeech(ctx, new AbortController().signal, progress);
+    speech.warm();
+    await flush();
+    speech.watch({});
+    speech.unwatch();
+    expect(mic.port.close).toHaveBeenCalled();
+  });
 });

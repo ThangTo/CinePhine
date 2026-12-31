@@ -41,3 +41,20 @@ describe("leaving fullscreen by voice", () => {
     expect(toggleFullscreen).not.toHaveBeenCalled();
   });
 });
+
+test("a film counts as audible only while it plays with sound", () => {
+  const { isFilmAudible } = require("../timiPlayer");
+  const context = { is_video_playing: true, is_muted: false, volume: 1 };
+  let state = null;
+  const answer = e => { if (state) e.detail.context = state; };
+  window.addEventListener("TIMI_PLAYER", answer);
+  try {
+    expect(isFilmAudible()).toBe(false);
+    state = context;
+    expect(isFilmAudible()).toBe(true);
+    for (const change of [{ is_video_playing: false }, { is_muted: true }, { volume: 0 }]) {
+      state = { ...context, ...change };
+      expect(isFilmAudible()).toBe(false);
+    }
+  } finally { window.removeEventListener("TIMI_PLAYER", answer); }
+});

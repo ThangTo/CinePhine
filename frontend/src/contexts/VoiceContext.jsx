@@ -3,7 +3,7 @@ import useAuth from "hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { speak } from "services/timiAudio";
 import { runCommand } from "services/timiCommands";
-
+import { isFilmAudible } from "services/timiPlayer";
 import { checkActive, createSpeech } from "services/timiSpeech";
 
 const VoiceContext = createContext();
@@ -103,7 +103,7 @@ export const VoiceProvider = ({ children }) => {
     const controller = new AbortController();
     const { signal } = controller;
     const session = { history: [], userId };
-    let rec, engine, busy = false, started = false, clearError;
+    let rec, engine, busy = false, started = false, warmed = false, clearError;
 
     function report(err) {
       if (signal.aborted) return;
@@ -138,7 +138,14 @@ export const VoiceProvider = ({ children }) => {
       return Boolean(session.pending || reply.trim().endsWith("?"));
     }
 
+    // The wake model cannot tell film dialogue from its name, so listen again while a film is audible.
+    async function called() {
+      const real = !isFilmAudible() || await engine.heardName();
+      if (real && !busy && !onboarding.current && !signal.aborted) turn();
+    }
+
     function stopWake() {
+      engine?.unwatch();
       if (rec?.isListening()) return rec.stopListening().catch(() => {});
     }
 
@@ -147,9 +154,16 @@ export const VoiceProvider = ({ children }) => {
       const index = rec.wordLabels().indexOf(WAKE_WORD_LABEL);
       if (index < 0) throw Error("label");
       await rec.listen(({ scores }) => {
-        if (!busy && !onboarding.current && !signal.aborted && scores[index] > WAKE_WORD_THRESHOLD) turn();
+        if (busy || onboarding.current || signal.aborted) return;
+        if (!warmed && isFilmAudible()) {
+          warmed = true;
+          engine.warm();
+        }
+        if (scores[index] > WAKE_WORD_THRESHOLD) called();
       }, { probabilityThreshold: 0.5, overlapFactor: 0.5, invokeCallbackOnNoiseAndUnknown: false });
       if (signal.aborted) return stopWake();
+      // Share the wake model's microphone, iOS mutes the first one when a second is opened.
+      engine.watch(rec.audioDataExtractor.stream);
       setIsListeningWake(true);
     }
 

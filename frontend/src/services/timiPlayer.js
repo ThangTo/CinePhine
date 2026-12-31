@@ -8,6 +8,11 @@ export function playerState() {
   return detail;
 }
 
+export function isFilmAudible() {
+  const { context: c } = playerState();
+  return !!c && c.is_video_playing && !c.is_muted && c.volume > 0;
+}
+
 export async function waitForPlayer(predicate, signal, timeout = 10000) {
   const end = Date.now() + timeout;
   do {
