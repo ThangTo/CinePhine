@@ -38,8 +38,10 @@ app.use(
   }),
 );
 
-// Trust proxy - for rate limiting by IP
-app.set('trust proxy', true);
+// Number of reverse proxies in front of the app: 1 for nginx, 2 for Cloudflare plus nginx.
+// Never `true`, which lets a client choose its own req.ip through X-Forwarded-For.
+const trustProxyHops = Number.parseInt(process.env.TRUST_PROXY_HOPS, 10);
+app.set('trust proxy', Number.isNaN(trustProxyHops) ? 1 : trustProxyHops);
 
 // CORS middleware
 const allowedOrigins = [
@@ -117,9 +119,8 @@ const createRateLimiter = (windowMs, max, message) => {
     legacyHeaders: false,
     keyGenerator: (req) => {
       if (req.user && req.user._id) return `user:${req.user._id}`;
-      const forwardedFor = req.headers['x-forwarded-for'];
-      if (forwardedFor) return forwardedFor.split(',')[0].trim();
-      return req.ip || req.connection.remoteAddress || 'unknown';
+      // req.ip follows 'trust proxy', so addresses added by the client are ignored.
+      return req.ip || 'unknown';
     },
     skip: (req) =>
       req.path === '/' ||
@@ -161,12 +162,11 @@ const ttsLimiter = createRateLimiter(
 
 // Apply rate limiting
 app.use('/api/v1/', apiLimiter);
-// app.post (not app.use) so req.path keeps the full path and the limiter's skip('/') does not fire.
+// The limiters below use app.post (not app.use) so req.path keeps the full path and the limiter's skip('/') does not fire.
 app.post(['/api/v1/chat', '/api/v1/chat/stream'], chatLimiter);
 app.post('/api/v1/ai/command', timiLimiter);
 app.post('/api/v1/ai/tts', ttsLimiter);
-app.use('/api/v1/auth/login', authLimiter);
-app.use('/api/v1/auth/register', authLimiter);
+app.post(['/api/v1/auth/login', '/api/v1/auth/register'], authLimiter);
 
 // Logging middleware
 if (process.env.NODE_ENV === 'development') {
