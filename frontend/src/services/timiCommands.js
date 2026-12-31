@@ -112,7 +112,7 @@ async function execute({ action, payload = {} }, session, navigate, signal) {
   } else if (name === "SCROLL") {
     window.scrollBy({ top: window.innerHeight * (payload.direction === "UP" ? -0.7 : 0.7), behavior: "smooth" });
   } else if (name === "DRAFT" || name === "CHOOSE") {
-    session.pending = { ...payload, userId: session.userId, episode: playerState().context?.current_episode, path: window.location.href, until: Date.now() + 30000 };
+    session.pending = { ...payload, userId: session.userId, episode: playerState().context?.current_episode, path: window.location.href, until: Date.now() + 45000 };
   } else {
     if (session.sequence && ["SEEK", "SEEK_TO", "PLAY"].includes(name)) {
       const before = playerState().context;
@@ -130,6 +130,37 @@ const accepts = transcript => {
   return /^(?:(?:dạ|vâng|ừ) )?đúng(?: (?:rồi|vậy|thế|ạ|nhé|đấy|đó))*$/u.test(raw) ||
     /^(?:da )?(?:co|ok|oke|u|vang|phai|chinh xac|dong y|xac nhan|dang|gui)(?: (?:a|nhe|nha|roi|di|luon|dang))*$/.test(fold(raw));
 };
+// What the user may say to a list of films besides a number, yes or no.
+const wantsOthers = text => /(?:\b(?:khac|nua)|\bcon (?:phim )?(?:gi|nao).*|\bkhong (?:co )?(?:thich|ung).*)(?: (?:di|nhe|nha|khong|a))*$/.test(text);
+const filmHint = /(?:mới nhất|năm\s+\S+|(?:19|20)\d\d).*$/iu;
+const isFilmHint = text => /^(?:(?:toi|minh|em|anh|muon|noi|mo|xem|chon|lay|cho|la|cai|phim|ban|phan|bo) )*(?:moi nhat|nam \S+|(?:19|20)\d\d)/.test(text);
+const isNewRequest = text => /\b(?:mo|xem|coi|tim|phat|bat) \S+/.test(text);
+
+function choiceAnswer(transcript, pending, session) {
+  // "Không thích cái nào, bộ mới nhất đi": what comes after the refusal is the real request.
+  const raw = transcript.replace(/^.*không (?:thích|ưng) (?:cái|phim|bộ) nào(?: hết| cả| trong (?:danh sách|số)(?: này| đó)?)*[\s,.]+(?=(?:mở|xem|coi|tìm|cho|lấy|tôi|mình|phim|bộ|bản|phần|năm|mới)\s)/iu, "")
+    .replace(/^(?:(?:không|thôi|à|ừm)[\s,.]+)+(?=mở|xem|coi|tìm|cho|lấy|tôi muốn|mình muốn|phim|bộ|bản|phần|năm|mới)/iu, "");
+  const text = fold(raw);
+  const all = [...pending.choices, ...(pending.more || [])];
+  const offer = (list, lead) => {
+    session.pending = { ...pending, choices: list.slice(0, 3), more: list.slice(3), asked: false, until: Date.now() + 45000 };
+    return { reply: lead + list.slice(0, 3).map(c => c.title).join(", ") + ". Bạn chọn phim thứ mấy?" };
+  };
+  if (wantsOthers(text)) {
+    if (pending.more?.length) return offer(pending.more, "Còn ");
+    session.askTitle = true;
+    return { reply: "Hết danh sách rồi, bạn muốn xem phim nào?" };
+  }
+  const part = numbers(text.replace(/^(?:(?:mo|xem|chon|phim) )+/, ""));
+  const named = part.includes(" ") ? all.filter(c => c.title && numbers(fold(c.title)).includes(part)) : [];
+  if (named.length === 1) return { choice: named[0] };
+  if (named.length && named.length < all.length) return offer(named, "Có ");
+  const hint = raw.match(filmHint);
+  const refined = hint && pending.query && { request: "Mở phim " + pending.query + " " + hint[0] };
+  if (refined && isFilmHint(text)) return refined;
+  if (isNewRequest(text)) return { request: raw };
+  return refined && isFilmHint(text.replace(fold(pending.query) + " ", "")) ? refined : {};
+}
 
 const declines = text => /^(?:da )?(?:khong|huy|thoi|bo qua|dung)(?: |$)/.test(text);
 
@@ -141,7 +172,13 @@ async function confirm(transcript, session, navigate, signal) {
   const yes = accepts(transcript);
   if (pending.choices) {
     const n = selectIndex(text);
-    const choice = pending.choices[yes && pending.choices.length === 1 ? 0 : n];
+    let choice = pending.choices[yes && pending.choices.length === 1 ? 0 : n];
+    if (!choice && n < 0) {
+      const answer = choiceAnswer(transcript, pending, session);
+      if (answer.reply) return answer.reply;
+      if (answer.request) return single(answer.request, session, navigate, signal);
+      choice = answer.choice;
+    }
     if (!choice) {
       if (pending.asked || declines(text)) return "Đã hủy chọn phim.";
       session.pending = { ...pending, asked: true, until: Date.now() + 30000 };

@@ -149,7 +149,7 @@ function getVoiceTokens(transcript) {
     normalizeVoiceText(token).replace(/^[^\w-]+|[^\w-]+$/g, ''),
   );
 
-  const leadingFillers = new Set(['timi', 'hey', 'oi', 'lam', 'on', 'giup', 'minh', 'hay', 'cho', 'toi', 'em']);
+  const leadingFillers = new Set(['timi', 'hey', 'oi', 'lam', 'on', 'giup', 'minh', 'hay', 'cho', 'toi', 'em', 'muon']);
   let startIndex = 0;
   while (startIndex < normalizedTokens.length && leadingFillers.has(normalizedTokens[startIndex])) {
     startIndex += 1;
@@ -794,8 +794,9 @@ const processVoiceCommand = async (req, res) => {
       const answer = await conversation(transcript.trim(), context, safeHistory, user);
       if (answer) return respond(answer);
     }
-    const simple = /^(?:(?:hey )?timi (?:oi )?)?(?:hay )?(?:mo|xem|tim|bat|dung|tua|chuyen|doi|cuon|tat|thoat|tang|giam|ve|phat|tap|thich|binh luan)\b/.test(normalized)
-      && !/\b(?:roi|va|sau do|hay la|khong|goi y)\b|[?]/.test(normalized);
+    const simple = /^(?:(?:hey )?timi (?:oi )?)?(?:hay )?(?:mo|xem|tim|bat|dung|tua|chuyen|doi|cuon|tat|thoat|tang|giam|ve|phat|tap|thich|binh luan)\b/.test(normalized.replace(/^(?:(?:toi|minh|em|anh) )?muon /, ''))
+      // "khong" inside a spoken year ("hai nghin khong tram...") is a zero, not a refusal.
+      && !/\b(?:roi|va|sau do|hay la|khong|goi y)\b|[?]/.test(normalized.replace(/\bhai (?:(?:nghin|ngan) )?khong\b/g, ''));
     if (simple || interaction) {
       const matched = await executeDeterministicVoiceFallback(transcript, user, context);
       if (matched) return respond({ success: true, commands: matched.commands, reply: matched.directReply || 'Dạ được ạ!' });

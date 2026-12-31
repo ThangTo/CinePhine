@@ -130,6 +130,61 @@ describe("answers to a pending question", () => {
     expect(session.pending).toBeNull();
   });
 
+  describe("a list of films from one series", () => {
+    const film = (n, title) => ({ id: String(n).repeat(24), title });
+    const list = () => ask({ query: "Harry Potter",
+      choices: [film(1, "Harry Potter và Hoàng Tử Lai 2009"), film(2, "Harry Potter và Chiếc Cốc Lửa 2005"),
+        film(3, "Harry Potter và Hòn Đá Phù Thủy 2001")],
+      more: [film(4, "Harry Potter và Bảo Bối Tử Thần: Phần 2 2011"), film(5, "Harry Potter và Hòn Đá Phù Thủy 2026")] });
+    beforeEach(() => http.post.mockReset().mockResolvedValue({ data: { success: true, reply: "Em mở phim." } }));
+
+    test.each([
+      ["Tôi muốn mở phim Harry Potter mới nhất năm 2016", "Tôi muốn mở phim Harry Potter mới nhất năm 2016"],
+      ["Không, mở phim Doraemon", "mở phim Doraemon"],
+      ["Mới nhất", "Mở phim Harry Potter Mới nhất"],
+      ["Tôi muốn xem phim mới nhất", "Mở phim Harry Potter mới nhất"],
+      ["Phim năm 2016", "Mở phim Harry Potter năm 2016"],
+      ["Tôi muốn mở phim Harry Potter mới nhất năm 2026", "Tôi muốn mở phim Harry Potter mới nhất năm 2026"],
+      ["Bộ mới nhất", "Mở phim Harry Potter mới nhất"],
+      ["Bộ mới nhất thôi", "Mở phim Harry Potter mới nhất thôi"],
+      ["Cho tôi bộ mới nhất đi", "Mở phim Harry Potter mới nhất đi"],
+      ["Không, bộ mới nhất", "Mở phim Harry Potter mới nhất"],
+      ["Tôi muốn bộ Harry Potter mới nhất", "Mở phim Harry Potter mới nhất"],
+      ["Harry Potter mới nhất năm 2026", "Mở phim Harry Potter mới nhất năm 2026"],
+      ["Tôi không thích cái nào, bộ mới nhất đi", "Mở phim Harry Potter mới nhất đi"],
+      ["Tôi không thích cái nào trong danh sách đó, tôi muốn mở phim Harry Potter mới nhất năm 2026", "tôi muốn mở phim Harry Potter mới nhất năm 2026"],
+      ["Không thích phim nào hết, tôi muốn mở phim Harry Potter mới nhất năm 2026", "tôi muốn mở phim Harry Potter mới nhất năm 2026"],
+    ])("%s is a new request, not an unclear answer", async (answer, sent) => {
+      const session = list();
+      expect(await runCommand(answer, session, jest.fn(), signal)).toBe("Em mở phim.");
+      expect(http.post.mock.calls[0][1].transcript).toBe(sent);
+      expect(session.pending).toBeNull();
+    });
+
+    test.each(["Tôi không thích cái nào", "Tôi không thích cái nào trong danh sách đó", "Không thích cái nào hết, phim khác đi", "Phim khác đi", "Còn phim nào nữa không"])("%s shows the next films", async answer => {
+      const session = list();
+      expect(await runCommand(answer, session, jest.fn(), signal)).toMatch(/Phần 2 2011.*2026.*\?$/);
+      expect(session.pending.choices.map(c => c.id[0])).toEqual(["4", "5"]);
+      expect(await runCommand(answer, session, jest.fn(), signal)).toBe("Hết danh sách rồi, bạn muốn xem phim nào?");
+      expect(session.askTitle).toBe(true);
+      expect(http.post).not.toHaveBeenCalled();
+    });
+
+    test("part of a title picks that film, even one not read out yet", async () => {
+      const navigate = jest.fn();
+      window.removeEventListener("TIMI_PLAYER", onPlayer);
+      const open = e => { e.detail.context = { movie_id: "4".repeat(24), current_episode: 1 }; };
+      window.addEventListener("TIMI_PLAYER", open);
+      try {
+        expect(await runCommand("Bảo bối tử thần phần hai", list(), navigate, signal)).toBe("Đã mở phim.");
+      } finally { window.removeEventListener("TIMI_PLAYER", open); }
+      expect(navigate.mock.calls[0][0]).toContain("4".repeat(24));
+      const session = list();
+      expect(await runCommand("Hòn đá phù thủy", session, jest.fn(), signal)).toMatch(/2001.*2026.*\?$/);
+      expect(session.pending.choices.map(c => c.id[0])).toEqual(["3", "5"]);
+    });
+  });
+
   test.each(["Không", "Không phải", "Dừng", "Dừng lại", "Thôi", "Hủy", "Đừng"])(
     "%s cancels the choice immediately", async answer => {
       const session = choose();
