@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { PageSpinner } from "components/common/LoadingState";
 import { settingsAPI } from "services/admin.service";
 import { useTheme } from "contexts/ThemeContext";
 import { FiCheck, FiLoader, FiSettings, FiLayout, FiCpu, FiExternalLink, FiSave } from "react-icons/fi";
@@ -105,9 +106,7 @@ const AdminSettingsTab = () => {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-        <div className="relative">
-          <div className="w-12 h-12 rounded-full border-4 border-white/10 border-t-primaryColor animate-spin"></div>
-        </div>
+        <PageSpinner compact />
         <p className="text-gray-400 text-sm animate-pulse">Đang tải cấu hình...</p>
       </div>
     );
@@ -327,7 +326,7 @@ const AdminSettingsTab = () => {
 
                     {saving && isActive && (
                       <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px] flex items-center justify-center z-20">
-                        <FiLoader className="w-8 h-8 animate-spin text-white" />
+                        <PageSpinner compact />
                       </div>
                     )}
                   </div>

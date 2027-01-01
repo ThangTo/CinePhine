@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import useAuth from "hooks/useAuth";
 import userService from "services/user.service";
-import { BarSpinner } from "components/common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 
 const LIMIT = 20;
 
@@ -109,7 +109,7 @@ const CoinHistoryTab = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <BarSpinner />
+        <PageSpinner compact />
       </div>
     );
   }

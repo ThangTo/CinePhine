@@ -187,7 +187,7 @@ const RechargeCoinPage = () => {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {loadingPackages ? (
                 <div className="col-span-full flex items-center justify-center py-8">
-                  <BarSpinner />
+                  <PageSpinner compact />
                 </div>
               ) : coinPackages.length === 0 ? (
                 <div className="col-span-full text-center py-8 text-gray-500">

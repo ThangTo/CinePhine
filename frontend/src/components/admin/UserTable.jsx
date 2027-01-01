@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { userAPI } from "services/admin.service";
 import UserFormModal from "./UserFormModal";
-import { BarSpinner } from "components/common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 import PaginationV2 from "components/common/PaginationV2";
 import ConfirmDialog from "components/common/ConfirmDialog";
 import { formatTimeAgo } from "utils/dateUtils";
@@ -446,7 +446,7 @@ const UserTable = () => {
         {/* Loading State Overlay */}
         {isLoading && (
           <div className="flex items-center justify-center p-6">
-            <BarSpinner />
+            <PageSpinner compact />
           </div>
         )}
 

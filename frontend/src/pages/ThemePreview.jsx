@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { useTheme } from "contexts/ThemeContext";
-import { PageSpinner, InlineSpinner } from "components/common/LoadingState";
+import { BarSpinner, PageSpinner } from "components/common/LoadingState";
 
 const COPY = {
   christmas: { background: "bg-[#0a1224]", title: "Đêm tuyết ở rạp", link: "Về trang chủ mở Lịch Mùa Vọng" },
@@ -24,7 +24,7 @@ export default function ThemePreview() {
         <div className="flex flex-wrap gap-5 items-center py-8">
           <button className="bg-primaryColor hover:bg-hoverPrimaryColor text-primaryColorButtonText px-6 py-3 rounded-full font-semibold">Xem phim</button>
           <button className="bg-primaryColor/15 text-primaryColor border border-primaryColor/40 px-6 py-3 rounded-full">Thêm vào danh sách</button>
-          <InlineSpinner message="Đang xử lý…" />
+          <BarSpinner className="h-6 w-6" />
         </div>
         {/* Same DOM shape as MovieCard so card-level theme effects can be checked here. */}
         <div data-movie-id="theme-preview" className="group w-40 mb-8 bg-bgColor4 rounded-2xl p-2 border border-white/5 cursor-pointer hover:border-primaryColor/60">

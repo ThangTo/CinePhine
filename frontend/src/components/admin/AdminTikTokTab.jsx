@@ -683,7 +683,7 @@ const AdminTikTokTab = () => {
 
                     {isProcessing && (
                       <div className="mt-3 flex items-start gap-3 text-sm text-gray-300">
-                        <BarSpinner size={16} />
+                        <BarSpinner className="h-5 w-5" />
                         <div className="min-w-[240px] max-w-lg flex-1">
                           <div className="mb-1 flex items-center justify-between gap-3">
                             <span className="truncate">{progressMsg || "Đang xử lý..."}</span>

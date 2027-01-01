@@ -1,6 +1,5 @@
 import React, { createContext, useContext } from "react";
 import useIntersectionObserver from "hooks/useIntersectionObserver";
-import { BarSpinner } from "components/common/LoadingState";
 
 // Context to indicate that section is visible (images should load immediately)
 const SectionVisibleContext = createContext(false);
@@ -11,13 +10,13 @@ export const useSectionVisible = () => useContext(SectionVisibleContext);
  * LazySection Component
  * Only renders children when the section enters the viewport
  * @param {React.ReactNode} children - Content to render when in viewport
- * @param {React.ReactNode} fallback - Loading fallback (default: BarSpinner)
+ * @param {React.ReactNode} fallback - Shown while still off screen (default: empty, so nothing animates unseen)
  * @param {string} rootMargin - IntersectionObserver rootMargin (default: '200px')
  * @param {number} minHeight - Minimum height to prevent layout shift (default: '200px')
  */
 const LazySection = ({
   children,
-  fallback = <BarSpinner className="w-full py-8" />,
+  fallback = null,
   rootMargin = "200px",
   minHeight = "200px",
 }) => {

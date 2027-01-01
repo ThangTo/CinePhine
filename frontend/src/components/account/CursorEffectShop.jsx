@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import cursorEffectService from "services/cursorEffect.service";
 import useAuth from "hooks/useAuth";
-import { BarSpinner } from "components/common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 import HoverEffectCanvas from "components/account/HoverEffectCanvas";
 import { setCursorLocalActive } from "contexts/CursorEffectContext";
 
@@ -216,7 +216,7 @@ const CursorEffectShop = () => {
     }
   };
 
-  if (loading) return <BarSpinner className="py-12" />;
+  if (loading) return <PageSpinner compact className="py-12" />;
 
   if (error) {
     return (

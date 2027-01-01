@@ -358,7 +358,7 @@ const CastFormModal = ({ isOpen, onClose, cast = null, onSave }) => {
             disabled={isSubmitting}
             className="flex items-center gap-2 bg-primaryColor hover:bg-primaryColor/90 text-black font-bold px-6 py-3 rounded-xl shadow-lg shadow-primaryColor/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {isSubmitting ? <BarSpinner size="sm" /> : <FiSave size={18} />}
+            {isSubmitting ? <BarSpinner className="h-5 w-5" /> : <FiSave size={18} />}
             {isSubmitting ? "Đang lưu..." : "Lưu"}
           </button>
         </div>

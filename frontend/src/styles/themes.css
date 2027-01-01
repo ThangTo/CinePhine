@@ -454,7 +454,9 @@
 @keyframes snowman-tracks { to { transform: translateX(-36px); } }
 .loading-bars { max-width: 100%; max-height: 100%; }
 .loading-bars > span { min-width: 2px; flex-shrink: 1; max-height: 100%; background-color: rgb(var(--ui-loading, 243 191 26)); }
-.loading-ring { border-top-color: rgb(var(--ui-loading, 243 191 26)); }
+/* On a button the bars take the label's colour, or they would vanish into the button's own. */
+button .loading-bars > span { background-color: currentColor; }
+.loader-compact > svg { width: 84px; height: 84px; }
 @keyframes snowman-jog { 0%,100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-5px) rotate(2deg); } }
 @keyframes snowman-step { 0%,100% { transform: translateX(-6px) rotate(-9deg); } 50% { transform: translate(6px,-4px) rotate(9deg); } }
 @keyframes snowman-wave { from { transform: rotate(-8deg); } to { transform: rotate(10deg); } }
@@ -466,7 +468,7 @@
   .snowman-loader { width: 150px; height: 135px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .snowman-loader *, .ghost-loader *, .loading-bars > span, .loading-ring { animation: none !important; }
+  .snowman-loader *, .ghost-loader *, .loading-bars > span { animation: none !important; }
 }
 
 /* =========================================

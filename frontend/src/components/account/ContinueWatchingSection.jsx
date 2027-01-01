@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import userService from "services/user.service";
-import { BarSpinner } from "components/common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 import PaginationV2 from "components/common/PaginationV2";
 import OptimizedImage from "components/common/OptimizedImage";
 
@@ -122,7 +122,7 @@ const ContinueWatchingSection = ({ user }) => {
   if (loading) {
     return (
       <div className="bg-account-bg-secondary rounded-2xl p-6 shadow-sm">
-        <BarSpinner />
+        <PageSpinner compact className="py-10" />
       </div>
     );
   }

@@ -19,7 +19,7 @@ import {
   FiStar,
 } from "react-icons/fi";
 import { userAPI } from "services/admin.service";
-import { BarSpinner } from "components/common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 
 // --- UI COMPONENTS ---
 
@@ -420,7 +420,7 @@ const UserFormModal = ({ isOpen, onClose, user = null, onSave }) => {
 
                     {loadingAnalytics ? (
                       <div className="flex-1 flex items-center justify-center min-h-[300px]">
-                        <BarSpinner />
+                        <PageSpinner compact />
                       </div>
                     ) : !analytics || analytics.movies.length === 0 ? (
                       <div className="flex-1 flex flex-col items-center justify-center text-gray-500 min-h-[300px]">

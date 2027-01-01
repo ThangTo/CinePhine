@@ -1,4 +1,5 @@
 import React, { useContext } from "react";
+import { BarSpinner } from "components/common/LoadingState";
 import ThemeContext from "contexts/ThemeContext";
 import TetGoat from "components/common/TetGoat";
 import useDragScroll from "hooks/useDragScroll";
@@ -113,7 +114,7 @@ const ChatMessage = ({ message, onNavigate }) => {
         >
           {message.status && (
             <div className="flex items-center gap-2 text-xs italic text-gray-400" role="status">
-              <span className="h-3 w-3 animate-spin rounded-full border-2 border-primaryColor border-t-transparent" />
+              <BarSpinner className="h-4 w-4" />
               {message.status}
             </div>
           )}

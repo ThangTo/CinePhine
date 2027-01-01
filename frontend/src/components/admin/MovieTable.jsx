@@ -4,7 +4,7 @@ import MovieFormModal from "./MovieFormModal";
 import MovieCrawlModal from "./MovieCrawlModal";
 import UpdateEpisodesModal from "./UpdateEpisodesModal";
 import MovieFilter from "components/common/MovieFilter";
-import { BarSpinner } from "components/common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 import OptimizedImage from "components/common/OptimizedImage";
 import PaginationV2 from "components/common/PaginationV2";
 import ConfirmDialog from "components/common/ConfirmDialog";
@@ -585,7 +585,7 @@ const MovieTable = () => {
         {/* Loading State Overlay */}
         {isLoading && (
           <div className="flex items-center justify-center p-6">
-            <BarSpinner />
+            <PageSpinner compact />
           </div>
         )}
 

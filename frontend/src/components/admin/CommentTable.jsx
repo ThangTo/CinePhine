@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { commentAPI } from "services/admin.service";
-import { BarSpinner } from "components/common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 import ConfirmDialog from "components/common/ConfirmDialog";
 import PaginationV2 from "components/common/PaginationV2";
 // Import Icons
@@ -244,7 +244,7 @@ const CommentTable = () => {
             {isLoading && comments.length === 0 ? (
               <tr>
                 <td colSpan="5" className="py-20 text-center">
-                  <BarSpinner />
+                  <PageSpinner compact />
                 </td>
               </tr>
             ) : comments.length === 0 ? (

@@ -1,4 +1,5 @@
 import React from "react";
+import { BarSpinner } from "components/common/LoadingState";
 import { createPortal } from "react-dom";
 import Tooltip from "../watch-page/Tooltip";
 
@@ -168,7 +169,7 @@ const MobileMoreMenu = ({
                           </div>
                           <div className="flex items-center gap-2">
                             {isGeneratingSubtitle && opt.key === "ko" && (
-                               <i className="fa-solid fa-spinner fa-spin text-gray-400 text-[10px]" />
+                               <BarSpinner className="h-3 w-3" />
                             )}
                             {currentSubtitle === opt.key && <i className="fa-solid fa-check text-xs" />}
                           </div>

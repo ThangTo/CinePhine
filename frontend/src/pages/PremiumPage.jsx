@@ -191,7 +191,7 @@ const PremiumPage = () => {
         <div className="container mx-auto px-0 md:px-4 pb-20 max-w-6xl">
           {loadingPlans ? (
             <div className="flex items-center justify-center py-20">
-              <BarSpinner />
+              <PageSpinner compact />
             </div>
           ) : plans.length === 0 ? (
             <div className="text-center py-20 text-gray-500">

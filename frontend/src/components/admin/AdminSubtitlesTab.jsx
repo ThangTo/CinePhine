@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { PageSpinner } from "components/common/LoadingState";
 import { settingsAPI } from "services/admin.service";
 import apiRequest from "services/utils/apiRequest";
 import { FiMonitor, FiCheck, FiX, FiLoader, FiPlay } from "react-icons/fi";
@@ -401,7 +402,7 @@ const AdminSubtitlesTab = () => {
               {loading ? (
                 <tr>
                   <td colSpan="4" className="px-6 py-12 text-center text-gray-500">
-                    <FiLoader className="animate-spin text-2xl mx-auto mb-2" />
+                    <PageSpinner compact />
                     Đang tải danh sách...
                   </td>
                 </tr>

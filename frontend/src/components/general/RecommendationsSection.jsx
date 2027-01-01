@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import MovieViewsTag from "components/common/MovieViewsTag";
 import movieService from "services/movie.service";
 import OptimizedImage from "components/common/OptimizedImage";
-import { BarSpinner } from "components/common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 
 const RecommendationsSection = ({ movie }) => {
   const navigate = useNavigate();
@@ -60,7 +60,7 @@ const RecommendationsSection = ({ movie }) => {
       <div className="space-y-4">
         <h3 className="text-lg font-semibold text-white">Phim gợi ý</h3>
         <div className="flex justify-center py-4">
-          <BarSpinner />
+          <PageSpinner compact />
         </div>
       </div>
     );

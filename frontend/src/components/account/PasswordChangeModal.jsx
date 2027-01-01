@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { BarSpinner } from "components/common/LoadingState";
 import { modalStyles, buttonStyles, formStyles } from "./shared-styles";
 import authService from "services/auth.service";
 
@@ -210,7 +211,7 @@ const PasswordChangeModal = ({ onClose, onSuccess, onError }) => {
                 className={`${buttonStyles.base} ${buttonStyles.primary}`}
                 disabled
               >
-                <i className="fas fa-spinner fa-spin mr-2"></i>
+                <BarSpinner className="mr-2 h-4 w-4" />
                 Đang thay đổi mật khẩu...
               </button>
             ) : (

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BarSpinner, PageSpinner } from "components/common/LoadingState";
 import Hls from "hls.js";
 import PaginationV2 from "components/common/PaginationV2";
 import { getVideoSource } from "config/video.config";
@@ -381,7 +382,7 @@ const DetectOptionsModal = ({ config, saving, onClose, onChange, onSubmit }) => 
             className="flex h-11 items-center justify-center gap-2 rounded-lg bg-primaryColor px-8 text-sm font-bold text-black shadow-[0_4px_15px_rgba(253,224,71,0.3)] transition-all hover:bg-primaryColor/90 active:scale-95 disabled:opacity-50 disabled:shadow-none"
           >
             {saving ? (
-              <i className="fa-solid fa-circle-notch fa-spin text-lg"></i>
+              <BarSpinner className="h-5 w-5" />
             ) : (
               <i className="fa-solid fa-play"></i>
             )}
@@ -908,7 +909,7 @@ const AdminPlaybackTab = () => {
                     <tr>
                       <td colSpan="7" className="px-6 py-16 text-center">
                         <div className="flex flex-col items-center justify-center text-gray-400 gap-3">
-                          <i className="fa-solid fa-circle-notch fa-spin text-3xl text-primaryColor"></i>
+                          <PageSpinner compact />
                           <span className="font-medium">Đang tải dữ liệu...</span>
                         </div>
                       </td>

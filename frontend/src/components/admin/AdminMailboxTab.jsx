@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { BarSpinner, PageSpinner } from "components/common/LoadingState";
 import PaginationV2 from "components/common/PaginationV2";
 import apiRequest from "services/utils/apiRequest";
 import { formatTimeAgo } from "utils/dateUtils";
@@ -188,8 +189,8 @@ const AdminMailboxTab = () => {
         {/* List */}
         <div className="flex-1 overflow-y-auto space-y-2" style={{ scrollbarWidth: "thin", scrollbarColor: "rgba(255,255,255,0.1) transparent" }}>
           {isLoading ? (
-            <div className="flex items-center justify-center h-40 text-gray-500 text-sm">
-              <div className="w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin mr-2" />
+            <div className="flex flex-col items-center justify-center h-40 text-gray-500 text-sm">
+              <PageSpinner compact />
               Đang tải...
             </div>
           ) : mailboxes.length === 0 ? (
@@ -282,8 +283,8 @@ const AdminMailboxTab = () => {
             <p className="text-sm">Chọn một hộp thư để xem chi tiết</p>
           </div>
         ) : isDetailLoading ? (
-          <div className="flex items-center justify-center h-full text-gray-500 text-sm">
-            <div className="w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin mr-2" />
+          <div className="flex flex-col items-center justify-center h-full text-gray-500 text-sm">
+            <PageSpinner compact />
             Đang tải...
           </div>
         ) : (
@@ -389,7 +390,7 @@ const AdminMailboxTab = () => {
                   className="h-[46px] px-5 rounded-2xl bg-primaryColor hover:bg-hoverPrimaryColor text-black font-bold text-sm flex items-center gap-2 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
                 >
                   {isReplying ? (
-                    <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                    <BarSpinner className="h-4 w-4" />
                   ) : (
                     <>
                       <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">

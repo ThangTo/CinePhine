@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useMemo, useState, useRef } from "react";
-import { BarSpinner } from "components/common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 import { statsAPI } from "services/admin.service";
 import { getOptimizedImageUrl } from "constants/imageSizes";
 import {
@@ -26,7 +26,7 @@ const AnalyticsUniqueChart = lazy(() => import("./AnalyticsUniqueChart"));
 function ChartFallback() {
   return (
     <div className="h-full flex items-center justify-center">
-      <BarSpinner />
+      <PageSpinner compact />
     </div>
   );
 }
@@ -68,7 +68,7 @@ function DeferredAdminSection({ children, minHeight = "min-h-[320px]" }) {
   const isReady = useDeferredMount();
   const fallback = (
     <div className={`${minHeight} flex items-center justify-center`}>
-      <BarSpinner />
+      <PageSpinner compact />
     </div>
   );
 
@@ -613,7 +613,7 @@ const AdminOverviewTab = () => {
   if (isLoadingStats || !stats) {
     return (
       <div className="flex h-[80vh] items-center justify-center w-full">
-        <BarSpinner />
+        <PageSpinner />
       </div>
     );
   }
@@ -864,7 +864,7 @@ const AdminOverviewTab = () => {
         <div className="h-[280px] w-full z-10">
           {isLoadingWatchTime ? (
             <div className="h-full flex items-center justify-center">
-              <BarSpinner />
+              <PageSpinner compact />
             </div>
           ) : watchTimeChart?.labels?.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-gray-500 opacity-50">
@@ -893,7 +893,7 @@ const AdminOverviewTab = () => {
           </div>
           <div className="h-[200px] w-full z-10">
             {isLoadingPeak ? (
-               <div className="h-full flex items-center justify-center"><BarSpinner /></div>
+               <div className="h-full flex items-center justify-center"><PageSpinner compact /></div>
             ) : peakHoursChart?.labels?.length === 0 ? (
                <div className="h-full flex items-center justify-center text-gray-500 opacity-50">Không có dữ liệu 24h</div>
             ) : (
@@ -912,7 +912,7 @@ const AdminOverviewTab = () => {
           </div>
           <div className="flex-1 min-h-[200px] relative flex items-center justify-center z-10">
             {isLoadingDevices ? (
-              <BarSpinner />
+              <PageSpinner compact />
             ) : devicesChart?.labels?.length === 0 ? (
               <span className="text-gray-500">Chưa có dữ liệu nền tảng</span>
             ) : (
@@ -974,7 +974,7 @@ const AdminOverviewTab = () => {
           <div className="h-[350px] w-full z-10">
             {isLoadingChart ? (
               <div className="h-full flex items-center justify-center">
-                <BarSpinner />
+                <PageSpinner compact />
               </div>
             ) : viewsChart?.labels?.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-gray-500 opacity-50">
@@ -1011,7 +1011,7 @@ const AdminOverviewTab = () => {
 
             {isLoadingGenresChart ? (
               <div className="h-full flex items-center justify-center">
-                <BarSpinner />
+                <PageSpinner compact />
               </div>
             ) : genresChart?.labels?.length === 0 ? (
               <div className="text-center text-gray-500 opacity-50 flex flex-col items-center">

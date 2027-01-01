@@ -1,4 +1,5 @@
 import React from "react";
+import { BarSpinner } from "components/common/LoadingState";
 import useAuth from "hooks/useAuth";
 import { isPremiumActive } from "utils/premiumUtils";
 import PremiumAvatar from "components/common/PremiumAvatar";
@@ -98,7 +99,7 @@ const CommentInput = ({
               {isSubmitting ? (
                 <>
                   <span>Đang gửi...</span>
-                  <i className="fa-solid fa-spinner fa-spin text-sm" />
+                  <BarSpinner className="h-4 w-4" />
                 </>
               ) : (
                 <>

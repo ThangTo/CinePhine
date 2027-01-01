@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { PageSpinner } from "components/common/LoadingState";
 import PaginationV2 from "components/common/PaginationV2";
 import { playbackAPI } from "services/admin.service";
 import {
@@ -346,7 +347,7 @@ const AdminBatchAnalytics = () => {
                 {loadingPreview ? (
                   <tr>
                     <td colSpan="6" className="px-6 py-12 text-center text-gray-500">
-                      <i className="fa-solid fa-circle-notch fa-spin text-xl mb-2 text-primaryColor"></i>
+                      <PageSpinner compact />
                       <p>Đang tính danh sách preview...</p>
                     </td>
                   </tr>
@@ -414,7 +415,7 @@ const AdminBatchAnalytics = () => {
               {loadingHistory ? (
                 <tr>
                   <td colSpan="6" className="px-6 py-16 text-center text-gray-500">
-                    <i className="fa-solid fa-circle-notch fa-spin text-2xl mb-2 text-primaryColor"></i>
+                    <PageSpinner compact />
                     <p>Đang tải lịch sử...</p>
                   </td>
                 </tr>
@@ -473,7 +474,7 @@ const AdminBatchAnalytics = () => {
                                   </thead>
                                   <tbody className="divide-y divide-white/5">
                                     {loadingMovies ? (
-                                      <tr><td colSpan="5" className="p-8 text-center text-gray-500"><i className="fa-solid fa-spin fa-circle-notch"></i></td></tr>
+                                      <tr><td colSpan="5" className="p-8 text-center text-gray-500"><PageSpinner compact /></td></tr>
                                     ) : batchMovies.length === 0 ? (
                                       <tr><td colSpan="5" className="p-8 text-center text-gray-500">Không có phim nào.</td></tr>
                                     ) : (

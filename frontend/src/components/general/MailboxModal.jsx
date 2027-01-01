@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BarSpinner, PageSpinner } from "components/common/LoadingState";
 import { createPortal } from "react-dom";
 import useAuth from "hooks/useAuth";
 import mailboxService from "services/mailbox.service";
@@ -443,8 +444,8 @@ const MailboxModal = ({ isOpen, onClose }) => {
         }}
       >
         {isLoading ? (
-          <div className="flex items-center justify-center h-full gap-2 text-gray-500 text-sm py-8">
-            <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+          <div className="flex flex-col items-center justify-center h-full gap-2 text-gray-500 text-sm py-8">
+            <PageSpinner compact />
             Đang tải hộp thư...
           </div>
         ) : activeMessages.length === 0 ? (
@@ -655,7 +656,7 @@ const MailboxModal = ({ isOpen, onClose }) => {
             }}
           >
             {isSending ? (
-              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              <BarSpinner className="h-4 w-4" />
             ) : (
               <svg
                 xmlns="http://www.w3.org/2000/svg"

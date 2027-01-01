@@ -3,7 +3,7 @@ import SectionHeader from "components/common/SectionHeader";
 import ScrollContainer from "components/common/ScrollContainer";
 import Top10Card from "components/top-movie/Top10Card";
 import movieService from "services/movie.service";
-import { BarSpinner } from "components/common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 import { preloadMovieImages } from "utils/imagePreloader";
 import { groupSeriesMovies } from "utils/seriesGrouping";
 
@@ -49,7 +49,7 @@ const Top10Movie = ({ title, linkHref, type = null }) => {
     return (
       <section className="w-full py-2 sm:py-6">
         <SectionHeader title={title} linkHref={linkHref} className="px-6" />
-        <BarSpinner className="w-full py-2" />
+        <PageSpinner compact className="py-2" />
       </section>
     );
   }

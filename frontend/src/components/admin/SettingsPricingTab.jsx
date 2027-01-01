@@ -5,7 +5,7 @@ import {
   FiChevronUp, FiChevronDown, FiRefreshCw,
 } from "react-icons/fi";
 import { settingsAPI } from "services/admin.service";
-import { BarSpinner } from "components/common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 
 // ─── Shared Toast ───────────────────────────────────────────────────────────
 const Toast = ({ message, type, onClose }) => {
@@ -592,7 +592,7 @@ const SettingsPricingTab = () => {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-        <BarSpinner />
+        <PageSpinner compact />
         <p className="text-gray-400 text-sm animate-pulse">Đang tải cấu hình giá...</p>
       </div>
     );

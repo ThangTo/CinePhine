@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import ScrollContainer from "components/common/ScrollContainer";
-import { BarSpinner } from "components/common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 import EmptyState from "components/common/EmptyState";
 import leaderboardService from "services/leaderboard.service";
 import formatWatchDuration from "utils/formatWatchDuration";
@@ -1012,7 +1012,7 @@ const TopUsersSectionBase = ({ variant = "horizontal" }) => {
   if (loading) {
     return (
       <LeaderboardShell users={[]} compact={isCompact}>
-        <BarSpinner className="w-full py-12" />
+        <PageSpinner compact className="py-12" />
       </LeaderboardShell>
     );
   }

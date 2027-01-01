@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { PageSpinner } from "components/common/LoadingState";
 import { viralClipAPI } from "services/viralClip.service";
 import { movieAPI } from "services/admin.service";
 import { fetchEpisodes } from "services/movie.service";
@@ -830,10 +831,7 @@ const AdminViralClipsTab = () => {
                   <div className="absolute top-full left-0 right-0 mt-2 bg-[#1a1b23] border border-white/10 rounded-xl shadow-2xl z-50 max-h-60 overflow-y-auto">
                     {isSearching ? (
                       <div className="flex items-center justify-center py-4">
-                        <FiLoader
-                          className="animate-spin text-gray-400"
-                          size={20}
-                        />
+                        <PageSpinner compact />
                       </div>
                     ) : (
                       searchResults.map((movie, index) => (

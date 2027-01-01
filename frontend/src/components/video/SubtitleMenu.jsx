@@ -1,4 +1,5 @@
 import React from "react";
+import { BarSpinner } from "components/common/LoadingState";
 import Tooltip from "../watch-page/Tooltip";
 
 const SubtitleMenu = ({
@@ -27,7 +28,7 @@ const SubtitleMenu = ({
         >
           {isGenerating ? (
             <>
-              <i className="fa-solid fa-spinner fa-spin text-white text-sm lg:text-base" />
+              <BarSpinner className="h-4 w-4" />
               <span className="absolute -top-1 -right-2 text-[9px] lg:text-[10px] px-1 py-0.5 rounded bg-primaryColor text-white font-semibold">
                 {safeProgress}%
               </span>

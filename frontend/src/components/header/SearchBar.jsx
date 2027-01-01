@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import movieService from "services/movie.service";
-import LoadingState from "components/common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 import { groupSeriesMovies } from "utils/seriesGrouping";
 import OptimizedImage from "components/common/OptimizedImage";
 
@@ -220,7 +220,7 @@ const SearchBar = ({ className = "", placeholder = "Tìm kiếm phim, diễn vi�
           {/* Đang loading */}
           {isLoading ? (
             <div className="py-4">
-              <LoadingState className="py-4 bg-transparent min-h-0" />
+              <PageSpinner compact />
             </div>
           ) : error ? (
             <div className="py-4 px-4 text-sm text-red-400">{error}</div>

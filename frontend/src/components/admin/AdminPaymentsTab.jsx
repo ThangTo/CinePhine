@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { paymentAPI } from "services/admin.service";
 import { settingsAPI } from "services/admin.service";
-import { BarSpinner } from "components/common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 import Select from "components/common/Select";
 import StatCard from "./StatCard";
 import PaginationV2 from "components/common/PaginationV2";
@@ -375,7 +375,7 @@ const AdminPaymentsTab = () => {
       <div className="bg-bgColor3 rounded-xl border border-white/10 overflow-hidden">
         {loading ? (
           <div className="flex items-center justify-center py-20">
-            <BarSpinner />
+            <PageSpinner compact />
           </div>
         ) : error ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">

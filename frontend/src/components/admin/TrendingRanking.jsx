@@ -13,7 +13,7 @@ import {
   FiChevronUp,
 } from "react-icons/fi";
 import { motion, AnimatePresence } from "framer-motion";
-import { BarSpinner } from "components/common/LoadingState";
+import { BarSpinner, PageSpinner } from "components/common/LoadingState";
 import { getOptimizedImageUrl } from "constants/imageSizes";
 import { handleAvatarError } from "utils/avatarUtils";
 
@@ -612,7 +612,7 @@ const TrendingRanking = () => {
         <div className="min-h-[320px]">
           {isLoading ? (
             <div className="h-80 flex items-center justify-center">
-              <BarSpinner />
+              <PageSpinner compact />
             </div>
           ) : movies.length === 0 ? (
             <div className="h-80 flex flex-col items-center justify-center gap-3 text-gray-600 opacity-60">
@@ -642,7 +642,7 @@ const TrendingRanking = () => {
                           transition-all duration-200"
                       >
                         {isLoadingMore ? (
-                          <BarSpinner size={14} />
+                          <BarSpinner className="h-5 w-5" />
                         ) : (
                           <FiChevronDown size={14} />
                         )}

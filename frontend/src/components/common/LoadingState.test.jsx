@@ -1,7 +1,7 @@
 import React from "react";
 import { render, screen } from "@testing-library/react";
 import ThemeContext, { themes } from "contexts/ThemeContext";
-import LoadingState, { BarSpinner } from "./LoadingState";
+import LoadingState, { BarSpinner, PageSpinner } from "./LoadingState";
 
 jest.mock("services/utils/apiRequest", () => ({ __esModule: true, default: jest.fn() }));
 
@@ -34,4 +34,16 @@ test("button loading stays compact even in Christmas theme", () => {
 test("loading also works outside a theme provider", () => {
   render(<LoadingState />);
   expect(screen.getByRole("status")).toBeTruthy();
+});
+
+test("a section waits with the same seasonal art as a page, only smaller and centred", () => {
+  const { container } = render(<ThemeContext.Provider value={{ theme: themes.christmas }}><PageSpinner compact /></ThemeContext.Provider>);
+  expect(container.querySelector(".loader-compact .snowman-loader")).toBeTruthy();
+  expect(screen.getByRole("status").className).toContain("items-center");
+});
+
+test("without a season the section loader is still centred", () => {
+  const { container } = render(<ThemeContext.Provider value={{ theme: themes.default }}><PageSpinner compact /></ThemeContext.Provider>);
+  expect(container.querySelector(".loading-bars")).toBeTruthy();
+  expect(container.firstChild.className).toContain("items-center");
 });

@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useEffect, useState } from "react";
+import { PageSpinner } from "components/common/LoadingState";
 import { useSearchParams } from "react-router-dom";
 import AdminSidebar from "components/admin/AdminSidebar";
 import { ADMIN_TABS, ADMIN_MENU_ITEMS } from "constants/admin";
@@ -23,17 +24,7 @@ const AdminHlsLabTab = lazy(() => import("components/admin/AdminHlsLabTab"));
 function AdminTabLoading() {
   return (
     <div className="min-h-[360px] flex items-center justify-center">
-      <div className="flex items-center justify-center gap-1.5 h-8" aria-label="Loading">
-        <div className="w-1.5 h-6 bg-primaryColor rounded-full animate-bounce" />
-        <div
-          className="w-1.5 h-8 bg-primaryColor rounded-full animate-bounce"
-          style={{ animationDelay: "-0.2s" }}
-        />
-        <div
-          className="w-1.5 h-6 bg-primaryColor rounded-full animate-bounce"
-          style={{ animationDelay: "-0.4s" }}
-        />
-      </div>
+      <PageSpinner />
     </div>
   );
 }

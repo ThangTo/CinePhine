@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { BarSpinner } from "components/common/LoadingState";
 import { useAuth } from "contexts/AuthContext";
 import bgFormLogin from "assets/images/bg-form-login.webp";
 import { isValidEmail, normalizeEmail } from "utils/emailUtils";
@@ -452,7 +453,7 @@ const AuthModal = ({ isOpen, onClose, initialMode = "login" }) => {
                   disabled={isLoading}
                   className="w-full py-4 bg-primaryColor hover:bg-hoverPrimaryColor text-black font-bold rounded-xl shadow-[0_0_20px_rgb(var(--ui-primary)/0.3)] hover:shadow-[0_0_25px_rgb(var(--ui-primary)/0.5)] transition-all disabled:opacity-50 disabled:cursor-not-allowed mt-2 active:scale-[0.98]"
                 >
-                  {isLoading ? <i className="fas fa-spinner fa-spin mr-2"></i> : "Đăng nhập"}
+                  {isLoading ? <BarSpinner className="h-5 w-5" /> : "Đăng nhập"}
                 </button>
               </form>
             )}
@@ -539,7 +540,7 @@ const AuthModal = ({ isOpen, onClose, initialMode = "login" }) => {
                   disabled={isLoading}
                   className="w-full py-4 bg-primaryColor hover:bg-hoverPrimaryColor text-black font-bold rounded-xl shadow-[0_0_20px_rgb(var(--ui-primary)/0.3)] hover:shadow-[0_0_25px_rgb(var(--ui-primary)/0.5)] transition-all disabled:opacity-50 disabled:cursor-not-allowed mt-4 active:scale-[0.98]"
                 >
-                  {isLoading ? <i className="fas fa-spinner fa-spin mr-2"></i> : "Tiếp tục"}
+                  {isLoading ? <BarSpinner className="h-5 w-5" /> : "Tiếp tục"}
                 </button>
               </form>
             )}
@@ -570,7 +571,7 @@ const AuthModal = ({ isOpen, onClose, initialMode = "login" }) => {
                   disabled={isLoading}
                   className="w-full py-4 bg-primaryColor hover:bg-hoverPrimaryColor text-black font-bold rounded-xl shadow-[0_0_20px_rgb(var(--ui-primary)/0.3)] hover:shadow-[0_0_25px_rgb(var(--ui-primary)/0.5)] transition-all disabled:opacity-50 disabled:cursor-not-allowed mt-4 active:scale-[0.98]"
                 >
-                  {isLoading ? <i className="fas fa-spinner fa-spin mr-2"></i> : "Gửi mã OTP"}
+                  {isLoading ? <BarSpinner className="h-5 w-5" /> : "Gửi mã OTP"}
                 </button>
               </form>
             )}
@@ -643,7 +644,7 @@ const AuthModal = ({ isOpen, onClose, initialMode = "login" }) => {
                     disabled={isLoading}
                     className="w-2/3 py-4 bg-primaryColor hover:bg-hoverPrimaryColor text-black font-bold rounded-xl shadow-[0_0_20px_rgb(var(--ui-primary)/0.3)] hover:shadow-[0_0_25px_rgb(var(--ui-primary)/0.5)] transition-all disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
                   >
-                    {isLoading ? <i className="fas fa-spinner fa-spin"></i> : "Xác nhận"}
+                    {isLoading ? <BarSpinner className="h-5 w-5" /> : "Xác nhận"}
                   </button>
                 </div>
               </form>
@@ -698,7 +699,7 @@ const AuthModal = ({ isOpen, onClose, initialMode = "login" }) => {
                     disabled={isLoading || formData.otp.length < 6}
                     className="w-2/3 py-4 bg-primaryColor hover:bg-hoverPrimaryColor text-black font-bold rounded-xl shadow-[0_0_20px_rgb(var(--ui-primary)/0.3)] hover:shadow-[0_0_25px_rgb(var(--ui-primary)/0.5)] transition-all disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
                   >
-                    {isLoading ? <i className="fas fa-spinner fa-spin"></i> : "Xác nhận"}
+                    {isLoading ? <BarSpinner className="h-5 w-5" /> : "Xác nhận"}
                   </button>
                 </div>
               </form>
@@ -753,7 +754,7 @@ const AuthModal = ({ isOpen, onClose, initialMode = "login" }) => {
                     disabled={isLoading || formData.otp.length < 6}
                     className="w-2/3 py-4 bg-primaryColor hover:bg-hoverPrimaryColor text-black font-bold rounded-xl shadow-[0_0_20px_rgb(var(--ui-primary)/0.3)] hover:shadow-[0_0_25px_rgb(var(--ui-primary)/0.5)] transition-all disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
                   >
-                    {isLoading ? <i className="fas fa-spinner fa-spin"></i> : "Tiếp tục"}
+                    {isLoading ? <BarSpinner className="h-5 w-5" /> : "Tiếp tục"}
                   </button>
                 </div>
               </form>

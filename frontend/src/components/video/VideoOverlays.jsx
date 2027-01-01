@@ -1,4 +1,5 @@
 import React from "react";
+import { PageSpinner } from "components/common/LoadingState";
 
 const VideoOverlays = ({
   hasNativePlayer,
@@ -26,7 +27,7 @@ const VideoOverlays = ({
       {hasNativePlayer && isBuffering && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/50 z-10">
           <div className="flex flex-col items-center gap-3">
-            <div className="animate-spin rounded-full h-14 w-14 border-t-4 border-b-4 border-white"></div>
+            <PageSpinner compact />
           </div>
         </div>
       )}

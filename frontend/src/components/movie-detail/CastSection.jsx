@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import OptimizedImage from "components/common/OptimizedImage";
 import movieService from "services/movie.service";
-import { BarSpinner } from "components/common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 
 const CastSection = ({ movie, layout = "default", title = true }) => {
   const [cast, setCast] = useState([]);
@@ -90,7 +90,7 @@ const CastSection = ({ movie, layout = "default", title = true }) => {
 
         {loading && (
           <div className="flex items-center justify-center py-8">
-            <BarSpinner />
+            <PageSpinner compact />
           </div>
         )}
         {!loading && error && <div className="text-red-400 text-sm text-center py-4">{error}</div>}
@@ -164,7 +164,7 @@ const CastSection = ({ movie, layout = "default", title = true }) => {
 
       {loading && (
         <div className="flex items-center justify-center py-8">
-          <BarSpinner />
+          <PageSpinner compact />
         </div>
       )}
       {!loading && error && <div className="text-red-400 text-sm text-center py-4">{error}</div>}

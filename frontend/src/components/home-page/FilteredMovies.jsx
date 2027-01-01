@@ -6,7 +6,7 @@ import MovieFilter from "components/common/MovieFilter";
 import movieService from "services/movie.service";
 import { buildSlugMap, slugify } from "utils/slugify";
 import { GENRE_CATEGORIES, COUNTRY_CATEGORIES } from "components/header/constants";
-import { BarSpinner } from "components/common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 import useFilterOptions from "hooks/useFilterOptions";
 import EmptyState from "components/common/EmptyState";
 import ErrorState from "components/common/ErrorState";
@@ -354,7 +354,7 @@ const FilteredMovies = ({ pageType = "genre" }) => {
   if (loading) {
     return (
       <div className="min-h-dvh bg-bgColor text-white flex items-center justify-center">
-        <BarSpinner />
+        <PageSpinner />
       </div>
     );
   }

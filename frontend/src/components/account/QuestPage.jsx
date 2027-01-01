@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import QuestCard from "./QuestCard";
 import questService from "../../services/quest.service";
-import { BarSpinner } from "../common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 import { getClaimAllAvailability } from "./questPage.helpers";
 
 const PERIOD_LABELS = {
@@ -173,7 +173,7 @@ const QuestPage = ({ onCoinUpdate }) => {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <BarSpinner />
+        <PageSpinner compact />
       </div>
     );
   }

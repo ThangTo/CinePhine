@@ -4,7 +4,7 @@ import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { statsAPI } from "services/admin.service";
 import { FiMapPin, FiUsers } from "react-icons/fi";
-import { BarSpinner } from "components/common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 
 // Fix for default Leaflet marker icons in React
 delete L.Icon.Default.prototype._getIconUrl;
@@ -111,7 +111,7 @@ const AnalyticsMap = () => {
       <div className="w-full h-[350px] sm:h-[400px] rounded-xl overflow-hidden border border-white/5 relative z-10 bg-[#1a1c23]">
         {isLoading && locations.length === 0 ? (
           <div className="absolute inset-0 flex items-center justify-center z-20 bg-black/40 backdrop-blur-sm">
-            <BarSpinner />
+            <PageSpinner compact />
           </div>
         ) : null}
 

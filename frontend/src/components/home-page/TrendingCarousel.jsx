@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import movieService from "services/movie.service";
 import SectionHeader from "components/common/SectionHeader";
-import { BarSpinner } from "components/common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 import { FiTrendingUp, FiChevronLeft, FiChevronRight, FiStar } from "react-icons/fi";
 
 /**
@@ -78,7 +78,7 @@ const TrendingCarousel = () => {
           className="px-6"
         />
         <div className="flex justify-center py-8">
-          <BarSpinner />
+          <PageSpinner compact />
         </div>
       </section>
     );

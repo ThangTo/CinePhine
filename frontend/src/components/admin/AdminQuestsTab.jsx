@@ -11,7 +11,7 @@ import {
   FiX,
 } from "react-icons/fi";
 import { questAdminAPI } from "services/admin.service";
-import { BarSpinner } from "components/common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 
 const PERIOD_META = {
   daily: { label: "Daily", nextLabel: "ngày tiếp theo", color: "text-sky-300" },
@@ -603,7 +603,7 @@ const AdminQuestsTab = () => {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-        <BarSpinner />
+        <PageSpinner compact />
         <p className="text-gray-400 text-sm animate-pulse">Đang tải quest admin...</p>
       </div>
     );

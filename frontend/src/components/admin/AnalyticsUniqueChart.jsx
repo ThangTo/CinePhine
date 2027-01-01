@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useState, useEffect, useCallback, useMemo } from "react";
 import { statsAPI } from "services/admin.service";
-import { BarSpinner } from "components/common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 import {
   FiCalendar,
   FiUsers,
@@ -406,7 +406,7 @@ const AnalyticsUniqueChart = () => {
       <div className="px-6 pb-6 pt-2 z-10 relative">
         {isLoading ? (
           <div className="h-[300px] flex items-center justify-center">
-            <BarSpinner />
+            <PageSpinner compact />
           </div>
         ) : error ? (
           <div className="h-[300px] flex flex-col items-center justify-center text-gray-500">
@@ -432,7 +432,7 @@ const AnalyticsUniqueChart = () => {
         ) : (
           <>
             <div className="h-[300px] w-full">
-              <Suspense fallback={<div className="h-full flex items-center justify-center"><BarSpinner /></div>}>
+              <Suspense fallback={<div className="h-full flex items-center justify-center"><PageSpinner compact /></div>}>
                 <AdminChart type="line" data={lineChartData} options={lineChartOptions} />
               </Suspense>
             </div>

@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { PageSpinner } from "components/common/LoadingState";
 import {
   FiX,
   FiFilm,
   FiSearch,
-  FiLoader,
   FiCheckCircle,
   FiAlertCircle,
   FiRefreshCw,
@@ -711,7 +711,7 @@ const UpdateEpisodesModal = ({ isOpen, onClose, onUpdateSuccess }) => {
           <div className="bg-black/10 rounded-xl border border-white/5 overflow-hidden">
             {isLoading ? (
               <div className="flex items-center justify-center p-12">
-                <FiLoader className="animate-spin text-primaryColor" size={32} />
+                <PageSpinner compact />
               </div>
             ) : movies.length > 0 ? (
               <>

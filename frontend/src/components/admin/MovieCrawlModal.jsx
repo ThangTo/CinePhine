@@ -1,4 +1,5 @@
 import React, { useState, useRef } from "react";
+import { PageSpinner } from "components/common/LoadingState";
 import {
   FiX,
   FiFilm,
@@ -37,7 +38,7 @@ const CrawlResultCard = ({ movie, isSelected, isCrawling, onToggle, showSimilari
     >
       {isCrawling && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-xl z-10">
-          <FiLoader className="animate-spin text-primaryColor" size={24} />
+          <PageSpinner compact />
         </div>
       )}
 

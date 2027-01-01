@@ -4,7 +4,7 @@ import SectionHeader from "components/common/SectionHeader";
 import ScrollContainer from "components/common/ScrollContainer";
 import MovieCard from "components/home-page/MovieCard";
 import movieService from "services/movie.service";
-import { BarSpinner } from "components/common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 import { preloadCriticalImages } from "utils/imagePreloader";
 import { groupSeriesMovies } from "utils/seriesGrouping";
 import { slugify } from "utils/slugify";
@@ -174,7 +174,7 @@ const SectionRow = ({
         <div className="px-4">
           <SectionHeader title={title} subtitle={subtitle} linkHref={linkHref} />
         </div>
-        <BarSpinner className="w-full py-4" />
+        <PageSpinner compact className="py-4" />
       </section>
     );
   }

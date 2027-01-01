@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "contexts/AuthContext";
-import { BarSpinner } from "components/common/LoadingState";
+import { PageSpinner } from "components/common/LoadingState";
 import {
   setAuthData,
   setToken,
@@ -240,7 +240,7 @@ const GoogleAuthHandler = () => {
 
   return (
     <div className="min-h-dvh bg-bgColor text-white flex items-center justify-center">
-      <BarSpinner />;
+      <PageSpinner />
     </div>
   );
 };

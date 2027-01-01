@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { PageSpinner } from "components/common/LoadingState";
 import CommentInput from "components/movie-detail/comment/CommentInput";
 import CommentsList from "components/movie-detail/comment/CommentsList";
 import RatingsList from "components/movie-detail/comment/RatingsList";
@@ -452,7 +453,7 @@ const CommentsSection = ({ movie, episodeId = null, className = "" }) => {
           <div className="pt-4 lg:pt-0">
             {loadingRatings ? (
               <div className="text-center py-12">
-                <div className="inline-block animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primaryColor"></div>
+                <PageSpinner compact />
                 <p className="text-gray-400 mt-4">Đang tải đánh giá...</p>
               </div>
             ) : (
