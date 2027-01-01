@@ -96,3 +96,44 @@ html[data-site-theme="tet"] .tet-nightscape {
   .tet-goat-gift { transition: none; }
   .tet-falling-flower, .tet-firework { display: none; }
 }
+
+/* ---------- Lucky envelope rain ---------- */
+.lucky-offer { position: fixed; left: 12px; top: 46%; z-index: 60; width: 74px; display: grid; justify-items: center; gap: 6px; animation: lucky-shake 2.6s ease-in-out infinite; }
+.lucky-offer svg { width: 46px; filter: drop-shadow(0 6px 12px rgb(0 0 0 / 50%)); }
+.lucky-offer span { padding: 4px 8px; border-radius: 10px; background: #f5c24b; color: #3a1206; font-size: 12px; font-weight: 700; line-height: 1.2; }
+.lucky-offer:disabled { opacity: .6; animation: none; }
+.lucky-offer:focus-visible, .lucky-bag:focus-visible, .lucky-card button:focus-visible { outline: 3px solid #fff3d6; outline-offset: 3px; }
+@keyframes lucky-shake { 0%, 60%, 100% { transform: none; } 66%, 78%, 90% { transform: rotate(-7deg); } 72%, 84%, 96% { transform: rotate(7deg); } }
+.lucky-rain { position: fixed; inset: 0; z-index: 100020; overflow: hidden; display: grid; place-items: center; padding: 20px; background: rgb(10 4 5 / 78%); color: #fff3d6; touch-action: none; user-select: none; }
+.lucky-count { text-align: center; font-size: 20px; }
+.lucky-count b { display: block; font-size: clamp(96px, 24vw, 180px); line-height: 1.1; color: #f5c24b; animation: lucky-count 1s ease-out both; }
+@keyframes lucky-count { from { transform: scale(1.5); opacity: 0; } 30%, 80% { transform: none; opacity: 1; } to { transform: scale(.85); opacity: 0; } }
+.lucky-status { position: absolute; top: calc(20px + env(safe-area-inset-top)); z-index: 1; width: min(320px, 80vw); display: grid; gap: 8px; text-align: center; font-weight: 700; pointer-events: none; }
+.lucky-time { height: 8px; border-radius: 8px; background: rgb(255 243 214 / 20%); overflow: hidden; }
+.lucky-time i { display: block; height: 100%; background: #f5c24b; transform-origin: left; animation: lucky-time 10s linear both; }
+@keyframes lucky-time { to { transform: scaleX(0); } }
+.lucky-bag { position: absolute; top: 0; width: 66px; cursor: pointer; animation: lucky-fall 2s linear both; }
+.lucky-bag svg { width: 100%; filter: drop-shadow(0 8px 14px rgb(0 0 0 / 45%)); }
+.lucky-bag.is-vang svg, .lucky-bag.is-rong svg, .lucky-bag.is-qua svg { filter: drop-shadow(0 0 14px rgb(255 214 110 / 75%)); }
+@keyframes lucky-fall { from { transform: translateY(-130px) rotate(var(--tilt)); } to { transform: translateY(105vh) rotate(calc(var(--tilt) * -1)); } }
+.lucky-bag.is-caught { animation-play-state: paused; pointer-events: none; }
+.lucky-bag.is-caught svg { animation: lucky-pop .35s ease-out both; }
+.lucky-bag b { position: absolute; left: 50%; top: 22px; white-space: nowrap; font-size: 19px; color: #ffe08a; text-shadow: 0 2px 6px #000; animation: lucky-label .9s ease-out both; }
+@keyframes lucky-pop { to { transform: scale(1.5); opacity: 0; } }
+@keyframes lucky-label { from { transform: translate(-50%, 0); } 60% { opacity: 1; } to { transform: translate(-50%, -46px); opacity: 0; } }
+.lucky-card { width: min(380px, 100%); padding: 28px 24px 24px; border: 2px solid #f5c24b; border-radius: 18px; background: #6d1019; text-align: center; }
+.lucky-card-bag { display: block; width: 62px; margin: -66px auto 14px; }
+.lucky-card h2 { font-size: 22px; font-weight: 700; }
+.lucky-card p { margin-top: 10px; line-height: 1.5; }
+.lucky-card .lucky-card-coins { font-size: 38px; font-weight: 800; line-height: 1.2; color: #f5c24b; }
+.lucky-card-gift { padding: 10px 12px; border-radius: 10px; background: rgb(244 154 184 / 20%); }
+.lucky-card button { width: 100%; min-height: 46px; margin-top: 18px; border-radius: 12px; background: #f5c24b; color: #3a1206; font-weight: 700; }
+.lucky-card button:hover { background: #ffd874; }
+.lucky-card button.is-quiet { margin-top: 6px; background: transparent; color: #fff3d6; }
+@media (max-width: 768px) { .lucky-bag { width: 80px; } .lucky-offer { left: 6px; } }
+@media (prefers-reduced-motion: reduce) {
+  .lucky-offer, .lucky-count b { animation: none; }
+  /* Bags fade in and out in place instead of falling. */
+  .lucky-bag { top: var(--spot); animation-name: lucky-blink; animation-duration: 2.8s !important; }
+}
+@keyframes lucky-blink { 0%, 100% { opacity: 0; visibility: hidden; } 15%, 85% { opacity: 1; visibility: visible; } }

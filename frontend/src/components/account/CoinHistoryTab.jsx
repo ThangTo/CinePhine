@@ -15,6 +15,7 @@ const REASON_LABELS = {
   cursor_purchase: "Mua hiệu ứng con trỏ",
   halloween_fortune: "Kẹo Tiên Tri Halloween",
   christmas_advent: "Lịch Mùa Vọng Giáng Sinh",
+  lucky_rain: "Mưa lì xì Tết",
   admin_add_coin: "Cộng coin thủ công",
   admin_adjustment: "Điều chỉnh coin thủ công",
 };

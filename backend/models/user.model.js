@@ -115,6 +115,18 @@ const userSchema = new mongoose.Schema(
       charmed: Boolean,
       pick: Number,
     },
+    // Tết lucky rain: visible time and bags of the current Vietnam day
+    luckyRain: {
+      dateKey: String,
+      seconds: Number,
+      lastPing: Date,
+      bags: { type: [String], default: undefined },
+      startedAt: Date,
+      claimedAt: Date,
+      coins: Number,
+      caught: Number,
+      gift: String,
+    },
     // Christmas Advent calendar: doors opened this year, one per Vietnam day
     christmasAdvent: {
       year: Number,

@@ -3,6 +3,7 @@ const router = express.Router();
 const cursorEffectService = require('../services/cursorEffect.service');
 const halloweenFortuneService = require('../services/halloweenFortune.service');
 const christmasAdventService = require('../services/christmasAdvent.service');
+const luckyRainService = require('../services/luckyRain.service');
 const authMiddleware = require('../middleware/auth.middleware');
 
 const getUserId = (req) => {
@@ -91,5 +92,18 @@ router.post('/christmas-advent/open', authMiddleware, async (req, res) => {
     res.status(error.statusCode || 500).json({ message: error.message });
   }
 });
+
+// Mưa lì xì Tết: ping đếm thời gian ở lại, start phát bao, claim cộng xu (1 lần/ngày)
+const luckyRainRoute = (path, run) =>
+  router.post(`/lucky-rain/${path}`, authMiddleware, async (req, res) => {
+    try {
+      res.status(200).json(await run(getUserId(req), req.body));
+    } catch (error) {
+      res.status(error.statusCode || 500).json({ message: error.message });
+    }
+  });
+luckyRainRoute('ping', (userId) => luckyRainService.pingLuckyRain(userId));
+luckyRainRoute('start', (userId) => luckyRainService.startLuckyRain(userId));
+luckyRainRoute('claim', (userId, body) => luckyRainService.claimLuckyRain(userId, body?.caught));
 
 module.exports = router;

@@ -74,6 +74,26 @@ const cursorEffectService = {
       method: "POST",
       requiresAuth: true,
     }),
+
+  /**
+   * Báo đang ở lại web (mỗi phút một lần); máy chủ tự tính thời gian cho mưa lì xì
+   * @returns {Promise<Object>}
+   */
+  pingLuckyRain: () => apiRequest(`/cursor-effects/lucky-rain/ping`, { method: "POST", requiresAuth: true }),
+
+  /**
+   * Bắt đầu mưa lì xì hôm nay, trả về danh sách bao
+   * @returns {Promise<Object>}
+   */
+  startLuckyRain: () => apiRequest(`/cursor-effects/lucky-rain/start`, { method: "POST", requiresAuth: true }),
+
+  /**
+   * Nhận lộc từ các bao đã bắt (1 lần/ngày)
+   * @param {Array<number>} caught
+   * @returns {Promise<Object>}
+   */
+  claimLuckyRain: (caught) =>
+    apiRequest(`/cursor-effects/lucky-rain/claim`, { method: "POST", data: { caught }, requiresAuth: true }),
 };
 
 export default cursorEffectService;

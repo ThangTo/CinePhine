@@ -14,6 +14,7 @@ const Chatbot = lazy(() => import("components/chatbot/Chatbot"));
 const ThemeDecorations = lazy(() => import("components/common/ThemeDecorations"));
 const ChristmasDecorations = lazy(() => import("components/common/ChristmasDecorations"));
 const HalloweenDecorations = lazy(() => import("components/common/HalloweenDecorations"));
+const LuckyRain = lazy(() => import("components/common/LuckyRain"));
 const MailboxFAB = lazy(() => import("components/general/MailboxFAB"));
 
 function useDeferredMount(timeout = 2500) {
@@ -54,6 +55,7 @@ function DeferredLayoutWidgets({ theme, currentTheme }) {
         : currentTheme === "halloween"
           ? <HalloweenDecorations />
           : <ThemeDecorations theme={currentTheme} />)}
+      {currentTheme === "tet" && <LuckyRain key={`rain-${user?._id || user?.id || "guest"}`} />}
       {/* Remount on account switch so one user never sees the previous user's messages. */}
       <Chatbot key={user?._id || user?.id || "guest"} />
       <MailboxFAB />
