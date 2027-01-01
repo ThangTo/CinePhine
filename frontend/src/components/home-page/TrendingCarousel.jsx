@@ -73,7 +73,7 @@ const TrendingCarousel = () => {
     return (
       <section className="w-full py-4 sm:py-8">
         <SectionHeader
-          title="ðŸ”¥ Phim Äang Viral"
+          title="🔥 Phim Đang Viral"
           subtitle="AI tong hop TikTok, Google Trends va TMDB"
           className="px-6"
         />

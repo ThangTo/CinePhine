@@ -177,27 +177,27 @@ function normalizeTemplatePayload(payload = {}, existingDoc = null) {
   const rewardCoins = Number(payload.rewardCoins);
 
   if (!QUEST_TYPES.includes(type)) {
-    throw createQuestError('Loai nhiem vu khong hop le', 400);
+    throw createQuestError('Loại nhiệm vụ không hợp lệ', 400);
   }
 
   if (!title) {
-    throw createQuestError('Tieu de nhiem vu la bat buoc', 400);
+    throw createQuestError('Tiêu đề nhiệm vụ là bắt buộc', 400);
   }
 
   if (!QUEST_TARGET_METRICS.includes(targetMetric)) {
-    throw createQuestError('Target metric khong hop le', 400);
+    throw createQuestError('Chỉ số mục tiêu không hợp lệ', 400);
   }
 
   if (!['engagement', 'watch', 'social'].includes(category)) {
-    throw createQuestError('Danh muc nhiem vu khong hop le', 400);
+    throw createQuestError('Danh mục nhiệm vụ không hợp lệ', 400);
   }
 
   if (!Number.isFinite(rawTargetValue) || rawTargetValue <= 0) {
-    throw createQuestError('Muc tieu nhiem vu phai lon hon 0', 400);
+    throw createQuestError('Mục tiêu nhiệm vụ phải lớn hơn 0', 400);
   }
 
   if (!Number.isInteger(rawTargetValue)) {
-    throw createQuestError('Target value phai la so nguyen duong', 400);
+    throw createQuestError('Giá trị mục tiêu phải là số nguyên dương', 400);
   }
 
   if (!isValidCoinAmount(rewardCoins)) {
@@ -210,7 +210,7 @@ function normalizeTemplatePayload(payload = {}, existingDoc = null) {
       : Math.round(rawTargetValue);
 
   if (!Number.isInteger(normalizedTargetValue) || normalizedTargetValue <= 0) {
-    throw createQuestError('Target value khong hop le', 400);
+    throw createQuestError('Giá trị mục tiêu không hợp lệ', 400);
   }
 
   return {
@@ -332,13 +332,13 @@ async function getQuestConfigMap() {
 
 async function getQuestConfigByType(type) {
   if (!QUEST_TYPES.includes(type)) {
-    throw createQuestError('Loai nhiem vu khong hop le', 400);
+    throw createQuestError('Loại nhiệm vụ không hợp lệ', 400);
   }
 
   const configMap = await getQuestConfigMap();
   const config = configMap.get(type);
   if (!config) {
-    throw createQuestError('Khong tim thay cau hinh nhiem vu', 404);
+    throw createQuestError('Không tìm thấy cấu hình nhiệm vụ', 404);
   }
   return config;
 }
@@ -791,10 +791,10 @@ async function claimReward(userId, questId, options = {}) {
   if (!options.skipNotification) {
     try {
       await sendUserNotification(userId, {
-        title: options.autoClaim ? 'He thong da tu nhan thuong nhiem vu' : 'Da nhan thuong nhiem vu',
+        title: options.autoClaim ? 'Hệ thống đã tự nhận thưởng nhiệm vụ' : 'Đã nhận thưởng nhiệm vụ',
         message: options.autoClaim
-          ? `He thong da tu cong ${snapshotQuest.rewardCoins} coin cho nhiem vu "${snapshotQuest.title}" vi ky nhiem vu da ket thuc.`
-          : `Ban da nhan duoc ${snapshotQuest.rewardCoins} coin tu nhiem vu "${snapshotQuest.title}"!`,
+          ? `Hệ thống đã tự cộng ${snapshotQuest.rewardCoins} coin cho nhiệm vụ "${snapshotQuest.title}" vì kỳ nhiệm vụ đã kết thúc.`
+          : `Bạn đã nhận được ${snapshotQuest.rewardCoins} coin từ nhiệm vụ "${snapshotQuest.title}"!`,
         type: 'quest_claimed',
         targetUrl: '/account?tabs=coin-history',
         data: {
@@ -918,10 +918,10 @@ async function claimCompletionBonus(userId, type, options = {}) {
   if (!options.skipNotification) {
     try {
       await sendUserNotification(userId, {
-        title: options.autoClaim ? 'He thong da tu nhan bonus hoan thanh' : 'Nhan thuong hoan thanh!',
+        title: options.autoClaim ? 'Hệ thống đã tự nhận thưởng hoàn thành' : 'Nhận thưởng hoàn thành!',
         message: options.autoClaim
-          ? `He thong da tu cong ${bonus} coin bonus ${type === 'daily' ? 'ngay' : 'tuan'} cho ban.`
-          : `Ban da hoan thanh tat ca nhiem vu ${type === 'daily' ? 'ngay' : 'tuan'} va nhan duoc ${bonus} coin!`,
+          ? `Hệ thống đã tự cộng ${bonus} coin thưởng ${type === 'daily' ? 'ngày' : 'tuần'} cho bạn.`
+          : `Bạn đã hoàn thành tất cả nhiệm vụ ${type === 'daily' ? 'ngày' : 'tuần'} và nhận được ${bonus} coin!`,
         type: 'quest_bonus',
         targetUrl: '/account?tabs=coin-history',
         data: { bonusCoins: bonus, questType: type, periodKey, autoClaim: Boolean(options.autoClaim) },
@@ -1015,8 +1015,8 @@ async function autoClaimQuestPeriod(type, periodKey, options = {}) {
 
     try {
       await sendUserNotification(userId, {
-        title: 'He thong da tu cong coin tu nhiem vu',
-        message: `He thong da tu cong ${userCoinsAwarded} coin tu nhiem vu ${type === 'daily' ? 'ngay' : 'tuan'} ban chua kip nhan.`,
+        title: 'Hệ thống đã tự cộng coin từ nhiệm vụ',
+        message: `Hệ thống đã tự cộng ${userCoinsAwarded} coin từ nhiệm vụ ${type === 'daily' ? 'ngày' : 'tuần'} bạn chưa kịp nhận.`,
         type: 'quest_auto_claim',
         targetUrl: '/account?tabs=coin-history',
         data: {
@@ -1065,7 +1065,7 @@ async function autoClaimExpiredQuestPeriods(options = {}) {
 
 async function validateQuestConfigInput(type, payload = {}, currentConfig = null) {
   if (!QUEST_TYPES.includes(type)) {
-    throw createQuestError('Loai nhiem vu khong hop le', 400);
+    throw createQuestError('Loại nhiệm vụ không hợp lệ', 400);
   }
 
   const selectionMode = payload.selectionMode;
@@ -1089,7 +1089,7 @@ async function validateQuestConfigInput(type, payload = {}, currentConfig = null
   const normalizedRandomPoolQuestIds = randomPoolQuestIds.filter((id) => activeDefinitionMap.has(id));
 
   if (selectionMode === 'fixed' && !normalizedFixedQuestIds.length) {
-    throw createQuestError('Danh sach nhiem vu co dinh khong duoc de trong', 400);
+    throw createQuestError('Danh sách nhiệm vụ cố định không được để trống', 400);
   }
 
   if (selectionMode === 'random' && !normalizedRandomPoolQuestIds.length) {
@@ -1098,7 +1098,7 @@ async function validateQuestConfigInput(type, payload = {}, currentConfig = null
 
   let randomCount = Number(payload.randomCount ?? currentConfig?.randomCount ?? 0);
   if (!Number.isInteger(randomCount) || randomCount < 0) {
-    throw createQuestError('randomCount khong hop le', 400);
+    throw createQuestError('Số nhiệm vụ ngẫu nhiên không hợp lệ', 400);
   }
 
   if (selectionMode === 'random') {

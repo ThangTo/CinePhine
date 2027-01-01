@@ -91,7 +91,7 @@ const NotificationItem = ({ notification, isActive = false, onDelete }) => {
 
             {notification.isNew && !isRead && (
               <span className="px-1.5 py-0.5 rounded bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[10px] font-bold tracking-wider uppercase">
-                Má»›i
+                Mới
               </span>
             )}
           </div>
@@ -107,7 +107,7 @@ const NotificationItem = ({ notification, isActive = false, onDelete }) => {
           hover:bg-red-500/10 hover:text-red-500
           transition-all duration-200 ease-out
         "
-        title="XÃ³a thÃ´ng bÃ¡o"
+        title="Xóa thông báo"
       >
         <FiTrash2 className="w-4 h-4" />
       </button>
