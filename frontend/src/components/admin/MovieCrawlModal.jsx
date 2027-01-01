@@ -1059,7 +1059,6 @@ const MovieCrawlModal = ({ isOpen, onClose, onCrawlSuccess }) => {
                       options={GENRE_OPTIONS}
                       placeholder="-- Chọn thể loại --"
                       bgColor="bg-black/20"
-                      bgDropdown="bg-bgColor"
                       className="py-3"
                     />
                   </div>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import Select from "components/common/Select";
 import { BarSpinner, PageSpinner } from "components/common/LoadingState";
 import PaginationV2 from "components/common/PaginationV2";
 import apiRequest from "services/utils/apiRequest";
@@ -156,34 +157,30 @@ const AdminMailboxTab = () => {
       <div className="w-80 shrink-0 flex flex-col">
         {/* Filters */}
         <div className="flex gap-2 mb-3">
-          <select
+          <Select
+            aria-label="Lọc theo trạng thái"
             value={filterStatus}
-            onChange={(e) => {
-              setFilterStatus(e.target.value);
+            onChange={(value) => {
+              setFilterStatus(value);
               setPagination((p) => ({ ...p, currentPage: 1 }));
             }}
-            className="flex-1 bg-[#1a1a1a] border border-white/10 rounded-xl px-3 py-2 text-xs text-gray-300 outline-none focus:border-primaryColor/50"
-          >
-            {STATUSES.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-          <select
+            options={STATUSES}
+            size="sm"
+            width="flex-1 min-w-0"
+            bgColor="bg-[#1a1a1a]"
+          />
+          <Select
+            aria-label="Lọc theo loại"
             value={filterCategory}
-            onChange={(e) => {
-              setFilterCategory(e.target.value);
+            onChange={(value) => {
+              setFilterCategory(value);
               setPagination((p) => ({ ...p, currentPage: 1 }));
             }}
-            className="flex-1 bg-[#1a1a1a] border border-white/10 rounded-xl px-3 py-2 text-xs text-gray-300 outline-none focus:border-primaryColor/50"
-          >
-            {CATEGORIES.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
+            options={CATEGORIES}
+            size="sm"
+            width="flex-1 min-w-0"
+            bgColor="bg-[#1a1a1a]"
+          />
         </div>
 
         {/* List */}

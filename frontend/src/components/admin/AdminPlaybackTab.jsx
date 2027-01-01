@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Select from "components/common/Select";
 import { BarSpinner, PageSpinner } from "components/common/LoadingState";
 import Hls from "hls.js";
 import PaginationV2 from "components/common/PaginationV2";
@@ -806,20 +807,7 @@ const AdminPlaybackTab = () => {
                 />
               </div>
               <div className="relative">
-                <select
-                  value={status}
-                  onChange={(event) => setStatus(event.target.value)}
-                  className="h-11 appearance-none rounded-lg border border-white/10 bg-black/50 pl-4 pr-10 text-sm text-white outline-none transition-colors focus:border-primaryColor focus:bg-white/5"
-                >
-                  {STATUS_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value} className="bg-[#1a1a1a]">
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
-                  <i className="fa-solid fa-chevron-down text-gray-400 text-xs"></i>
-                </div>
+                <Select aria-label="Lọc theo trạng thái" value={status} onChange={setStatus} options={STATUS_OPTIONS} size="sm" width="w-44" bgColor="bg-black/50" className="h-11" />
               </div>
               <button
                 onClick={() => loadEpisodes(1, { searchOverride: search.trim() })}

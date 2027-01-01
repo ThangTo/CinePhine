@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Select from "components/common/Select";
 import {
   FiChevronDown,
   FiChevronUp,
@@ -151,28 +152,21 @@ const TemplateModal = ({ open, initialValue, onClose, onSave }) => {
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
-            <select
+            <Select
+              aria-label="Chu kỳ"
               value={form.type}
+              onChange={(type) => setForm((current) => ({ ...current, type }))}
+              options={[{ value: "daily", label: "Daily" }, { value: "weekly", label: "Weekly" }]}
+              bgColor="bg-black/30"
               disabled={Boolean(form.id)}
-              onChange={(event) => setForm((current) => ({ ...current, type: event.target.value }))}
-              className="bg-black/30 border border-white/10 rounded-xl px-4 py-3 text-white disabled:opacity-60"
-            >
-              <option value="daily">Daily</option>
-              <option value="weekly">Weekly</option>
-            </select>
-            <select
+            />
+            <Select
+              aria-label="Nhóm nhiệm vụ"
               value={form.category}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, category: event.target.value }))
-              }
-              className="bg-black/30 border border-white/10 rounded-xl px-4 py-3 text-white"
-            >
-              {CATEGORY_OPTIONS.map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </select>
+              onChange={(category) => setForm((current) => ({ ...current, category }))}
+              options={CATEGORY_OPTIONS}
+              bgColor="bg-black/30"
+            />
           </div>
           <input
             value={form.title}
@@ -191,19 +185,14 @@ const TemplateModal = ({ open, initialValue, onClose, onSave }) => {
             placeholder="Mô tả"
           />
           <div className="grid grid-cols-3 gap-4">
-            <select
+            <Select
+              aria-label="Chỉ số"
               value={form.targetMetric}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, targetMetric: event.target.value }))
-              }
-              className="col-span-2 bg-black/30 border border-white/10 rounded-xl px-4 py-3 text-white"
-            >
-              {METRIC_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              onChange={(targetMetric) => setForm((current) => ({ ...current, targetMetric }))}
+              options={METRIC_OPTIONS}
+              bgColor="bg-black/30"
+              width="col-span-2"
+            />
             <input
               type="number"
               min="1"

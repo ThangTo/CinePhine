@@ -165,7 +165,6 @@ const CastDetailPage = () => {
                   width="w-full"
                   size="sm"
                   bgColor="bg-white/5"
-                  bgDropdown="bg-[#1a1a1a]"
                 />
               </div>
             </div>
@@ -289,7 +288,6 @@ const CastDetailPage = () => {
                 width="w-52"
                 size="md"
                 bgColor="bg-white/5"
-                bgDropdown="bg-[#1a1a1a]"
               />
             </div>
 

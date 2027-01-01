@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import Select from "components/common/Select";
 import { PageSpinner } from "components/common/LoadingState";
 import { viralClipAPI } from "services/viralClip.service";
 import { movieAPI } from "services/admin.service";
@@ -872,21 +873,15 @@ const AdminViralClipsTab = () => {
                   <FiPlay size={14} />
                   Chọn Tập
                 </label>
-                <select
+                <Select
+                  aria-label="Chọn tập"
                   value={selectedEpisodeId}
-                  onChange={(e) => setSelectedEpisodeId(e.target.value)}
-                  className="w-full bg-[#ffffff08] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-500/50 transition-all appearance-none"
+                  onChange={setSelectedEpisodeId}
                   disabled={!selectedMovie || episodes.length === 0}
-                >
-                  <option value="" disabled className="bg-[#1a1b23] text-gray-400">
-                    -- Chọn Tập --
-                  </option>
-                  {[...new Set(episodes.map(e => e.episode || e.episodeId))].filter(Boolean).map((epId) => (
-                    <option key={epId} value={epId} className="bg-[#1a1b23]">
-                      Tập {epId}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="-- Chọn Tập --"
+                  options={[...new Set(episodes.map((e) => e.episode || e.episodeId))].filter(Boolean).map((epId) => ({ value: epId, label: `Tập ${epId}` }))}
+                  bgColor="bg-[#ffffff08]"
+                />
               </div>
 
               <div className="space-y-2">
@@ -894,23 +889,17 @@ const AdminViralClipsTab = () => {
                   <FiCheckCircle size={14} />
                   Audio / Server
                 </label>
-                <select
+                <Select
+                  aria-label="Audio / Server"
                   value={selectedAudio}
-                  onChange={(e) => setSelectedAudio(e.target.value)}
-                  className="w-full bg-[#ffffff08] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-500/50 transition-all appearance-none"
+                  onChange={setSelectedAudio}
                   disabled={!selectedEpisodeId}
-                >
-                  <option value="" disabled className="bg-[#1a1b23] text-gray-400">
-                    -- Chọn Audio --
-                  </option>
-                  {episodes
-                    .filter(e => String(e.episode || e.episodeId) === String(selectedEpisodeId))
-                    .map((ep, idx) => (
-                      <option key={idx} value={ep.audioType || ep.serverName} className="bg-[#1a1b23]">
-                        {ep.audioType || ep.serverName || "Mặc định"}
-                      </option>
-                    ))}
-                </select>
+                  placeholder="-- Chọn Audio --"
+                  options={episodes
+                    .filter((e) => String(e.episode || e.episodeId) === String(selectedEpisodeId))
+                    .map((ep) => ({ value: ep.audioType || ep.serverName, label: ep.audioType || ep.serverName || "Mặc định" }))}
+                  bgColor="bg-[#ffffff08]"
+                />
               </div>
             </div>
 
@@ -1032,32 +1021,12 @@ const AdminViralClipsTab = () => {
               <div className={`grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_120px_minmax(0,1fr)] gap-4 ${subtitleEnabled ? "" : "opacity-45 pointer-events-none"}`}>
                 <div className="space-y-2">
                   <label className="text-xs font-medium text-gray-400">Font</label>
-                  <select
-                    value={subtitleFont}
-                    onChange={(event) => setSubtitleFont(event.target.value)}
-                    className="w-full bg-[#ffffff08] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-500/50 transition-all"
-                  >
-                    {SUBTITLE_FONT_OPTIONS.map((font) => (
-                      <option key={font.value} value={font.value} className="bg-[#1a1b23]">
-                        {font.label}
-                      </option>
-                    ))}
-                  </select>
+                  <Select aria-label="Font" value={subtitleFont} onChange={setSubtitleFont} options={SUBTITLE_FONT_OPTIONS} bgColor="bg-[#ffffff08]" />
                 </div>
 
                 <div className="space-y-2">
                   <label className="text-xs font-medium text-gray-400">Size</label>
-                  <select
-                    value={subtitleFontSize}
-                    onChange={(event) => setSubtitleFontSize(Number(event.target.value))}
-                    className="w-full bg-[#ffffff08] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-500/50 transition-all"
-                  >
-                    {SUBTITLE_SIZE_OPTIONS.map((size) => (
-                      <option key={size} value={size} className="bg-[#1a1b23]">
-                        {size}px
-                      </option>
-                    ))}
-                  </select>
+                  <Select aria-label="Size" value={subtitleFontSize} onChange={setSubtitleFontSize} options={SUBTITLE_SIZE_OPTIONS.map((size) => ({ value: size, label: `${size}px` }))} bgColor="bg-[#ffffff08]" />
                 </div>
 
                 <div className="space-y-2">

@@ -296,7 +296,6 @@ const AdminPaymentsTab = () => {
             placeholder="Trạng thái"
             size="sm"
             bgColor="bg-bgColor"
-            bgDropdown="bg-bgColor"
             width="w-full"
           />
 
@@ -327,7 +326,6 @@ const AdminPaymentsTab = () => {
             placeholder="Chọn gói"
             size="sm"
             bgColor="bg-bgColor"
-            bgDropdown="bg-bgColor"
             width="w-full"
           />
 

@@ -66,27 +66,28 @@ describe("WatchStreak", () => {
 
     it("shows a whole month and walks back to the first one with history", async () => {
       const { container } = render(<WatchStreak />);
-      expect(await screen.findByDisplayValue("Tháng 1, 2027")).toBeTruthy();
+      expect(await screen.findByText("Tháng 1, 2027", { selector: "[role=combobox] span" })).toBeTruthy();
       expect(container.querySelectorAll("[data-streak-qualified]")).toHaveLength(31);
       expect(container.querySelectorAll('[data-streak-qualified="true"]')).toHaveLength(1);
       expect(screen.getByRole("button", { name: "Tháng sau" }).disabled).toBe(true);
 
       fireEvent.click(screen.getByRole("button", { name: "Tháng trước" }));
-      expect(await screen.findByDisplayValue("Tháng 12, 2026")).toBeTruthy();
+      expect(await screen.findByText("Tháng 12, 2026", { selector: "[role=combobox] span" })).toBeTruthy();
       await screen.findByLabelText("30/12: đã xem 65 phút");
       expect(screen.getByLabelText("31/12: mới xem 4 phút")).toBeTruthy();
       expect(screen.getByText(/1 ngày đạt/)).toBeTruthy();
       expect(screen.getByRole("button", { name: "Tháng trước" }).disabled).toBe(true);
 
-      fireEvent.change(screen.getByLabelText("Chọn tháng"), { target: { value: "2027-01" } });
-      expect(await screen.findByDisplayValue("Tháng 1, 2027")).toBeTruthy();
+      fireEvent.click(screen.getByRole("combobox", { name: "Chọn tháng" }));
+      fireEvent.click(screen.getByRole("option", { name: "Tháng 1, 2027" }));
+      expect(await screen.findByText("Tháng 1, 2027", { selector: "[role=combobox] span" })).toBeTruthy();
     });
 
     it("says so when the history cannot be loaded, and can try again", async () => {
       userService.getStreakCalendar.mockRejectedValueOnce(new Error("offline"));
       render(<WatchStreak />);
       fireEvent.click(await screen.findByRole("button", { name: "Thử lại" }));
-      expect(await screen.findByDisplayValue("Tháng 1, 2027")).toBeTruthy();
+      expect(await screen.findByText("Tháng 1, 2027", { selector: "[role=combobox] span" })).toBeTruthy();
     });
   });
 

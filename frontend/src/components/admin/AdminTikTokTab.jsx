@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import Select from "components/common/Select";
 import Hls from "hls.js";
 import {
   CheckCircle2,
@@ -508,25 +509,20 @@ const AdminTikTokTab = () => {
 
             <div className="border-t border-white/10 p-4">
               <label className="mb-2 block text-sm font-medium text-gray-300">Tập phim</label>
-              <select
-                className="h-11 w-full rounded-lg border border-white/10 bg-[#0d1017] px-3 text-sm text-white outline-none transition-colors focus:border-primaryColor disabled:cursor-not-allowed disabled:text-gray-600"
+              <Select
+                aria-label="Tập phim"
+                size="sm"
+                bgColor="bg-[#0d1017]"
+                className="h-11"
                 disabled={episodes.length === 0}
-                onChange={(e) => {
-                  const ep = episodes.find((x) => (x._id || x.id) === e.target.value);
-                  setSelectedEpisode(ep);
-                }}
+                placeholder="Chưa có tập"
                 value={selectedEpisode?._id || selectedEpisode?.id || ""}
-              >
-                {episodes.length === 0 ? (
-                  <option>Chưa có tập</option>
-                ) : (
-                  episodes.map((ep) => (
-                    <option key={ep._id || ep.id} value={ep._id || ep.id}>
-                      Tap {ep.episode || ep.episodeId} - {ep.serverName || "Mac dinh"}
-                    </option>
-                  ))
-                )}
-              </select>
+                onChange={(episodeId) => setSelectedEpisode(episodes.find((ep) => (ep._id || ep.id) === episodeId))}
+                options={episodes.map((ep) => ({
+                  value: ep._id || ep.id,
+                  label: `Tập ${ep.episode || ep.episodeId} - ${ep.serverName || "Mặc định"}`,
+                }))}
+              />
             </div>
           </div>
         </aside>

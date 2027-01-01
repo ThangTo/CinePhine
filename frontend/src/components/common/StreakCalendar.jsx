@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import userService from "services/user.service";
 import { PageSpinner } from "./LoadingState";
+import Select from "./Select";
 
 const WEEK_DAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 const pad = (number) => String(number).padStart(2, "0");
@@ -103,15 +104,16 @@ export default function StreakCalendar() {
       <div className="flex items-center justify-between gap-3">
         <MonthButton label="Tháng trước" icon="fa-chevron-left" disabled={isLoading || data.month <= data.firstMonth} onClick={() => load(shiftMonth(data.month, -1))} />
         <div className="text-center" aria-live="polite">
-          <select
+          <Select
             aria-label="Chọn tháng"
+            variant="plain"
+            width="w-fit mx-auto"
+            className="text-lg font-bold"
             value={data.month}
             disabled={isLoading}
-            onChange={(event) => load(event.target.value)}
-            className="cursor-pointer rounded-lg bg-transparent px-2 py-1 text-center text-lg font-bold transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryColor"
-          >
-            {months.map((month) => <option key={month} value={month} className="bg-[#1b1b22] text-base text-white">{monthName(month)}</option>)}
-          </select>
+            onChange={load}
+            options={months.map((month) => ({ value: month, label: monthName(month) }))}
+          />
           <p className="text-sm text-gray-400">{data.days.length ? `${qualified} ngày đạt · ${time}` : "Chưa xem ngày nào"}</p>
         </div>
         <MonthButton label="Tháng sau" icon="fa-chevron-right" disabled={isLoading || data.month >= data.today.slice(0, 7)} onClick={() => load(shiftMonth(data.month, 1))} />

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import Select from "components/common/Select";
 import { PageSpinner } from "components/common/LoadingState";
 import PaginationV2 from "components/common/PaginationV2";
 import { playbackAPI } from "services/admin.service";
@@ -222,15 +223,7 @@ const AdminBatchAnalytics = () => {
             <p className="text-sm text-gray-400 mt-1">Tổng quan về hiệu suất chạy Background Job</p>
           </div>
           <div className="flex items-center gap-3">
-            <select
-              value={period}
-              onChange={(e) => setPeriod(e.target.value)}
-              className="h-10 rounded-lg border border-white/10 bg-black/50 px-4 text-sm text-white outline-none focus:border-primaryColor"
-            >
-              {PERIOD_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
+            <Select aria-label="Khoảng thời gian" value={period} onChange={setPeriod} options={PERIOD_OPTIONS} size="sm" width="w-40" bgColor="bg-black/50" />
             <button
               onClick={loadStats}
               disabled={loadingStats}
