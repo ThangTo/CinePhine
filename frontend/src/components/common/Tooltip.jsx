@@ -8,6 +8,8 @@ const SHOW_DELAY = 250;
 const WARM_TIME = 300;
 const GAP = 10;
 const EDGE = 8;
+// Touch has no hover: a tap opens the bubble only where it cannot get in the way of a button.
+const TAP_ANCHOR = "[data-tooltip-tap]";
 const ANCHOR = "[data-tooltip], [title]:not(iframe)";
 
 /** Labels whatever it wraps. An element that already has a plain `title` needs no wrapper. */
@@ -111,11 +113,20 @@ export function TooltipLayer() {
     };
 
     const onOver = (event) => { if (event.pointerType !== "touch") enter(event.target); };
-    const onOut = (event) => { if (!event.relatedTarget) release(); };
+    const onOut = (event) => { if (!event.relatedTarget && event.pointerType !== "touch") release(); };
+    const onUp = (event) => {
+      if (event.pointerType !== "touch") return;
+      release();
+      const element = event.target.closest?.(TAP_ANCHOR);
+      if (!element) return;
+      enter(element);
+      clearTimeout(timer);
+      show();
+    };
     const onFocus = (event) => { if (event.target.matches?.(":focus-visible")) enter(event.target); };
     const listeners = [
       ["pointerover", onOver], ["pointerout", onOut], ["focusin", onFocus], ["focusout", release],
-      ["pointerdown", hide], ["keydown", hide], ["scroll", hide],
+      ["pointerdown", hide], ["pointerup", onUp], ["keydown", hide], ["scroll", hide],
     ];
     listeners.forEach(([name, handler]) => document.addEventListener(name, handler, { capture: true, passive: true }));
     return () => {

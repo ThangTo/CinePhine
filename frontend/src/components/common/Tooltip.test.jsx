@@ -70,3 +70,19 @@ test("touch never opens a bubble", () => {
   wait();
   expect(tip()).toBeUndefined();
 });
+
+test("a tap opens the bubble only on things that ask for it", () => {
+  render(<><TooltipLayer /><p title="Xem 7 ngày" data-tooltip-tap=""><i>huy hiệu</i></p><button title="Cài app">x</button></>);
+  const touch = (element, type) => {
+    const event = new MouseEvent(type, { bubbles: true });
+    Object.defineProperty(event, "pointerType", { value: "touch" });
+    act(() => { element.dispatchEvent(event); });
+  };
+  const tap = (element) => ["pointerover", "pointerdown", "pointerup", "pointerout"].forEach((type) => touch(element, type));
+  tap(screen.getByText("huy hiệu"));
+  expect(tip()).toBe("Xem 7 ngày");
+  tap(screen.getByRole("button"));
+  expect(tip()).toBeUndefined();
+  tap(screen.getByText("huy hiệu"));
+  expect(tip()).toBe("Xem 7 ngày");
+});

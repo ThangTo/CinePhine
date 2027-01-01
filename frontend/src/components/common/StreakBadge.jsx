@@ -49,7 +49,12 @@ export default function StreakBadge({ days }) {
   const milestone = MILESTONES.findLast((m) => days >= m);
   if (!milestone) return null;
   return (
-    <div className="streak-badge" data-milestone={milestone}>
+    <div
+      className="streak-badge"
+      data-milestone={milestone}
+      data-tooltip-tap=""
+      title={`Xem phim ${milestone} ngày liên tiếp để có huy hiệu này`}
+    >
       <StreakMedal milestone={milestone} className="streak-badge-medal" />
       <p className="min-w-0">
         <strong className="streak-badge-name"><StreakBadgeName milestone={milestone} /></strong>

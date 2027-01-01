@@ -18,4 +18,8 @@ describe("StreakBadge", () => {
     expect(show(24, "christmas").textContent).toContain("Hạt Tuyết");
     expect(show(24, "halloween").textContent).toContain("Mầm Bí");
   });
+
+  it("tells other viewers how to earn it", () => {
+    expect(show(46, "default").firstChild.title).toBe("Xem phim 30 ngày liên tiếp để có huy hiệu này");
+  });
 });
