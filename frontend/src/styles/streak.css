@@ -25,6 +25,36 @@ html[data-site-theme="halloween"] { --streak-field: #3b1a5c; }
 .streak-badge-name { display: block; color: color-mix(in srgb, var(--metal) 60%, #fff); font-size: .875rem; }
 .streak-shelf-item[data-earned="false"] svg { filter: grayscale(1) brightness(.6); opacity: .6; }
 
+/* A badge just earned. Everything plays once, on transform and opacity only. */
+.streak-party { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 16px; border: 0; overflow: hidden auto; background: none; color: #fff; }
+.streak-party[open] { display: grid; place-items: center; }
+.streak-party::backdrop { background: radial-gradient(circle at 50% 38%, rgb(40 30 34 / 88%), rgb(8 8 12 / 95%) 70%); }
+.streak-party-body { position: relative; text-align: center; max-width: 440px; }
+.streak-party-medal { position: relative; width: min(260px, 60vw, 38dvh); margin: 0 auto 12px; animation: streak-medal-in .9s cubic-bezier(.3, 1.5, .5, 1) both; }
+.streak-party-medal svg { position: relative; display: block; width: 100%; }
+.streak-party-rays { position: absolute; inset: -55%; background: repeating-conic-gradient(rgb(255 214 92 / 22%) 0 7deg, transparent 7deg 20deg); -webkit-mask: radial-gradient(closest-side, #000 35%, transparent); mask: radial-gradient(closest-side, #000 35%, transparent); animation: streak-rays-in 5s ease-out both; }
+.streak-party h2 { margin: 0; font-size: clamp(1.9rem, 6vw, 2.75rem); font-weight: 800; line-height: 1.15; }
+.streak-party-name { margin-top: 8px; font-size: 1.05rem; color: #e5e1e1; }
+.streak-party-name strong { color: #ffd65c; }
+.streak-party-coins { margin: 14px 0 10px; font-size: 2rem; font-weight: 800; color: #ffd65c; }
+.streak-party-next { font-size: .9rem; color: #c3bcbc; }
+.streak-party :is(h2, .streak-party-name, .streak-party-coins, .streak-party-next, .streak-party-actions) { animation: streak-line-in .5s .45s ease-out both; }
+.streak-party .streak-party-coins { animation-delay: .7s; }
+.streak-party-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
+.streak-party-actions button { min-height: 44px; padding: 0 24px; border-radius: 12px; background: #ffd65c; color: #3a1206; font-weight: 700; }
+.streak-party-actions .is-quiet { background: rgb(255 255 255 / 12%); color: #fff; }
+.streak-party-actions button:hover { filter: brightness(1.1); }
+.streak-party-actions button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.streak-party-drift { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.streak-party-drift svg { position: absolute; top: -48px; opacity: 0; animation: streak-drift 4s linear both; }
+html:not([data-site-theme="tet"], [data-site-theme="christmas"], [data-site-theme="halloween"]) .streak-party-drift svg { animation-direction: reverse; }
+html[data-site-theme="tet"] .streak-party-actions button:not(.is-quiet) { background: #c9202e; color: #fff; box-shadow: inset 0 0 0 1.5px #f5c24b; }
+@keyframes streak-medal-in { from { opacity: 0; transform: scale(.2) rotate(-40deg); } }
+@keyframes streak-rays-in { from { opacity: 0; transform: scale(.4) rotate(-50deg); } 25% { opacity: 1; } }
+@keyframes streak-line-in { from { opacity: 0; transform: translateY(14px); } }
+@keyframes streak-drift { 0% { opacity: 0; transform: none; } 12%, 80% { opacity: .9; } 100% { opacity: 0; transform: translate(40px, 105dvh) rotate(320deg); } }
+@media (prefers-reduced-motion: reduce) { .streak-party * { animation: none !important; } .streak-party-drift { display: none; } }
+
 /* Tết: the streak is a mai branch. A kept day blooms, today is a peach blossom, the rest are buds. */
 html[data-site-theme="tet"] .streak-card { border-color: rgb(245 194 75 / 45%); background: radial-gradient(120% 90% at 0 0, #6a1620, transparent 70%), #2d1117; box-shadow: inset 0 0 0 4px #2d1117, inset 0 0 0 5px rgb(245 194 75 / 22%), 0 18px 40px rgb(0 0 0 / 45%); }
 html[data-site-theme="tet"] .streak-day:not(.is-done) { background: none; }

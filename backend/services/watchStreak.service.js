@@ -97,6 +97,7 @@ const buildStreakPayload = (user, todaySeconds, referenceDate = new Date()) => (
   isActiveToday: todaySeconds >= MIN_WATCH_SECONDS,
   todayProgress: Math.floor(todaySeconds / 60),
   rewards: toRewards(user.streakRewards),
+  earnedToday: isSameDay(user.streakRewardAt, referenceDate) ? user.watchStreak : null,
 });
 
 /**
@@ -114,19 +115,19 @@ const getStreak = async (userId) => {
 
 /**
  * Pay the milestone this streak has just reached. Never throws: watching must go on.
- * @returns {Promise<number[]>} milestones paid so far
+ * @returns {Promise<Object>} the user's reward fields that changed
  */
-const payMilestone = async (userId, { watchStreak, streakRewards }) => {
+const payMilestone = async (userId, { watchStreak, streakRewards }, now) => {
   const claimed = streakRewards || [];
   const reward = STREAK_REWARDS.find(({ days }) => days === watchStreak);
-  if (!reward || claimed.includes(reward.days)) return claimed;
+  if (!reward || claimed.includes(reward.days)) return {};
 
   const { days, coins } = reward;
   try {
     // The $ne condition is the lock: of several heartbeats at once, one marks the milestone and pays.
     const { modifiedCount } = await User.updateOne(
       { _id: userId, streakRewards: { $ne: days } },
-      { $addToSet: { streakRewards: days } },
+      { $addToSet: { streakRewards: days }, $set: { streakRewardAt: now } },
     );
     if (modifiedCount) {
       await coinLedgerService.applyCoinChange({
@@ -148,8 +149,10 @@ const payMilestone = async (userId, { watchStreak, streakRewards }) => {
   } catch (error) {
     // No rollback: the coins may already be credited, so reopening the milestone could pay twice.
     console.error('[watchStreak] milestone payout failed', { userId: String(userId), days, message: error.message });
+    await User.updateOne({ _id: userId }, { $set: { streakRewardAt: null } }).catch(() => {});
+    return { streakRewards: [...claimed, days], streakRewardAt: null };
   }
-  return [...claimed, days];
+  return { streakRewards: [...claimed, days], streakRewardAt: now };
 };
 
 /**
@@ -196,11 +199,10 @@ const recordStreak = async (userId, secondsWatched = 0) => {
   }
 
   await user.save();
-  const streakRewards = didReachThreshold && !qualifiedToday ? await payMilestone(userId, user) : user.streakRewards;
+  if (didReachThreshold && !qualifiedToday) Object.assign(user, await payMilestone(userId, user, now));
 
   return {
     ...buildStreakPayload(user, todaySeconds, now),
-    rewards: toRewards(streakRewards),
     minutesWatchedToday: Math.floor(todaySeconds / 60),
     thresholdMinutes: MIN_WATCH_SECONDS / 60,
   };

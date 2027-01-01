@@ -69,12 +69,8 @@ const WatchStreak = ({ compact = false }) => {
     const fetchStreak = async () => {
       try {
         const data = await userService.getStreak();
-        if (isMounted && data) {
-          setStreak(data);
-          if (data.todayProgress !== undefined && data.todayProgress !== null) {
-            setTodaySeconds((data.todayProgress || 0) * 60);
-          }
-        }
+        // Everything that follows the streak listens to this event, this component included.
+        if (isMounted && data) window.dispatchEvent(new CustomEvent("watch-streak-updated", { detail: data }));
       } catch {}
     };
 

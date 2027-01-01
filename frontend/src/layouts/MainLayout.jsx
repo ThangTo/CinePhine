@@ -5,6 +5,7 @@ import { useAuth } from "contexts/AuthContext";
 import Header from "components/general/Header";
 import SiteFooter from "components/general/SiteFooter";
 // import GuestNotification from "components/general/GuestNotification";
+import StreakCelebration from "components/common/StreakCelebration";
 import { hexToRgbChannels } from "utils/colorUtils";
 
 // Pages that open on a full-width banner; seasonal decorations may hang over it.
@@ -101,6 +102,7 @@ const MainLayout = () => {
         <Outlet />
       </main>
       <SiteFooter />
+      <StreakCelebration />
       <DeferredLayoutWidgets theme={theme} currentTheme={currentTheme} />
       {/* <GuestNotification /> */}
     </div>

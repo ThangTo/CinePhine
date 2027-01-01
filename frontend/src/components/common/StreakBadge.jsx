@@ -1,6 +1,6 @@
 import { useContext } from "react";
 import ThemeContext from "contexts/ThemeContext";
-import { EMBLEMS, FRAMES } from "./streakBadgeArt";
+import { DRIFT, EMBLEMS, FRAMES } from "./streakBadgeArt";
 import "styles/streak.css";
 
 const MILESTONES = [7, 30, 100, 365];
@@ -38,6 +38,11 @@ export const StreakMedal = ({ milestone, className = "" }) => {
     </svg>
   );
 };
+
+/** One drifting piece of the season. */
+export const StreakDrift = ({ style }) => (
+  <svg viewBox="-12 -12 24 24" style={style} aria-hidden="true">{DRIFT[useSeason()]}</svg>
+);
 
 /** Plaque with the medal of the highest milestone a best streak has reached; nothing below the first one. */
 export default function StreakBadge({ days }) {

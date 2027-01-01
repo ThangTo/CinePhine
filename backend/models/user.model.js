@@ -75,6 +75,11 @@ const userSchema = new mongoose.Schema(
       type: [Number],
       default: [],
     },
+    // When the last of them was paid; the site celebrates it for the rest of that day
+    streakRewardAt: {
+      type: Date,
+      default: null,
+    },
     lastQualifiedWatchDate: {
       type: Date,
       default: null,

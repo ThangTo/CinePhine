@@ -119,6 +119,9 @@ export const EMBLEMS = {
   ],
 };
 
+/** What drifts over the screen when a badge is earned. */
+export const DRIFT = { default: <Flame y={10} size={0.55} />, tet: <Mai />, christmas: EMBLEMS.christmas[1], halloween: <Pumpkin /> };
+
 // Two boughs tied at the foot; every leaf grows from the stem and points up along it.
 const BOUGH = (
   <>

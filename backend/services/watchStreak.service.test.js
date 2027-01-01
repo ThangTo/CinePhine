@@ -101,9 +101,12 @@ const mockAccount = (t, stored) => {
     copy.save = async () => { const { save, streakRewards, ...rest } = copy; Object.assign(stored, rest); };
     return copy;
   });
-  t.mock.method(User, 'updateOne', async ({ streakRewards: { $ne: days } }) => {
+  t.mock.method(User, 'updateOne', async ({ streakRewards }, { $set }) => {
+    const days = streakRewards?.$ne;
+    if (!days) { Object.assign(stored, $set); return { modifiedCount: 1 }; }
     if (stored.streakRewards.includes(days)) return { modifiedCount: 0 };
     stored.streakRewards.push(days);
+    Object.assign(stored, $set);
     return { modifiedCount: 1 };
   });
   t.mock.method(coinLedgerService, 'applyCoinChange', async (change) => { paid.push(change); });
@@ -120,6 +123,10 @@ test('reaching a milestone pays its coins once, even when two heartbeats arrive 
 
   assert.deepEqual(paid.map(({ delta, reason, sourceId }) => [delta, reason, sourceId]), [[50, 'streak_milestone', 7]]);
   assert.equal(notificationService.createNotification.mock.callCount(), 1);
+  assert.equal(first.earnedToday, 7);
+  assert.equal((await recordStreak(USER_ID, 60)).earnedToday, 7);
+  t.mock.timers.setTime(at(2027, 0, 11, 20).getTime());
+  assert.equal((await recordStreak(USER_ID, 60)).earnedToday, null);
   assert.deepEqual(first.rewards[0], { days: 7, coins: 50, claimed: true });
   assert.deepEqual(first.rewards.map(({ coins }) => coins), [50, 200, 500, 2000]);
 });
@@ -136,6 +143,8 @@ test('a failed payout still records the streak', async (t) => {
   mockAccount(t, account(29, 29));
   t.mock.method(console, 'error', () => {});
   t.mock.method(coinLedgerService, 'applyCoinChange', async () => { throw new Error('offline'); });
-  assert.equal((await recordStreak(USER_ID, 600)).currentStreak, 30);
+  const streak = await recordStreak(USER_ID, 600);
+  assert.equal(streak.currentStreak, 30);
+  assert.equal(streak.earnedToday, null);
   assert.equal(console.error.mock.callCount(), 1);
 });
