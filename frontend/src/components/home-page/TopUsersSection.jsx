@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import ScrollContainer from "components/common/ScrollContainer";
 import { PageSpinner } from "components/common/LoadingState";
+import StreakBadge, { FIRST_MILESTONE } from "components/common/StreakBadge";
 import EmptyState from "components/common/EmptyState";
 import leaderboardService from "services/leaderboard.service";
 import formatWatchDuration from "utils/formatWatchDuration";
@@ -371,6 +372,16 @@ const InfoChip = ({
   );
 };
 
+// The best streak: its badge once it has earned one, a plain number before that.
+const BestStreak = ({ user }) => {
+  const days = clampNumber(user.maxStreak);
+  return days >= FIRST_MILESTONE ? (
+    <StreakBadge days={days} />
+  ) : (
+    <InfoChip compact iconClassName="fa-star" label="Kỷ lục" value={`${days} ngày`} />
+  );
+};
+
 const MobileDetailsButton = ({ expanded, onToggle, className = "" }) => (
   <button
     type="button"
@@ -604,11 +615,7 @@ const PodiumCard = ({ user, rank }) => {
             value={`${clampNumber(user.currentStreak)} ngày`}
             tone="accent"
           />
-          <InfoChip
-            iconClassName="fa-star"
-            label="Kỷ lục"
-            value={`${clampNumber(user.maxStreak)} ngày`}
-          />
+          <BestStreak user={user} />
         </div>
       </div>
     </article>
@@ -657,11 +664,7 @@ const LeaderboardRow = ({ user, rank, maxScore }) => {
             label="Hiện tại"
             value={`${clampNumber(user.currentStreak)} ngày`}
           />
-          <InfoChip
-            iconClassName="fa-trophy"
-            label="Cao nhất"
-            value={`${clampNumber(user.maxStreak)} ngày`}
-          />
+          <BestStreak user={user} />
           <InfoChip iconClassName="fa-chart-line" label="Điểm" value={formatScore(user.score)} />
         </div>
       </div>
@@ -730,14 +733,18 @@ const HorizontalHeroCard = ({ user }) => {
           </div>
         </div>
 
+        <div className="mt-4">
+          <BestStreak user={user} />
+        </div>
+
         <MobileDetailsButton
           expanded={expanded}
           onToggle={() => setExpanded((current) => !current)}
           className="mt-4"
         />
 
-        <div className={`${expanded ? "block" : "hidden"} mt-4 sm:mt-5 sm:block`}>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+        <div className={`${expanded ? "block" : "hidden"} mt-4 sm:mt-3 sm:block`}>
+          <div className="grid grid-cols-2 gap-2 sm:gap-3">
             <InfoChip
               compact
               iconClassName="fa-chart-line"
@@ -750,13 +757,6 @@ const HorizontalHeroCard = ({ user }) => {
               iconClassName="fa-fire"
               label="Hiện tại"
               value={`${clampNumber(user.currentStreak)} ngày`}
-            />
-            <InfoChip
-              compact
-              iconClassName="fa-star"
-              label="Kỷ lục"
-              value={`${clampNumber(user.maxStreak)} ngày`}
-              className="col-span-2 sm:col-span-1"
             />
           </div>
         </div>
@@ -806,6 +806,9 @@ const HorizontalRankCard = ({ user, rank, maxScore }) => {
           tone="accent"
         />
         <PrestigeBadges user={user} rank={rank} compact className="mt-2" />
+        <div className="mt-2">
+          <BestStreak user={user} />
+        </div>
 
         <MobileDetailsButton
           expanded={expanded}
@@ -826,13 +829,6 @@ const HorizontalRankCard = ({ user, rank, maxScore }) => {
               iconClassName="fa-chart-line"
               label="Điểm"
               value={formatScore(user.score)}
-            />
-            <InfoChip
-              compact
-              iconClassName="fa-star"
-              label="Kỷ lục"
-              value={`${clampNumber(user.maxStreak)} ngày`}
-              className="col-span-2"
             />
           </div>
 

@@ -3,10 +3,11 @@ import { useNavigate } from "react-router-dom";
 import useAuth from "hooks/useAuth";
 import userService from "services/user.service";
 import StreakCalendar from "./StreakCalendar";
+import { StreakBadgeName, StreakMedal } from "./StreakBadge";
 import "styles/streak.css";
 
 const MINUTES_THRESHOLD = 10;
-const DAYS_TO_MILESTONE = [7, 30, 100, 365];
+const NO_REWARDS = [];
 
 const startOfCalendarDay = (date) => {
   const normalizedDate = new Date(date);
@@ -140,7 +141,7 @@ const WatchStreak = ({ compact = false }) => {
   const progressMinutes = Math.floor(todaySeconds / 60);
   const progressPercent = Math.min(100, Math.round((progressMinutes / MINUTES_THRESHOLD) * 100));
 
-  const nextMilestone = DAYS_TO_MILESTONE.find((m) => m > currentStreak) ?? currentStreak;
+  const rewards = streak?.rewards ?? NO_REWARDS;
 
   // Build week calendar (7 cells: 3 past + today + 3 future)
   const today = startOfCalendarDay(new Date());
@@ -165,7 +166,7 @@ const WatchStreak = ({ compact = false }) => {
     isActiveToday,
     progressMinutes,
     progressPercent,
-    nextMilestone,
+    rewards,
     weekDays,
     streakDateKeys,
     today,
@@ -223,6 +224,27 @@ const WeekDay = ({ day, isToday, isStreakDay, joinsPrevious }) => (
   </li>
 );
 
+const milestoneText = (next, currentStreak) => {
+  if (!next) return "Đã qua mọi mốc";
+  const left = `Còn ${next.days - currentStreak} ngày`;
+  return next.claimed ? `${left} tới mốc ${next.days}` : `${left} để nhận ${next.coins.toLocaleString("vi-VN")} coin`;
+};
+
+const BadgeShelf = ({ rewards, longestStreak }) => (
+  <ul className="mt-6 grid grid-cols-4 gap-2 text-center" aria-label="Huy hiệu chuỗi xem">
+    {rewards.map(({ days, coins, claimed }) => (
+      <li key={days} className="streak-shelf-item" data-earned={longestStreak >= days}>
+        <StreakMedal milestone={days} className="mx-auto w-full max-w-[84px]" />
+        <p className="mt-1 text-xs font-bold leading-tight"><StreakBadgeName milestone={days} /></p>
+        <p className="mt-1 text-xs text-gray-400">{days} ngày</p>
+        <p className={`text-xs font-semibold ${claimed ? "text-gray-400" : "text-[#ffd65c]"}`}>
+          {claimed ? "Đã nhận" : `${coins.toLocaleString("vi-VN")} coin`}
+        </p>
+      </li>
+    ))}
+  </ul>
+);
+
 // ===== STREAK CARD, shared between the header popover and the account page =====
 const StreakCard = ({
   currentStreak,
@@ -230,14 +252,14 @@ const StreakCard = ({
   isActiveToday,
   progressMinutes,
   progressPercent,
-  nextMilestone,
+  rewards,
   weekDays,
   streakDateKeys,
   today,
   onClose,
   onNavigate,
 }) => {
-  const daysToNext = nextMilestone - currentStreak;
+  const next = rewards.find(({ days }) => days > currentStreak);
   const isStreakDay = (day) => Boolean(day) && streakDateKeys.has(getCalendarDateKey(day.date));
   const todayText = isActiveToday
     ? `Hôm nay đã xem ${progressMinutes} phút, chuỗi được giữ rồi.`
@@ -291,18 +313,22 @@ const StreakCard = ({
           </ul>
         )}
 
-        <div className="mt-5 border-t border-white/10 pt-4">
-          <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="font-semibold">{daysToNext > 0 ? `Còn ${daysToNext} ngày tới mốc ${nextMilestone}` : "Đã qua mọi mốc"}</span>
+        {rewards.length > 0 && <div className="mt-5 border-t border-white/10 pt-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+            <span className="font-semibold">{milestoneText(next, currentStreak)}</span>
             <span className="text-gray-400">Kỷ lục {longestStreak.toLocaleString()} ngày</span>
           </div>
-          <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-white/10">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-[#f4511e] to-[#ffd65c]"
-              style={{ width: `${nextMilestone ? Math.round((currentStreak / nextMilestone) * 100) : 0}%` }}
-            />
+          <div className="mt-2 flex items-center gap-2.5">
+            <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/10">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#f4511e] to-[#ffd65c]"
+                style={{ width: `${next ? Math.round((currentStreak / next.days) * 100) : 100}%` }}
+              />
+            </div>
+            {onClose && next && <StreakMedal milestone={next.days} className="h-9 w-9 shrink-0" />}
           </div>
-        </div>
+          {!onClose && <BadgeShelf rewards={rewards} longestStreak={longestStreak} />}
+        </div>}
       </div>
 
       {!onClose && <StreakCalendar />}

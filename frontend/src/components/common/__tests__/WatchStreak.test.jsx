@@ -25,6 +25,7 @@ describe("WatchStreak", () => {
       isActiveToday: true,
       todayProgress: 10,
       lastQualifiedWatchDate: new Date().toISOString(),
+      rewards: [{ days: 7, coins: 50, claimed: false }],
     });
     global.fetch = jest.fn();
   });
@@ -105,5 +106,31 @@ describe("WatchStreak", () => {
     render(<WatchStreak compact />);
     fireEvent.click(await screen.findByRole("button", { name: "Chuỗi 3 ngày" }));
     expect(screen.getByText(/Xem thêm 6 phút/)).toBeTruthy();
+  });
+
+  const rewards = [[7, 50], [30, 200], [100, 500], [365, 2000]].map(([days, coins]) => ({ days, coins, claimed: days === 7 }));
+
+  it("names the coins of the next milestone, unless they were already paid", async () => {
+    userService.getStreak.mockResolvedValue({ currentStreak: 12, longestStreak: 12, isActiveToday: true, rewards });
+    const { unmount } = render(<WatchStreak compact />);
+    fireEvent.click(await screen.findByRole("button", { name: "Chuỗi 12 ngày" }));
+    expect(screen.getByText("Còn 18 ngày để nhận 200 coin")).toBeTruthy();
+    unmount();
+
+    userService.getStreak.mockResolvedValue({ currentStreak: 2, longestStreak: 12, isActiveToday: true, rewards });
+    render(<WatchStreak compact />);
+    fireEvent.click(await screen.findByRole("button", { name: "Chuỗi 2 ngày" }));
+    expect(screen.getByText("Còn 5 ngày tới mốc 7")).toBeTruthy();
+  });
+
+  it("the account page shows every badge and which ones are earned", async () => {
+    userService.getStreakCalendar.mockResolvedValue({ month: "2027-01", today: "2027-01-02", firstMonth: "2027-01", days: [] });
+    userService.getStreak.mockResolvedValue({ currentStreak: 2, longestStreak: 12, isActiveToday: true, rewards });
+    render(<WatchStreak />);
+    const shelf = await screen.findByRole("list", { name: "Huy hiệu chuỗi xem" });
+    await waitFor(() => expect(shelf.querySelectorAll('[data-earned="true"]')).toHaveLength(1));
+    expect(shelf.children).toHaveLength(4);
+    expect(shelf.textContent).toContain("Đã nhận");
+    expect(shelf.textContent).toContain("2.000 coin");
   });
 });
