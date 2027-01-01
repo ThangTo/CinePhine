@@ -2,7 +2,8 @@
  * CursorEffects — Main canvas + provider wrapper.
  * Đặt ở App.js level, chạy toàn trang.
  */
-import React, { useRef } from "react";
+import React, { useContext, useRef } from "react";
+import ThemeContext from "contexts/ThemeContext";
 import { CursorEffectProvider } from "contexts/CursorEffectContext";
 
 // Import effects để trigger register
@@ -17,7 +18,10 @@ import "effects/christmas";
 const CursorEffects = ({ activeEffectId }) => {
   const canvasRef = useRef(null);
 
-  if (!activeEffectId || activeEffectId === "none") return null;
+  // A theme with its own trail replaces the equipped effect, so two never run at once.
+  const themeHasTrail = useContext(ThemeContext)?.theme.decorations.cursorTrail;
+
+  if (themeHasTrail || !activeEffectId || activeEffectId === "none") return null;
 
   return (
     <CursorEffectProvider activeEffectId={activeEffectId} canvasRef={canvasRef}>

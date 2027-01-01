@@ -51,6 +51,7 @@ export const themes = {
       particles: true,
       animations: true,
       // CSS classes cho decorations
+      cursorTrail: true, // Has its own mouse trail; the user's equipped effect rests meanwhile
       backgroundPattern: "tet-background",
       particleEffect: "tet-particles",
       glowEffect: "tet-glow",
