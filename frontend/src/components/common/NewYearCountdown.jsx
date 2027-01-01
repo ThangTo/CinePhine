@@ -1,18 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import useOverlayRoot from "hooks/useOverlayRoot";
+import { burst, drawSparks, move } from "utils/fireworks";
+import { NEW_YEARS } from "utils/lunarNewYear";
 
-// First moment of each lunar year in Vietnam (UTC+7). Written out because the browser's Chinese
-// calendar is a day off for 2027, when the new moon falls an hour before midnight.
-const NEW_YEARS = [
-  { at: Date.parse("2027-02-06T00:00:00+07:00"), name: "Đinh Mùi 2027" },
-  { at: Date.parse("2028-01-26T00:00:00+07:00"), name: "Mậu Thân 2028" },
-  { at: Date.parse("2029-02-13T00:00:00+07:00"), name: "Kỷ Dậu 2029" },
-];
 const DAY_MS = 86400e3;
 const LATE_MS = 10 * 60e3; // arriving this late still gets the fireworks
 const SHOW_MS = 25000;
-const COLORS = ["#ffd65c", "#ff5a4f", "#ff9ec4", "#fff3d6", "#7fe0c0"];
 
 // Dev only: ?newYear=preview puts midnight 15 seconds after the page opens.
 const PREVIEW_AT =
@@ -30,29 +24,6 @@ const clock = (seconds) =>
   [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
     .map((part) => String(part).padStart(2, "0"))
     .join(":");
-
-const SPARKS = 72;
-const burst = (width, height) => {
-  const power = Math.min(width, height) / 800 + 0.6;
-  const x = width * (0.12 + Math.random() * 0.76);
-  const y = height * (0.12 + Math.random() * 0.38);
-  const color = COLORS[Math.floor(Math.random() * COLORS.length)];
-  return Array.from({ length: SPARKS }, (_, i) => {
-    const angle = (i / SPARKS) * Math.PI * 2;
-    const speed = (1.4 + Math.random() * 3.8) * power;
-    return { x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 1, color };
-  });
-};
-
-// Pure step: returns where a spark is after `dt` frames of 1/60 s.
-const move = (spark, dt) => ({
-  ...spark,
-  x: spark.x + spark.vx * dt,
-  y: spark.y + spark.vy * dt,
-  vx: spark.vx * 0.985 ** dt,
-  vy: spark.vy * 0.985 ** dt + 0.035 * dt,
-  life: spark.life - 0.011 * dt,
-});
 
 function Fireworks() {
   const ref = useRef(null);
@@ -76,16 +47,7 @@ function Fireworks() {
       }
       sparks = sparks.map((spark) => move(spark, dt)).filter((spark) => spark.life > 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.lineWidth = 2.4;
-      ctx.lineCap = "round";
-      sparks.forEach((spark) => {
-        ctx.globalAlpha = spark.life;
-        ctx.strokeStyle = spark.color;
-        ctx.beginPath();
-        ctx.moveTo(spark.x, spark.y);
-        ctx.lineTo(spark.x - spark.vx * 4, spark.y - spark.vy * 4);
-        ctx.stroke();
-      });
+      drawSparks(ctx, sparks);
       frame = requestAnimationFrame(draw);
     });
     return () => {

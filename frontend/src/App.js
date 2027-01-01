@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect } from "react";
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "contexts/AuthContext";
 import { NotificationProvider } from "contexts/NotificationContext";
 import { ThemeProvider } from "contexts/ThemeContext";
@@ -12,6 +12,7 @@ import "styles/christmas.css";
 import "styles/tet.css";
 import ProtectedRoute from "./components/general/ProtectedRoute";
 import ScrollToTop from "components/common/ScrollToTop";
+import SeasonWelcome from "components/common/SeasonWelcome";
 
 const HomePage = lazy(() => import("./pages/HomePage"));
 const MovieDetail = lazy(() => import("./pages/MovieDetail"));
@@ -62,14 +63,19 @@ function VoiceWidgets() {
   );
 }
 
+// Work and sign-in pages open straight away.
+const NO_WELCOME = /^\/(admin|auth)(\/|$)/;
+
 function AppInner() {
   const { user } = useAuth();
+  const { pathname } = useLocation();
 
   return (
     <>
       <CursorEffectsSlot activeEffectId={user?.cursorEffectId || "none"} />
       <>
         <ScrollToTop />
+        {!NO_WELCOME.test(pathname) && <SeasonWelcome />}
         <Suspense fallback={<RouteLoading />}>
           <Routes>
             <Route path="/auth/google/callback" element={<GoogleAuthHandler />} />

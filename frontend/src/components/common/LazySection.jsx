@@ -1,5 +1,6 @@
-import React, { createContext, useContext } from "react";
+import React, { createContext, useContext, useState } from "react";
 import useIntersectionObserver from "hooks/useIntersectionObserver";
+import { isBehindWelcome } from "./SeasonWelcome";
 
 // Context to indicate that section is visible (images should load immediately)
 const SectionVisibleContext = createContext(false);
@@ -25,11 +26,14 @@ const LazySection = ({
     threshold: 0.01,
     triggerOnce: true,
   });
+  // Behind a greeting there is time to fetch every section, so none is left loading when it opens.
+  const [isPreloaded] = useState(isBehindWelcome);
+  const isShown = isIntersecting || isPreloaded;
 
   return (
-    <div ref={ref} data-lazy={isIntersecting ? undefined : ""} style={{ minHeight: isIntersecting ? "auto" : minHeight }}>
-      {isIntersecting ? (
-        <SectionVisibleContext.Provider value={true}>{children}</SectionVisibleContext.Provider>
+    <div ref={ref} data-lazy={isShown ? undefined : ""} style={{ minHeight: isShown ? "auto" : minHeight }}>
+      {isShown ? (
+        <SectionVisibleContext.Provider value={isIntersecting}>{children}</SectionVisibleContext.Provider>
       ) : (
         fallback
       )}

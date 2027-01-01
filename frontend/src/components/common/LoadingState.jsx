@@ -27,7 +27,7 @@ export const BarSpinner = ({ message = "Đang xử lý...", className = "" }) =>
 export const PageSpinner = ({ message = "Đang tải...", className = "", compact = false }) => {
   const loader = SEASON_LOADERS[useContext(ThemeContext)?.theme.loader];
   return (
-    <div role="status" aria-live="polite" className={`flex flex-col items-center justify-center ${compact ? "loader-compact" : ""} ${className}`}>
+    <div data-page-loader role="status" aria-live="polite" className={`flex flex-col items-center justify-center ${compact ? "loader-compact" : ""} ${className}`}>
       {loader || <span className="loading-bars flex h-8 items-center gap-1.5" aria-hidden="true">{BARS}</span>}
       <span className="sr-only">{message}</span>
     </div>

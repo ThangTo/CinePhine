@@ -1,0 +1,66 @@
+/* New Year welcome: film countdown, lacquer 2026 turned into 2027 by a hopping goat, and a moon gate to enter by.
+   Its frame is in season-welcome.css. --turn is the second the 6 is kicked away. */
+@property --fly { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --veil { syntax: "<number>"; inherits: false; initial-value: 1; }
+
+.tet-welcome { --u: min(21vw, 41vh); position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(12px, 3vh, 34px); padding: 20px 16px calc(clamp(28px, 7vh, 72px) + 76px); overflow: hidden; text-align: center; color: #fff3d6; }
+.tet-welcome canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tet-welcome > p, .tet-year { position: relative; }
+.tet-drum { position: absolute; left: 50%; top: 46%; width: max(118vmin, 78vw); aspect-ratio: 1; translate: -50% -50%; color: #b9a27a; opacity: .09; animation: tet-drum 140s linear infinite; }
+
+.tet-year { display: flex; align-items: center; gap: calc(var(--u) * .05); }
+.tet-cell { position: relative; height: var(--u); aspect-ratio: 200 / 260; transform-origin: bottom; }
+.tet-cell.is-gate { height: calc(var(--u) * 1.16); aspect-ratio: 1; }
+.tet-cell svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.tet-stroke { stroke-dasharray: 1.01 1.2; animation: tet-draw 1s calc(1.5s + var(--layer, 0) * .07s) cubic-bezier(.5, 0, .2, 1) backwards; }
+.tet-digit.is-old { transform-origin: 50% 80%; animation: tet-kicked .8s var(--turn) cubic-bezier(.4, 0, .9, .6) both; }
+.tet-digit.is-new { transform-origin: bottom; animation: tet-spring .75s calc(var(--turn) + .1s) cubic-bezier(.2, 1.5, .4, 1) both; }
+.tet-digit.is-new .tet-stroke { animation: none; }
+.tet-door { transform-box: fill-box; transform-origin: right; animation: tet-door 1.2s calc(var(--turn) + .25s) cubic-bezier(.6, 0, .2, 1) both; }
+.tet-door.is-left { transform-origin: left; }
+.tet-blossom { position: absolute; translate: -50% -50%; max-width: none; animation: tet-bloom .6s calc(var(--turn) + .5s + var(--i) * .07s) cubic-bezier(.2, 1.7, .4, 1) both; }
+.tet-goat-hop { position: absolute; left: 0; top: 0; width: calc(var(--u) * .46); transform: translateX(-200%); }
+.tet-goat-hop svg { display: block; width: 100%; overflow: visible; }
+
+.tet-welcome-title { font: 700 clamp(30px, 5vw, 72px)/1.2 Georgia, "Noto Serif", "Times New Roman", serif; color: #ffe29a; margin-bottom: calc(var(--u) * .16); }
+.tet-welcome-wish { font-size: clamp(16px, 1.7vw, 23px); line-height: 1.5; }
+.tet-welcome-wish b { margin-right: .6em; color: #f5c24b; }
+.tet-welcome-title, .tet-welcome-wish { opacity: 0; transform: translateY(16px); transition: opacity .7s ease-out, transform .7s ease-out; }
+.season-welcome:not([data-phase="opening"]) :is(.tet-welcome-title, .tet-welcome-wish) { opacity: 1; transform: none; }
+
+.tet-leader { position: absolute; inset: 0; display: grid; place-items: center; background: #1b1a1c; animation: tet-cut .22s 1.5s ease-in both; }
+.tet-leader svg { width: min(86vmin, 640px); overflow: visible; }
+.tet-leader::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 31%, rgb(255 255 255 / 22%) 31% 31.1%, transparent 31.1% 68%, rgb(255 255 255 / 14%) 68% 68.15%, transparent 68.15%); animation: tet-scratch .4s steps(3) infinite; }
+.tet-leader-sweep { stroke: #3c3a3d; stroke-dasharray: 1; animation: tet-sweep .5s linear 3; }
+.tet-leader text { opacity: 0; animation: tet-number .5s calc(var(--n) * .5s); }
+
+/* Flying through the gate: hole and scene share one timing, so the ring stays around the site. */
+.season-welcome[data-season="tet"][data-phase="leaving"] { --hole: calc(var(--gate-r) * (1 + (var(--gate-zoom) - 1) * var(--fly))); opacity: 1; transform: none; mask-image: radial-gradient(circle at var(--gate-x) var(--gate-y), rgb(0 0 0 / var(--veil)) var(--hole), #000 calc(var(--hole) + 1px)); animation: tet-fly 1.3s cubic-bezier(.7, 0, .9, .5) both, tet-veil .4s ease-out both; }
+.season-welcome[data-phase="leaving"] :is(.tet-drum, .tet-welcome canvas) { display: none; } /* keeps the flight light */
+.season-welcome[data-phase="leaving"] .tet-welcome { transform-origin: var(--gate-x) var(--gate-y); will-change: transform; animation: tet-zoom 1.3s cubic-bezier(.7, 0, .9, .5) both; }
+.season-welcome[data-phase="leaving"] :is(.tet-welcome-title, .tet-welcome-wish, .tet-goat-hop) { opacity: 0; transition: opacity .3s; }
+.season-welcome[data-season="tet"][data-phase="leaving"] .season-welcome-enter { visibility: hidden; }
+
+@keyframes tet-drum { to { rotate: 360deg; } }
+@keyframes tet-draw { from { stroke-dashoffset: 1.1; } to { stroke-dashoffset: 0; } }
+@keyframes tet-kicked { 20% { transform: rotate(12deg); } to { transform: translate(60vw, 70vh) rotate(260deg); visibility: hidden; } }
+@keyframes tet-spring { from { transform: scale(1, 0); opacity: 0; } 20% { opacity: 1; } to { transform: none; } }
+@keyframes tet-door { from { transform: none; } to { transform: scaleX(.06); } }
+@keyframes tet-bloom { from { transform: scale(0) rotate(-120deg); } to { transform: none; } }
+@keyframes tet-cut { to { opacity: 0; transform: scale(1.25); visibility: hidden; } }
+@keyframes tet-sweep { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes tet-number { from, to { opacity: 1; } }
+@keyframes tet-scratch { 50% { transform: translateX(3%); } }
+@keyframes tet-fly { from { --fly: 0; } to { --fly: 1; } }
+@keyframes tet-zoom { from { transform: none; } to { transform: scale(var(--gate-zoom)); } }
+@keyframes tet-veil { from { --veil: 1; } to { --veil: 0; } }
+
+/* Portrait: two rows, 20 over 27, as big as the screen is wide. */
+@media (max-aspect-ratio: 4/5) {
+  .tet-welcome { --u: min(45vw, 26vh); }
+  .tet-welcome-wish b { display: block; margin: 0; font-size: 1.2em; }
+  .tet-year { display: grid; grid-template-columns: auto auto; justify-items: center; gap: calc(var(--u) * .3) calc(var(--u) * .06); }
+}
+/* Without motion: the finished picture. */
+.tet-welcome.is-still :is(.tet-leader, .is-old, .tet-goat-hop, .tet-door) { display: none; }
+@media (prefers-reduced-motion: reduce) { .season-welcome[data-season="tet"][data-phase="leaving"] { opacity: 0; mask-image: none; } }
