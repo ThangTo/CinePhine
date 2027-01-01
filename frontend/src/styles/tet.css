@@ -5,6 +5,7 @@
 html[data-site-theme="tet"] .bg-bgColor { background-color: #190b0e; }
 html[data-site-theme="tet"] .bg-bgColor2 { background-color: #2d1419; }
 html[data-site-theme="tet"] .bg-bgColor4 { background-color: #231014; }
+html[data-site-theme="tet"] .bg-\[\#1a1a1a\] { background-color: #2d1419; } /* notification lists */
 html[data-site-theme="tet"] .bg-bgColor2\/80 { background-color: rgb(45 20 25 / 80%); }
 html[data-site-theme="tet"] .bg-bgColor\/50 { background-color: rgb(25 11 14 / 50%); }
 /* Banners fade into the page; the solid part reaches 2% up so no seam shows at the edge. */
