@@ -1,7 +1,8 @@
 import { checkActive } from "./timiSpeech";
 import http from "../lib/axios";
 import { getEpisodeNumber } from "utils/episodeSelection";
-import { control, playerState, waitForPlayer } from "./timiPlayer";
+import { control, playerSetting, playerState, waitForPlayer } from "./timiPlayer";
+import { pageCommand, placeUrl, scrollPage, turnPage } from "./timiPage";
 import replies from "./timiReplies.json";
 
 export const fold = text => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -32,26 +33,24 @@ export function numbers(text) {
 
 const isComment = text => /^(?:(?:hey|timi|oi|lam|on|giup|minh|hay|cho|toi|em) )*(?:binh luan|comment)(?: |$)/.test(text);
 // A title follows "mở/xem/tìm ... phim", so a negative word there is a name, not a refusal.
-// "Thoát khỏi" (leave) is not the refusal "khỏi" either.
-const beforeTitle = text => text.replace(/^((?:(?:hey|timi|ơi|hãy|cho|giúp|anh|em|tôi|mình)[\s,]+)*(?:mở|bật|xem|coi|phát|tìm)\s(?:.*?\s)?phim\s).*/iu, "$1").replace(/thoát khỏi/giu, "thoát");
+// "Thoát khỏi" (leave) and "xóa khỏi" (remove from) are not the refusal "khỏi" either.
+const beforeTitle = text => text.replace(/^((?:(?:hey|timi|ơi|hãy|cho|giúp|anh|em|tôi|mình)[\s,]+)*(?:mở|bật|xem|coi|phát|tìm)\s(?:.*?\s)?phim\s).*/iu, "$1").replace(/((?:thoát|xóa|xoá|bỏ|gỡ)(?: phim)?(?: này)?) khỏi/giu, "$1");
 const negative = text => /(?:^|[\s.,!?])(?:đừng|chớ|không được|khỏi)(?:[\s.,!?]|$)/iu.test(beforeTitle(text));
 export function quickCommand(transcript) {
   if (negative(transcript)) return null;
-  const words = fold(transcript.replace(/(tập|tap)\s+sau(?=\s|[.,!?]|$)/iu, "$1 tiếp theo")).replace(/\b(?:cho|giup) (?:anh|toi|em|minh)\b/g, "").replace(/\s+/g, " ").trim()
+  const words = fold(transcript.replace(/(tập|tap|trang)\s+sau(?=\s|[.,!?]|$)/iu, "$1 tiếp theo")).replace(/\b(?:cho|giup) (?:anh|toi|em|minh)\b/g, "").replace(/\s+/g, " ").trim()
     .replace(/^bac phim/, "bat phim")
     .replace(/^phat tiet$/, "phat tiep").replace(/^(tat|bat|tang|giam) tien$/, "$1 tieng")
     .replace(/(^| )long tien$/, "$1long tieng")
     .replace(/^tiep tuc chieu/, "phat tiep").replace(/^(?:tu|toi|thua|thue) (lui|toi) /, "tua $1 ")
     .replace(/^quay lai doan vua roi$/, "tua lui 10 giay").replace(/^(?:hey )?timi (?:oi )?/, "")
-    .replace(/^(?:hay |lam on )/, "").replace(/(?: (?:giup|cho) (?:anh|em|toi|minh))?(?: (?:nhe|di|nha|nay))?$/, "")
+    .replace(/^(?:(?:toi|minh|em|anh) )?muon /, "").replace(/^(?:hay |lam on )/, "")
+    .replace(/(?: (?:giup|cho) (?:anh|em|toi|minh))?(?: (?:nhe|di|nha|nay|luon|thoi|voi|dum|gium|a))*$/, "")
     .replace(/^(?:dinh|nhin|dung) phi[mn]$/, "dung phim");
   for (const [pattern, name] of actions) if (pattern.test(words)) return cmd(name);
   const text = numbers(words);
-  const page = text.match(/^(?:mo |ve |vao )?(trang chu|trang ca nhan|tai khoan|trang tim kiem)$/);
-  if (page) return cmd("NAVIGATE", {
-    destination: page[1] === "trang chu" ? "HOME" : page[1] === "trang tim kiem" ? "SEARCH" : "PROFILE",
-  });
-  if (/^(?:cuon|keo) (?:len|xuong)$/.test(text)) return cmd("SCROLL", { direction: text.endsWith("len") ? "UP" : "DOWN" });
+  const known = pageCommand(text, words) || playerSetting(text);
+  if (known) return cmd(...known);
   const ep = text.match(/^(?:(?:chuyen|mo|qua) )?(?:sang )?tap (\d{1,4})$/);
   if (ep && Number(ep[1])) return cmd("CHANGE_EPISODE", { episode_number: Number(ep[1]) });
   const audio = text.match(/^(?:(?:chuyen|doi|mo) )?(?:sang )?(?:ban )?(vietsub|phu de|long tieng|thuyet minh)$/);
@@ -84,9 +83,9 @@ async function execute({ action, payload = {} }, session, navigate, signal) {
   checkActive(signal);
   const name = action.slice("VOICE_CMD_".length);
   if (name === "NAVIGATE") {
-    const search = payload.search_query ? "?q=" + encodeURIComponent(payload.search_query) : "";
-    const url = { HOME: "/", SEARCH: "/search" + search, PROFILE: "/account" }[payload.destination];
-    if (typeof url === "string") navigate(url);
+    const url = placeUrl(payload);
+    if (String(url).startsWith("/account") && !session.userId) throw Error("Bạn cần đăng nhập trước nhé.");
+    navigate(url);
   } else if (name === "NAVIGATE_TO_WATCH" && /^[a-f\d]{24}$/i.test(payload.id)) {
     const params = new URLSearchParams();
     const target = Number(payload.ep || 1);
@@ -110,7 +109,9 @@ async function execute({ action, payload = {} }, session, navigate, signal) {
       (!audio || p.context.audio_type === audio), signal);
     session.recent = [payload.id, ...(session.recent || [])].slice(0, 8);
   } else if (name === "SCROLL") {
-    window.scrollBy({ top: window.innerHeight * (payload.direction === "UP" ? -0.7 : 0.7), behavior: "smooth" });
+    await scrollPage(payload, signal);
+  } else if (name === "PAGE") {
+    turnPage(payload);
   } else if (name === "DRAFT" || name === "CHOOSE") {
     session.pending = { ...payload, userId: session.userId, episode: playerState().context?.current_episode, path: window.location.href, until: Date.now() + 45000 };
   } else {
@@ -253,7 +254,7 @@ async function single(text, session, navigate, signal) {
 export function splitCommands(text) {
   if (isComment(fold(text))) return [text];
   // Split only before another control to preserve film titles containing "và".
-  return text.split(/(?:[,;]\s*(?:(?:rồi|sau đó|và)\s+)?|\s+(?:rồi|sau đó|và|tiếp đến)\s+)(?=(?:chuyển|đổi|tua|tăng|giảm|tắt|bật|dừng|phát|mở toàn|toàn màn|cuộn|kéo|thoát)\s)/iu)
+  return text.split(/(?:[,;]\s*(?:(?:rồi|sau đó|và)\s+)?|\s+(?:rồi|sau đó|và|tiếp đến)\s+)(?=(?:chuyển|đổi|tua|tăng|giảm|tắt|bật|dừng|phát|mở toàn|toàn màn|cuộn|kéo|thoát|chỉnh)\s)/iu)
     .map(s => s.trim()).filter(Boolean);
 }
 
@@ -266,7 +267,7 @@ export function isControl(text) {
   const parts = splitCommands(text);
   return parts.length > 0 && parts.every(part => {
     const quick = quickCommand(part);
-    return quick && quick.action !== "VOICE_CMD_NAVIGATE" && !everyday.test(fold(part));
+    return quick && !["VOICE_CMD_NAVIGATE", "VOICE_CMD_PAGE"].includes(quick.action) && !everyday.test(fold(part));
   });
 }
 

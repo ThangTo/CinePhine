@@ -127,7 +127,7 @@ const EpisodeSection = ({
     };
 
     return (
-      <div className="space-y-4">
+      <div className="episodes-section space-y-4">
         <div className="flex items-center justify-between  md:pb-4">
           <h3 className="text-lg md:text-xl font-semibold text-white">Các bản chiếu</h3>
         </div>
@@ -230,7 +230,7 @@ const EpisodeSection = ({
   // Giao diện tập phim cho phim bộ (giữ nguyên logic cũ)
   return (
     <>
-      <div className="flex items-center justify-between mb-6">
+      <div className="episodes-section flex items-center justify-between mb-6">
         {/* Bộ nút filter */}
         <div className="flex flex-col lg:flex-row lg:items-center gap-4">
           {/* Dropdown "Phần" */}

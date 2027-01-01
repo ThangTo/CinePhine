@@ -166,6 +166,9 @@ async function resume(user, yesterday) {
   }]);
 }
 
+// Accents tell a kind of film ("phim hài") from a title ("Hai Phượng").
+const DESCRIBED = /^(?:tìm |cho .* )?phim (?:(?:mới|hay|vui|buồn)(?:\s|$)|.*(?:hài|hàn quốc|tình cảm|hành động|kinh dị|năm nay|mới nhất|\d+ phút)(?:[\s.,!?]|$))/u;
+
 async function conversation(text, context, history, user) {
   const normalized = fold(text).replace(/[.,!?]+$/g, '');
   const preference = normalized.match(/^(?:(?:anh|em|toi|minh) )?(?:thich|uu tien|nho|ghi nho|hay nho|tu nay|luon)(?: .*?)? (long tieng|thuyet minh|vietsub|phu de)(?: hon| nhe)?$/);
@@ -182,7 +185,7 @@ async function conversation(text, context, history, user) {
   const add = /^(?:them|luu|bo sung) .*xem sau(?: nhe| di)?$/.test(normalized) &&
     !/\b(?:khong|dung|hay la)\b/.test(normalized) && !text.trim().endsWith('?');
   if (!add && !context.chat_followup && !/\b(goi y|de xuat|tu van|chon giup|hop gu|dien vien|dao dien|the loai|xem gi|phim gi|lich su xem|danh sach xem sau|phim yeu thich|nap xu|cinephine|khac di|phim tuong tu|thong tin phim|phim nao|tim cho|tim giup|lam sao|huong dan)\b/.test(normalized)
-    && !/^(?:tim |cho .* )?phim .*\b(hai|han quoc|tinh cam|hanh dong|phut|kinh di|nam nay|moi)\b/.test(normalized)) return null;
+    && !DESCRIBED.test(text.normalize('NFC').toLowerCase())) return null;
 
   // Voice turns share the catalogue tools and profile, but never append to a text chat.
   const session = {

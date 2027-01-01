@@ -1663,8 +1663,8 @@ const VideoPlayer = ({
     }
   };
 
-  const handleVolumeChange = (e) => {
-    const newVolume = clampVolumeValue(e.target.value);
+  const changeVolume = (value) => {
+    const newVolume = clampVolumeValue(value);
     clearDuckRestoreTimeout();
     preDuckVolumeRef.current = null;
     volumeRef.current = newVolume;
@@ -1676,6 +1676,7 @@ const VideoPlayer = ({
       ensureAudioBoost(newVolume, false);
     }
   };
+  const handleVolumeChange = (e) => changeVolume(e.target.value);
 
   const toggleMute = useCallback(() => {
     if (isMuted) {
@@ -2308,7 +2309,7 @@ const VideoPlayer = ({
       setShowPremiumModal(true);
       setShowQualityMenu(false);
       setShowMoreMenu(false);
-      return;
+      return false;
     }
     setQuality(newQuality);
     setShowQualityMenu(false);
@@ -2320,6 +2321,13 @@ const VideoPlayer = ({
       applyQualityLevel(hlsRef.current, quality);
     }
   }, [quality, availableLevels.length, applyQualityLevel]);
+
+  // Timi uses the same handlers as the on-screen menus, always from the latest render.
+  const settingsRef = useRef({});
+  settingsRef.current = {
+    setVolume: changeVolume, setSpeed: handleSpeedChange, setQuality: handleQualityChange,
+    qualities: qualityOptions, isPremiumQuality: isQualityPremium, introEnd: playbackMeta.intro?.endSec,
+  };
 
   // ====================================================================
   // HEY TIMI - VOICE COMMAND EVENT LISTENERS
@@ -2397,7 +2405,7 @@ const VideoPlayer = ({
       const number = Number(episode?.episode ?? episode?.episodeId) || 1;
       const variants = (episodes || []).filter(ep => (Number(ep.episode ?? ep.episodeId) || 1) === number);
       Object.assign(detail, {
-        video, episodes, change: onEpisodeChange, play: requestNativePlayback,
+        ...settingsRef.current, video, episodes, change: onEpisodeChange, play: requestNativePlayback,
         toggleFullscreen, maxVolume: MAX_VOLUME,
         adjust: { VOLUME_UP: onVolumeUp, VOLUME_DOWN: onVolumeDown, MAX_VOLUME: onMaxVolume,
           MUTE: onMute, UNMUTE: onUnmute },

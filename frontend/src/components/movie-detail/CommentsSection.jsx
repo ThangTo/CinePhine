@@ -354,7 +354,7 @@ const CommentsSection = ({ movie, episodeId = null, className = "" }) => {
 
   return (
     <>
-      <section className={`px-4 py-16 lg:py-8 ${className}`}>
+      <section className={`comments-section px-4 py-16 lg:py-8 ${className}`}>
         {/* Header - Toggle Buttons */}
         <div className="mb-6">
           {/* Mobile: Full width buttons */}

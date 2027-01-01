@@ -11,5 +11,8 @@
   "SEEK": "Dạ, em tua ngay!",
   "SEEK_TO": "Dạ, em tua ngay!",
   "EXIT_FULLSCREEN": "Dạ, em thoát toàn màn hình rồi!",
+  "SET_VOLUME": "Đã chỉnh âm lượng.",
+  "SET_SPEED": "Đã đổi tốc độ phát.",
+  "SKIP_INTRO": "Đã bỏ qua đoạn giới thiệu.",
   "ERROR": "Em chưa nghe rõ, bạn nói lại nhé!"
 }

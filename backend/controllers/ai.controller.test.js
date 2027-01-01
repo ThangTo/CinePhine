@@ -300,3 +300,53 @@ test('leaving fullscreen is a separate command from entering it', () => {
   for (const text of ['Tắt toàn màn hình', 'Thoát toàn màn hình', 'Thoát khỏi chế độ toàn màn hình']) assert.equal(action(text), 'EXIT_FULLSCREEN', text);
   assert.equal(action('Phóng to toàn màn hình'), 'FULLSCREEN');
 });
+
+test('a request with more detail than a fixed command is left to the LLM', () => {
+  for (const text of ['Cuộn xuống tới cuối trang dùm cái', 'Đi tới cuối trang', 'Cuộn tới cuối', 'Tăng âm lượng lên 50%', 'Tăng âm lượng lên năm mươi',
+    'Tăng tốc độ phát lên chút', 'Mở danh sách phim đã thích', 'Mở mục thông báo mới']) {
+    assert.deepEqual(buildDeterministicVoiceToolCalls(text), [], text);
+  }
+  for (const title of ['Trang Quỳnh', 'Tốc Độ', 'Cuối Trang']) {
+    assert.equal(getToolArguments(buildDeterministicVoiceToolCalls('Mở phim ' + title)[0]).movie_name, title);
+  }
+});
+
+test('page and player tools become commands the page understands', async () => {
+  const { executeToolCalls } = require('./ai.controller');
+  const call = (name, args) => ({ function: { name, arguments: JSON.stringify(args) } });
+  const { commands } = await executeToolCalls([
+    call('scroll_page', { to: 'BOTTOM' }), call('scroll_page', { to: 'NOWHERE' }),
+    call('navigate', { destination: 'CATEGORY', category: 'Hành động' }), call('navigate', { destination: 'ADMIN' }),
+    call('control_player', { action: 'SET_VOLUME', value: 50 }), call('control_player', { action: 'SET_QUALITY', quality: '720p' }),
+  ], null, { has_video: true });
+  assert.deepEqual(commands, [
+    { action: 'VOICE_CMD_SCROLL', payload: { to: 'BOTTOM' } },
+    { action: 'VOICE_CMD_NAVIGATE', payload: { destination: 'CATEGORY', search_query: '', category: 'Hành động' } },
+    { action: 'VOICE_CMD_SET_VOLUME', payload: { action: 'SET_VOLUME', value: 50 } },
+    { action: 'VOICE_CMD_SET_QUALITY', payload: { action: 'SET_QUALITY', value: '720p' } },
+  ]);
+});
+
+test('a favourite can be removed by its owner only', async t => {
+  const remove = t.mock.method(require('../models/user_favorite.model'), 'deleteOne', async () => ({ deletedCount: 1 }));
+  t.mock.method(movieService, 'invalidateForYou', async () => {});
+  t.mock.method(require('../models/movie.model'), 'findById', () => ({ lean: async () => ({ _id: 'film' }) }));
+  const { processVoiceCommand } = require('./ai.controller');
+  const context = { current_path: '/watch/' + 'a'.repeat(24) };
+  const say = (transcript, user) => processVoiceCommand({ body: { transcript, context }, user }, { json: x => x });
+  assert.match((await say('Bỏ thích phim này', null)).reply, /đăng nhập/);
+  assert.equal(remove.mock.callCount(), 0);
+  for (const text of ['Bỏ thích phim này', 'Xóa phim này khỏi yêu thích', 'Bỏ yêu thích']) assert.match((await say(text, { id: 'A' })).reply, /bỏ/i, text);
+  assert.deepEqual(remove.mock.calls[0].arguments[0], { userId: 'A', movieId: 'film' });
+});
+
+test('looking for a film by name uses the search page, with only the name in it', async () => {
+  const { processVoiceCommand } = require('./ai.controller');
+  for (const [transcript, query] of [
+    ['Tìm phim Hai Phượng', 'Hai Phượng'], ['Tìm kiếm phim Doraemon giúp tôi', 'Doraemon'], ['Tìm cho tôi phim Harry Potter', 'Harry Potter'],
+    ['Tìm giúp mình phim Mai nhé', 'Mai'], ['Timi ơi tìm phim Mười Phút Cuối', 'Mười Phút Cuối'], ['Tôi muốn tìm phim Nàng Dâu Mới', 'Nàng Dâu Mới'],
+  ]) {
+    const { commands } = await processVoiceCommand({ body: { transcript, context: { current_path: '/' } } }, { json: x => x });
+    assert.deepEqual(commands, [{ action: 'VOICE_CMD_NAVIGATE', payload: { destination: 'SEARCH', search_query: query } }], transcript);
+  }
+});

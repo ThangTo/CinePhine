@@ -13,14 +13,28 @@ const TOOLS = [
     type: 'function',
     function: {
       name: 'control_player',
-      description: 'Điều khiển trình phát: PLAY, PAUSE, NEXT_EP, FULLSCREEN, EXIT_FULLSCREEN, VOLUME_UP, VOLUME_DOWN, MUTE, UNMUTE.',
+      description: 'Điều khiển trình phát: phát/dừng, tập, âm lượng, tốc độ phát, chất lượng hình, bỏ qua giới thiệu, toàn màn hình, tiếng.',
           parameters: {
             type: 'object',
             properties: {
               action: {
                 type: 'string',
                 description: 'Hành động điều khiển: Mở phim/Tạm dừng/Phát lại/Qua tập...',
-                enum: ['PLAY', 'PAUSE', 'NEXT_EPISODE', 'PREV_EPISODE', 'MUTE', 'UNMUTE', 'VOLUME_UP', 'VOLUME_DOWN', 'MAX_VOLUME', 'FULLSCREEN', 'EXIT_FULLSCREEN', 'CHANGE_EPISODE', 'CHANGE_AUDIO']
+                enum: ['PLAY', 'PAUSE', 'NEXT_EPISODE', 'PREV_EPISODE', 'MUTE', 'UNMUTE', 'VOLUME_UP', 'VOLUME_DOWN', 'MAX_VOLUME', 'FULLSCREEN', 'EXIT_FULLSCREEN', 'CHANGE_EPISODE', 'CHANGE_AUDIO',
+                  'SET_VOLUME', 'SET_SPEED', 'SET_QUALITY', 'SKIP_INTRO']
+              },
+              value: {
+                type: 'number',
+                description: 'Mức cần đặt. SET_VOLUME: phần trăm 0-120. SET_SPEED: tốc độ 0.5-2, bình thường là 1.'
+              },
+              change: {
+                type: 'number',
+                description: 'Mức tăng (+) hoặc giảm (-) so với hiện tại, dùng thay value. SET_VOLUME: phần trăm. SET_SPEED: ví dụ 0.25.'
+              },
+              quality: {
+                type: 'string',
+                description: 'Bắt buộc nếu action là SET_QUALITY. MAX = cao nhất, MIN = thấp nhất.',
+                enum: ['Auto', 'MAX', 'MIN', '1080p', '720p', '480p', '360p']
               },
               episode_number: {
                 type: 'number',
@@ -55,12 +69,14 @@ const TOOLS = [
     type: 'function',
     function: {
       name: 'navigate',
-      description: 'Chuyển trang: HOME, SEARCH, PROFILE.',
+      description: 'Chuyển trang. FAVORITES=phim yêu thích, WATCHLIST=danh sách xem sau, CONTINUE=đang xem dở/lịch sử xem, COINS=lịch sử coin, RECHARGE=nạp coin, FILTER=bộ lọc phim, BACK=quay lại trang trước, CATEGORY=duyệt theo thể loại/quốc gia/phim lẻ/phim bộ (điền category).',
       parameters: {
         type: 'object',
         properties: {
-          destination: { type: 'string', enum: ['HOME', 'SEARCH', 'PROFILE'] },
+          destination: { type: 'string', enum: ['HOME', 'SEARCH', 'PROFILE', 'FAVORITES', 'WATCHLIST', 'CONTINUE',
+            'NOTIFICATIONS', 'QUESTS', 'STREAK', 'EFFECTS', 'COINS', 'PREMIUM', 'RECHARGE', 'FILTER', 'BACK', 'CATEGORY'] },
           search_query: { type: 'string' },
+          category: { type: 'string', description: 'Tên thể loại hoặc quốc gia, ví dụ "Hành Động", "Hàn Quốc", "phim bộ".' },
         },
         required: ['destination'],
       },
@@ -70,11 +86,14 @@ const TOOLS = [
     type: 'function',
     function: {
       name: 'scroll_page',
-      description: 'Cuộn / trượt trang web lên hoặc xuống.',
+      description: 'Cuộn TRANG WEB (không phải tua phim). Dùng to khi người dùng nêu đích đến: cuối trang=BOTTOM, đầu trang=TOP. Dùng direction khi chỉ cuộn một đoạn.',
       parameters: {
         type: 'object',
-        properties: { direction: { type: 'string', enum: ['UP', 'DOWN'] } },
-        required: ['direction'],
+        properties: {
+          to: { type: 'string', enum: ['TOP', 'MIDDLE', 'BOTTOM', 'COMMENTS', 'EPISODES'] },
+          direction: { type: 'string', enum: ['UP', 'DOWN'] },
+          amount: { type: 'string', enum: ['SMALL', 'LARGE'], description: 'SMALL=một chút, LARGE=nhiều. Bỏ qua nếu không nói.' },
+        },
       },
     },
   },
@@ -98,11 +117,11 @@ const TOOLS = [
     type: 'function',
     function: {
       name: 'interact_current_movie',
-      description: 'Tương tác với phim ĐANG XEM (thích/lưu phim, hoặc viết bình luận). CHỈ GỌI KHI ĐANG MỞ PHIM (is_video_playing hoặc URL là trang xem phim).',
+      description: 'Tương tác với phim ĐANG XEM (thích/lưu phim, bỏ thích, hoặc viết bình luận). CHỈ GỌI KHI ĐANG MỞ PHIM (is_video_playing hoặc URL là trang xem phim).',
       parameters: {
         type: 'object',
         properties: {
-          action: { type: 'string', enum: ['FAVORITE', 'COMMENT'] },
+          action: { type: 'string', enum: ['FAVORITE', 'UNFAVORITE', 'COMMENT'] },
           comment_text: { type: 'string', description: 'Nội dung bình luận nếu action là COMMENT' },
         },
         required: ['action'],
@@ -130,6 +149,9 @@ LUÔN GỌI TOOL để thao tác. Có thể gọi NỀU context phù hợp.
 5. BẮT BUỘC: KHÔNG BAO GIỜ được để trống câu trả lời. Luôn phải trả lời một câu ngắn gọn thân thiện như người thật. NÓI RÕ RÀNG bạn sắp làm gì.
 6. Bình luận chỉ là bản nháp. Giữ nguyên lời người dùng để họ xác nhận trước khi đăng.
 7. KHI MỞ PHIM KÈM TẬP: Nếu người dùng nói "mở tập 10 lồng tiếng phim X", gọi play_specific_movie với movie_name, episode_number=10, audio_type="long-tieng".
+8. CUỘN TRANG khác TUA PHIM: "cuối trang", "đầu trang", "xuống dưới cùng" là scroll_page; "cuối phim", "đầu phim", "phút 30" là seek_video.
+9. Làm đúng mức người dùng nêu: "âm lượng 50%" là SET_VOLUME value=50, "nhỏ lại chút" là VOLUME_DOWN, "nhanh gấp rưỡi" là SET_SPEED value=1.5.
+10. Việc không có tool (thanh toán, đăng xuất, xóa tài khoản...) -> nói thật là chưa làm được, không giả vờ đã làm.
 `;
 
 function normalizeVoiceText(value) {
@@ -203,6 +225,7 @@ function cleanMovieQueryFromTokens(tokens) {
   return tokens
     .slice(0, end)
     .join(' ')
+    .replace(/ (?:giúp|giùm|dùm)(?: (?:tôi|mình|em|anh))?$/iu, '')
     .replace(/^["'“”]+|["'“”]+$/g, '')
     .replace(/[.!?]+$/g, '')
     .trim()
@@ -421,7 +444,15 @@ function interactionIntent({ originalTokens, normalizedTokens }) {
   if (/^(?:(?:yeu )?thich phim|luu phim|them (?:phim (?:nay )?)?(?:vao )?(?:danh sach )?yeu thich)(?: nay| vao tu| di| nhe)*$/.test(normalizedTokens.join(' '))) {
     return { action: 'FAVORITE' };
   }
+  if (/^(?:bo|huy|xoa|go) (?:(?:yeu )?thich(?: phim)?|(?:phim (?:nay )?)?(?:khoi )(?:danh sach )?(?:phim )?yeu thich)(?: nay| di| nhe)*$/.test(normalizedTokens.join(' '))) {
+    return { action: 'UNFAVORITE' };
+  }
 }
+
+// The fixed rules below look for a few words anywhere. These words mean the request
+// holds more than such a rule can carry, so the LLM should read the whole sentence.
+const BROWSE = /^(?:mo|xem|vao|bat|coi|phat) (?:trang|muc|tab|the loai|quoc gia|lich su|danh sach|binh luan)\b/;
+const DETAILED = /\b(?:trang|web|phan tram|toc do|chat luong|phan giai|gioi thieu|intro|binh luan|cuoi cung|duoi cung|tren cung)\b|%|\b(?:am luong|tieng|loa) (?:len|xuong|con|them|bot|o|ve|muc|toi(?! da)|den)\b/;
 
 function buildDeterministicVoiceToolCalls(transcript) {
   const { originalTokens, normalizedTokens } = getVoiceTokens(transcript);
@@ -459,6 +490,9 @@ function buildDeterministicVoiceToolCalls(transcript) {
     return [createDeterministicToolCall('navigate', { destination: 'SEARCH', search_query: '' })];
   }
 
+  const said = normalizedTokens.join(' ');
+  if (BROWSE.test(said)) return [];
+
   const openStart = findCommandStart(normalizedTokens, [
     ['mo', 'phim'],
     ['phat', 'phim'],
@@ -477,6 +511,13 @@ function buildDeterministicVoiceToolCalls(transcript) {
     if (args) {
       return [createDeterministicToolCall('play_specific_movie', args)];
     }
+  }
+
+  if (DETAILED.test(said)) return [];
+  // "Cuon toi cuoi" is about the page, "keo toi phut 30" is about the film.
+  if (/^(?:cuon|luot|truot|keo|scroll)\b/.test(said) && !/\b(?:phim|phut|giay|tap)\b/.test(said)) {
+    const way = said.match(/^\S+ (?:(xuong|down)|(?:len|up))$/);
+    return way ? [createDeterministicToolCall('scroll_page', { direction: way[1] ? 'DOWN' : 'UP' })] : [];
   }
 
   if (hasAnyPhrase(normalizedTokens, [
@@ -643,6 +684,9 @@ async function executeDeterministicVoiceFallback(transcript, user, context) {
 // ====================================================================
 // MAP & EXECUTE tool_calls
 // ====================================================================
+const allowed = (tool, field, args) => TOOLS.find((t) => t.function.name === tool)
+  .function.parameters.properties[field].enum.includes(args[field]);
+
 async function executeToolCalls(toolCalls, user, context) {
   const commands = [];
   let directReply = null;
@@ -659,7 +703,8 @@ async function executeToolCalls(toolCalls, user, context) {
           directReply = "Bạn đang không xem phim nào cả, hãy mở một phim trước nhé!";
         } else {
           if (!TOOLS[0].function.parameters.properties.action.enum.includes(args.action)) continue;
-          commands.push({ action: `VOICE_CMD_${args.action}`, payload: args });
+          const { quality, ...setting } = args;
+          commands.push({ action: `VOICE_CMD_${args.action}`, payload: args.action === 'SET_QUALITY' ? { ...setting, value: quality } : args });
           // Câu trả lời tuỳ chỉnh nâng cao
           if (args.action === 'CHANGE_EPISODE') directReply = `Dạ em chuyển sang tập ${args.episode_number} ngay cho bạn!`;
           else if (args.action === 'CHANGE_AUDIO') {
@@ -697,11 +742,15 @@ async function executeToolCalls(toolCalls, user, context) {
         break;
 
       case 'navigate':
-        commands.push({ action: 'VOICE_CMD_NAVIGATE', payload: { destination: args.destination, search_query: args.search_query || '' } });
+        if (!allowed(name, 'destination', args)) continue;
+        commands.push({ action: 'VOICE_CMD_NAVIGATE', payload: { destination: args.destination, search_query: args.search_query || '',
+          ...(args.category && { category: String(args.category).slice(0, 60) }) } });
         break;
 
       case 'scroll_page':
-        commands.push({ action: 'VOICE_CMD_SCROLL', payload: { direction: args.direction } });
+        if (!allowed(name, 'to', args) && !allowed(name, 'direction', args)) continue;
+        commands.push({ action: 'VOICE_CMD_SCROLL', payload: args.to ? { to: args.to } : {
+          direction: args.direction, ...(allowed(name, 'amount', args) && { amount: args.amount }) } });
         break;
 
       case 'play_specific_movie': {
@@ -743,6 +792,10 @@ async function executeToolCalls(toolCalls, user, context) {
               await movieService.invalidateForYou(user.id);
             }
             directReply = "Đã lưu phim vào danh sách yêu thích nha!";
+          } else if (args.action === 'UNFAVORITE') {
+            const { deletedCount } = await UserFavorite.deleteOne({ userId: user.id, movieId: movie._id });
+            if (deletedCount) await movieService.invalidateForYou(user.id);
+            directReply = deletedCount ? 'Đã bỏ phim khỏi danh sách yêu thích.' : 'Phim này chưa có trong danh sách yêu thích để bỏ.';
           } else if (args.action === 'COMMENT') {
             const content = intent.comment_text;
             if (!content || content.length > 500) {
@@ -768,7 +821,8 @@ async function executeToolCalls(toolCalls, user, context) {
 // ====================================================================
 const processVoiceCommand = async (req, res) => {
   try {
-    const { transcript, context = {}, history = [] } = req.body;
+    const { context = {}, history = [] } = req.body;
+    let { transcript } = req.body;
     const user = req.user || null;
 
     if (!transcript || typeof transcript !== 'string' || !transcript.trim()) {
@@ -778,7 +832,9 @@ const processVoiceCommand = async (req, res) => {
     if (transcript.length > 1000 || !context || typeof context !== 'object' || Array.isArray(context)) {
       return res.status(400).json({ success: false, commands: [], reply: 'Yêu cầu không hợp lệ.' });
     }
-    context._transcript = transcript.trim();
+    // "Tìm giúp tôi phim X" is the same request as "Tìm phim X".
+    transcript = transcript.trim().replace(/((?:^|\s)tìm(?: kiếm)?) (?:giúp|cho) (?:tôi|mình|em|anh) (?=(?:bộ )?phim )/iu, '$1 ');
+    context._transcript = transcript;
     const normalized = normalizeVoiceText(transcript);
     const tokens = getVoiceTokens(transcript);
     const interaction = interactionIntent(tokens);
