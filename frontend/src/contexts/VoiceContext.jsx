@@ -167,7 +167,8 @@ export const VoiceProvider = ({ children }) => {
       } else {
         setLastTranscript(reply);
         setIsThinking(false);
-        await speak(reply, player.current, signal, Boolean(session.pending?.content || session.chat));
+        // The words of a comment draft stay on the screen and are never sent out.
+        await speak(session.pending?.content ? "Em đăng bình luận này nhé?" : reply, player.current, signal);
         await new Promise(resolve => setTimeout(resolve, 250));
       }
       return Boolean(session.pending || reply.trim().endsWith("?"));
@@ -268,7 +269,6 @@ export const VoiceProvider = ({ children }) => {
       player.current = null;
       audio.current?.close().catch(() => {});
       audio.current = null;
-      window.speechSynthesis?.cancel();
       window.dispatchEvent(new CustomEvent("VOICE_CMD_RESTORE_AUDIO"));
       setSetupProgress(null);
       setIsModelLoaded(false);
