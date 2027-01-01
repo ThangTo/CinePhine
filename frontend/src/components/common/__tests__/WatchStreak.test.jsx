@@ -1,4 +1,4 @@
-import { render, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 jest.mock("hooks/useAuth", () => jest.fn(), { virtual: true });
 jest.mock("services/user.service", () => ({
@@ -56,5 +56,23 @@ describe("WatchStreak", () => {
     expect(container.querySelectorAll('[data-streak-qualified="true"]')).toHaveLength(
       visibleStreakDays,
     );
+  });
+
+  it("opens from a button that says the streak, and reports today only once", async () => {
+    render(<WatchStreak compact />);
+    fireEvent.click(await screen.findByRole("button", { name: "Chuỗi 3 ngày" }));
+
+    const card = screen.getByRole("dialog", { name: "Chuỗi xem phim" });
+    expect(card.textContent.match(/hôm nay/gi)).toHaveLength(1);
+    expect(card.textContent).toContain("Còn 4 ngày");
+    fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("says how many minutes are left while today is unfinished", async () => {
+    userService.getStreak.mockResolvedValue({ currentStreak: 3, longestStreak: 5, isActiveToday: false, todayProgress: 4 });
+    render(<WatchStreak compact />);
+    fireEvent.click(await screen.findByRole("button", { name: "Chuỗi 3 ngày" }));
+    expect(screen.getByText(/Xem thêm 6 phút/)).toBeTruthy();
   });
 });
