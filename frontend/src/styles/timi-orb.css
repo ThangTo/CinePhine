@@ -1,0 +1,95 @@
+/* Timi: a round little cloud of light with a face. Each season's colours come from
+   timiSkins.jsx as --skin-*; without them Timi takes the site's own colour. */
+.timi-orb {
+  --orb-color: var(--skin-body, var(--ui-primary, 255 216 117));
+  --orb-light: var(--skin-light, 255 250 236);
+  --orb-deep: var(--skin-deep, 240 138 44);
+  --orb-ink: var(--skin-ink, 74 42 18);
+  --orb-cheek: var(--skin-cheek, 255 138 110);
+  --orb-glow: var(--skin-glow, var(--ui-primary, 255 216 117));
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--orb-size, 40px);
+  height: var(--orb-size, 40px);
+}
+
+.timi-orb-body {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  animation: timi-float 4.5s ease-in-out infinite;
+}
+
+.timi-light { stop-color: rgb(var(--orb-light)); }
+.timi-color { stop-color: rgb(var(--orb-color)); }
+.timi-deep { stop-color: rgb(var(--orb-deep)); }
+
+.timi-orb-halo {
+  position: absolute;
+  inset: -45%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--orb-glow) / 0.6) 45%, rgb(var(--orb-glow) / 0.18) 68%, transparent);
+  opacity: 0;
+}
+.timi-orb-rim { fill: rgb(var(--orb-glow) / 0.85); opacity: 0; }
+
+.timi-orb-eyes { fill: rgb(var(--orb-ink)); transform-box: fill-box; transform-origin: center; animation: timi-blink 4.6s infinite; }
+.timi-orb-smile, .timi-orb-asleep { fill: none; stroke: rgb(var(--orb-ink)); stroke-width: 3; stroke-linecap: round; }
+.timi-orb-asleep { display: none; }
+.timi-orb-mouth { display: none; fill: rgb(var(--orb-ink)); transform-box: fill-box; transform-origin: center; }
+.timi-orb-cheek { fill: rgb(var(--orb-cheek) / 0.75); }
+.timi-orb-face { transition: transform 0.3s ease-out; }
+
+/* Waiting, floating over the page: a rim of light and a halo that breathes with it. */
+[data-timi-orb] .timi-orb[data-phase="idle"] .timi-orb-rim { opacity: 1; }
+[data-timi-orb] .timi-orb[data-phase="idle"] .timi-orb-halo { animation: timi-halo 4.5s ease-in-out infinite; }
+
+/* Off: asleep, with its light out. */
+.timi-orb[data-phase="off"] { --orb-color: 128 132 150; --orb-light: 196 199 212; --orb-deep: 84 88 108; --orb-ink: 51 54 74; }
+.timi-orb[data-phase="off"] .timi-orb-body { animation: none; }
+.timi-orb[data-phase="off"] .timi-orb-costume { filter: grayscale(1) brightness(0.75); }
+.timi-orb[data-phase="off"] .timi-orb-cheek { display: none; }
+
+/* Listening: eyes wide, leaning in, sound spreading out. */
+.timi-orb[data-phase="listening"] .timi-orb-body { animation: timi-lean 2.4s ease-in-out infinite; }
+.timi-orb[data-phase="listening"] .timi-orb-eyes { animation: none; transform: scale(1.18); }
+.timi-orb[data-phase="listening"] .timi-orb-halo { animation: timi-ring 1.8s ease-out infinite; }
+
+/* Thinking: looking up, swaying. */
+.timi-orb[data-phase="thinking"] .timi-orb-body { animation: timi-sway 1.8s ease-in-out infinite; }
+.timi-orb[data-phase="thinking"] .timi-orb-face { transform: translate(5px, -7px); }
+
+/* Speaking: the mouth moves. */
+.timi-orb[data-phase="speaking"] .timi-orb-smile { display: none; }
+.timi-orb[data-phase="speaking"] .timi-orb-mouth { display: inline; animation: timi-talk 0.9s ease-in-out infinite; }
+
+.timi-orb[data-phase="error"] { --orb-color: 248 113 113; --orb-light: 255 232 228; --orb-deep: 214 64 64; }
+.timi-orb[data-phase="error"] .timi-orb-body { animation: none; }
+.timi-orb[data-phase="error"] .timi-orb-smile { transform: translateY(119px) scaleY(-1); }
+
+/* Asleep when off; eyes squeezed shut while being carried around. */
+.timi-orb[data-phase="off"] .timi-orb-eyes,
+[data-timi-orb]:active .timi-orb-eyes { display: none; }
+.timi-orb[data-phase="off"] .timi-orb-asleep,
+[data-timi-orb]:active .timi-orb-asleep { display: inline; }
+
+@keyframes timi-float { 50% { transform: translateY(-4%) scale(0.97); } }
+@keyframes timi-blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(0.08); } }
+@keyframes timi-halo { 0%, 100% { opacity: 0.8; } 50% { opacity: 0.4; transform: scale(0.94); } }
+@keyframes timi-ring { from { transform: scale(0.6); opacity: 0.9; } to { transform: scale(1); opacity: 0; } }
+@keyframes timi-lean { 0%, 100% { transform: rotate(7deg); } 50% { transform: rotate(3deg) scale(1.05); } }
+@keyframes timi-sway { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+@keyframes timi-talk {
+  0%, 100% { transform: scaleY(0.3); }
+  20% { transform: scaleY(1); }
+  40% { transform: scaleY(0.5); }
+  65% { transform: scaleY(1.15); }
+  82% { transform: scaleY(0.4); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timi-orb * { animation: none !important; }
+}

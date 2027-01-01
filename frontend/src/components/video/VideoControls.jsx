@@ -105,7 +105,7 @@ const VideoControls = ({
       />
 
       {/* Control Buttons */}
-      <div className="flex items-center justify-between gap-2 md:gap-3 pointer-events-auto touch-auto">
+      <div data-player-controls className="flex items-center justify-between gap-2 md:gap-3 pointer-events-auto touch-auto">
         <div className="flex items-center gap-2 md:gap-3">
           {/* Play/Pause */}
           <Tooltip text={isPlaying ? "Tạm dừng (k)" : "Phát (k)"}>
