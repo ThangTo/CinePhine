@@ -4,6 +4,7 @@ import ToastContainer from "components/common/ToastContainer";
 import { cardStyles, buttonStyles } from "./shared-styles";
 import { isPremiumActive } from "utils/premiumUtils";
 import PremiumAvatar from "components/common/PremiumAvatar";
+import RankTitle from "components/common/RankTitle";
 import PremiumStatusSummary from "components/account/PremiumStatusSummary";
 import { normalizeAvatarFile } from "utils/avatarUtils";
 import { getPrestigeContainerClassName, getUserPrestige } from "utils/userPrestige";
@@ -62,7 +63,7 @@ const ProfileCard = ({ user, onUpdate, prestigeRank }) => {
           className={`flex items-center gap-2 border-b border-white/10 px-6 py-2.5 text-xs font-bold ${prestige.topRankTier.textClassName}`}
         >
           <i className={`fa-solid ${prestige.topRankTier.icon}`} />
-          <span>{prestige.topRankTier.title}</span>
+          <span><RankTitle tier={prestige.topRankTier} full /></span>
         </div>
       )}
       <div className={cardStyles.header}>
@@ -101,7 +102,7 @@ const ProfileCard = ({ user, onUpdate, prestigeRank }) => {
                   className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${prestige.topRankTier.badgeClassName}`}
                 >
                   <i className={`fa-solid ${prestige.topRankTier.icon} text-[9px]`} />
-                  <span>{prestige.topRankTier.shortTitle}</span>
+                  <span><RankTitle tier={prestige.topRankTier} /></span>
                 </span>
               )}
               {isPremium && (

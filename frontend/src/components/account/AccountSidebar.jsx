@@ -2,6 +2,7 @@ import React from "react";
 import { Link, useLocation } from "react-router-dom";
 import { getPremiumSummary, isPremiumActive } from "utils/premiumUtils";
 import PremiumAvatar from "components/common/PremiumAvatar";
+import RankTitle from "components/common/RankTitle";
 import { getPrestigeContainerClassName, getUserPrestige } from "utils/userPrestige";
 
 const DEFAULT_TAB = "profile";
@@ -145,7 +146,7 @@ const AccountSidebar = ({ user, onLogout, prestigeRank }) => {
                 className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${prestige.topRankTier.badgeClassName}`}
               >
                 <i className={`fa-solid ${prestige.topRankTier.icon}`} />
-                {prestige.topRankTier.shortTitle}
+                <RankTitle tier={prestige.topRankTier} />
               </div>
             )}
             <div className="text-xs text-account-text-secondary whitespace-nowrap overflow-hidden text-ellipsis">

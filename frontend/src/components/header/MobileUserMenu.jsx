@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { USER_MENU_ITEMS, MOBILE_MENU_ITEM_CLASS } from "./constants";
 import { isPremiumActive } from "utils/premiumUtils";
 import PremiumAvatar from "components/common/PremiumAvatar";
+import RankTitle from "components/common/RankTitle";
 import PwaInstallButton from "components/pwa/PwaInstallButton";
 import {
   getPrestigeContainerClassName,
@@ -22,7 +23,7 @@ const MobilePrestigeBanner = ({ prestige }) => {
       <div className={`flex items-center justify-between gap-3 ${prestige.topRankTier.textClassName}`}>
         <div className="flex min-w-0 items-center gap-2">
           <i className={`fa-solid ${prestige.topRankTier.icon} shrink-0`} />
-          <span className="truncate text-sm font-bold">{prestige.topRankTier.title}</span>
+          <span className="truncate text-sm font-bold"><RankTitle tier={prestige.topRankTier} full /></span>
         </div>
         <span
           className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-black ${prestige.topRankTier.badgeClassName}`}
@@ -65,7 +66,7 @@ const UserInfoCard = ({ user, prestigeRank, prestige: providedPrestige, onClose 
                 className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${prestige.topRankTier.badgeClassName}`}
               >
                 <i className={`fa-solid ${prestige.topRankTier.icon}`} />
-                {prestige.topRankTier.shortTitle}
+                <RankTitle tier={prestige.topRankTier} />
               </span>
             )}
             {isPremium ? (
@@ -76,7 +77,7 @@ const UserInfoCard = ({ user, prestigeRank, prestige: providedPrestige, onClose 
           </div>
           {prestige.isTopRank && (
             <p className="text-gray-300 text-xs">
-              {prestige.topRankTier.title} trên bảng xếp hạng
+              <RankTitle tier={prestige.topRankTier} full /> trên bảng xếp hạng
             </p>
           )}
           <p className={`text-gray-300 text-xs ${prestige.isTopRank ? "hidden" : ""}`}>

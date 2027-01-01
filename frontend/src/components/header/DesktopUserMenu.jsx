@@ -4,6 +4,7 @@ import { DESKTOP_MENU_ITEMS, DESKTOP_MENU_ITEM_CLASS } from "./constants";
 import { useNotifications } from "contexts/NotificationContext";
 import { isPremiumActive, getPremiumStatusText } from "utils/premiumUtils";
 import PremiumAvatar from "components/common/PremiumAvatar";
+import RankTitle from "components/common/RankTitle";
 import {
   getPrestigeContainerClassName,
   getUserPrestige,
@@ -23,7 +24,7 @@ const PrestigeBanner = ({ prestige }) => {
     >
       <div className={`flex items-center gap-2 text-sm font-bold ${prestige.topRankTier.textClassName}`}>
         <i className={`fa-solid ${prestige.topRankTier.icon}`} />
-        <span>{prestige.topRankTier.title}</span>
+        <span><RankTitle tier={prestige.topRankTier} full /></span>
       </div>
       <p className="mt-1 text-xs text-gray-300">Danh hiệu top {prestige.topRankTier.rank} hôm nay</p>
     </div>
@@ -149,7 +150,7 @@ const DesktopUserMenu = ({
               className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-bold ${prestige.topRankTier.badgeClassName}`}
             >
               <i className={`fa-solid ${prestige.topRankTier.icon}`} />
-              {prestige.topRankTier.shortTitle}
+              <RankTitle tier={prestige.topRankTier} />
             </span>
           )}
           <i
@@ -188,7 +189,7 @@ const DesktopUserMenu = ({
                         className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${prestige.topRankTier.badgeClassName}`}
                       >
                         <i className={`fa-solid ${prestige.topRankTier.icon}`} />
-                        {prestige.topRankTier.shortTitle}
+                        <RankTitle tier={prestige.topRankTier} />
                       </span>
                     )}
                     {isPremium && (

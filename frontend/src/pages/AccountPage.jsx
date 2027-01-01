@@ -17,6 +17,7 @@ import CursorEffectShop from "components/account/CursorEffectShop";
 import QuestPage from "components/account/QuestPage";
 import CoinHistoryTab from "components/account/CoinHistoryTab";
 import PremiumAvatar from "components/common/PremiumAvatar";
+import RankTitle from "components/common/RankTitle";
 import { getPremiumSummary } from "utils/premiumUtils";
 import useCurrentUserPrestige from "hooks/useCurrentUserPrestige";
 
@@ -218,7 +219,7 @@ const AccountPage = () => {
                         className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold ${userPrestige.topRankTier.badgeClassName}`}
                       >
                         <i className={`fa-solid ${userPrestige.topRankTier.icon} text-[10px]`} />
-                        {userPrestige.topRankTier.shortTitle}
+                        <RankTitle tier={userPrestige.topRankTier} />
                       </span>
                     )}
                   </div>
