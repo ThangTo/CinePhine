@@ -301,6 +301,8 @@ function parseOpenMovieCommand(originalTokens, normalizedTokens, startIndex) {
 
   const normalizedMovieName = normalizeVoiceText(movieName);
   if (['tiep', 'len', 'di', 'nhe', 'nha', 'tieng', 'video'].includes(normalizedMovieName)) return null;
+  // The film on screen, not a title.
+  if (/^(?:cai )?(?:bo )?(?:phim |video )?(?:hien tai|nay|dang (?:xem|mo|chieu|phat))(?: (?:len|lai|tiep))?$/.test(normalizedMovieName)) return null;
 
   return { movie_name: movieName, ...args };
 }

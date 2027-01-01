@@ -80,6 +80,21 @@ describe("what the user may ask of the player", () => {
     ["Bỏ qua giới thiệu", ["SKIP_INTRO", {}]], ["Bỏ qua đoạn intro", ["SKIP_INTRO", {}]],
   ])("%s", (text, expected) => expect(parse(text)).toEqual(expected));
 
+  test("the film on screen is not a title to look for", () => {
+    for (const text of ["Phát cái phim hiện tại", "Mở phim này đi", "Phát tiếp phim hiện tại", "Xem cái phim này", "Phát tập hiện tại", "Tiếp tục phát phim này"])
+      expect([text, parse(text)]).toEqual([text, ["PLAY", {}]]);
+    expect(parse("Dừng cái phim hiện tại lại")).toEqual(["PAUSE", {}]);
+    for (const text of ["Mở phim Cuộc Sống Hiện Tại", "Mở phim Này Em Ơi", "Mở phim Hiện Tại Và Quá Khứ"]) expect([text, parse(text)]).toEqual([text, null]);
+
+    expect(parse("Mở phim đang xem")).toEqual(["NAVIGATE", { destination: "CONTINUE" }]);
+    const watching = e => { e.detail.context = { movie_id: "a" }; };
+    window.addEventListener("TIMI_PLAYER", watching);
+    try {
+      expect(parse("Phát phim đang xem")).toEqual(["PLAY", {}]);
+      expect(parse("Mở phim đang xem dở")).toEqual(["NAVIGATE", { destination: "CONTINUE" }]);
+    } finally { window.removeEventListener("TIMI_PLAYER", watching); }
+  });
+
   test("film titles and time marks keep their meaning", () => {
     for (const text of ["Mở phim Trang Quỳnh", "Mở phim Tốc Độ", "Mở phim Cuối Trang", "Xem phim Nhanh Hơn", "Tìm phim Hai Phượng", "Tìm phim Harry Potter", "Mở phim Kinh Dị"])
       expect([text, quickCommand(text)]).toEqual([text, null]);

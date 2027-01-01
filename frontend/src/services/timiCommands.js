@@ -11,8 +11,8 @@ export const fold = text => text.toLowerCase().normalize("NFD").replace(/[\u0300
 export const cmd = (name, payload = {}) => ({ action: "VOICE_CMD_" + name, payload });
 
 const actions = [
-  [/^(?:tam )?dung(?: phim| lai| video)?$|^khoan da$/, "PAUSE"],
-  [/^(?:bat|phat|xem|mo)(?: phim| lai| tiep| phim len)?$|^tiep tuc(?: chieu| phat)?$/, "PLAY"],
+  [/^(?:tam )?dung(?: phim| lai| video)?$|^dung phim lai$|^khoan da$/, "PAUSE"],
+  [/^(?:bat|phat|xem|mo)(?: phim| lai| tiep| phim len| tiep phim| phim tiep)?$|^tiep tuc(?: chieu| phat)?(?: phim)?$/, "PLAY"],
   [/^(?:chuyen |qua |mo )?(?:sang )?tap (?:tiep theo|ke tiep)$/, "NEXT_EPISODE"],
   [/^(?:quay lai |ve |chuyen )?tap truoc$/, "PREV_EPISODE"],
   [/^(?:tat tieng|tat am|im lang)$/, "MUTE"],
@@ -36,16 +36,21 @@ const isComment = text => /^(?:(?:hey|timi|oi|lam|on|giup|minh|hay|cho|toi|em) )
 // "Thoát khỏi" (leave) and "xóa khỏi" (remove from) are not the refusal "khỏi" either.
 const beforeTitle = text => text.replace(/^((?:(?:hey|timi|ơi|hãy|cho|giúp|anh|em|tôi|mình)[\s,]+)*(?:mở|bật|xem|coi|phát|tìm)\s(?:.*?\s)?phim\s).*/iu, "$1").replace(/((?:thoát|xóa|xoá|bỏ|gỡ)(?: phim)?(?: này)?) khỏi/giu, "$1");
 const negative = text => /(?:^|[\s.,!?])(?:đừng|chớ|không được|khỏi)(?:[\s.,!?]|$)/iu.test(beforeTitle(text));
+// "Cái phim hiện tại", "tập này": the film on screen, not a title to look for.
+const onScreen = text => text.replace(/\bcai (?=(?:bo )?(?:phim|video|tap)\b)/, "")
+  .replace(/\b(?:bo )?(?:phim|video|tap)(?: (?:hien tai|nay)| dang (?:xem|mo|chieu|phat))(?=$| (?:len|lai|tiep)$)/, (said) =>
+    said.includes(" dang ") && !playerState().context ? said : "phim");
+
 export function quickCommand(transcript) {
   if (negative(transcript)) return null;
-  const words = fold(transcript.replace(/(tập|tap|trang)\s+sau(?=\s|[.,!?]|$)/iu, "$1 tiếp theo")).replace(/\b(?:cho|giup) (?:anh|toi|em|minh)\b/g, "").replace(/\s+/g, " ").trim()
+  const words = onScreen(fold(transcript.replace(/(tập|tap|trang)\s+sau(?=\s|[.,!?]|$)/iu, "$1 tiếp theo")).replace(/\b(?:cho|giup) (?:anh|toi|em|minh)\b/g, "").replace(/\s+/g, " ").trim()
     .replace(/^bac phim/, "bat phim")
     .replace(/^phat tiet$/, "phat tiep").replace(/^(tat|bat|tang|giam) tien$/, "$1 tieng")
     .replace(/(^| )long tien$/, "$1long tieng")
     .replace(/^tiep tuc chieu/, "phat tiep").replace(/^(?:tu|toi|thua|thue) (lui|toi) /, "tua $1 ")
     .replace(/^quay lai doan vua roi$/, "tua lui 10 giay").replace(/^(?:hey )?timi (?:oi )?/, "")
     .replace(/^(?:(?:toi|minh|em|anh) )?muon /, "").replace(/^(?:hay |lam on )/, "")
-    .replace(/(?: (?:giup|cho) (?:anh|em|toi|minh))?(?: (?:nhe|di|nha|nay|luon|thoi|voi|dum|gium|a))*$/, "")
+    .replace(/(?: (?:giup|cho) (?:anh|em|toi|minh))?(?: (?:nhe|di|nha|nay|luon|thoi|voi|dum|gium|a))*$/, ""))
     .replace(/^(?:dinh|nhin|dung) phi[mn]$/, "dung phim");
   for (const [pattern, name] of actions) if (pattern.test(words)) return cmd(name);
   const text = numbers(words);

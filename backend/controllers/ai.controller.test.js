@@ -126,6 +126,13 @@ test('buildDeterministicVoiceToolCalls covers navigation and scroll commands', (
   }
 });
 
+test('the film on screen is never looked up as a title', () => {
+  const titles = text => buildDeterministicVoiceToolCalls(text).filter(c => c.function.name === 'play_specific_movie')
+    .map(c => getToolArguments(c).movie_name);
+  for (const text of ['Phát cái phim hiện tại', 'Mở phim này', 'Xem bộ phim đang xem', 'Bật phim hiện tại lên']) assert.deepEqual(titles(text), [], text);
+  for (const title of ['Cuộc Sống Hiện Tại', 'Này Em Ơi']) assert.deepEqual(titles('Mở phim ' + title), [title]);
+});
+
 test('scrolling to a named section is not just one step down', () => {
   assert.deepEqual(buildDeterministicVoiceToolCalls('Cuộn xuống chỗ phim mới cập nhật'), []);
 });
