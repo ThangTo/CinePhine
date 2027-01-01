@@ -2,6 +2,8 @@ const mongoose = require('mongoose');
 
 const User = require('../models/user.model');
 const ViewHistory = require('../models/view_history.model');
+const coinLedgerService = require('./coinLedger.service');
+const notificationService = require('./notification.service');
 
 /**
  * Watch Streak Logic
@@ -11,8 +13,16 @@ const ViewHistory = require('../models/view_history.model');
  * - Streak increments by 1 for each consecutive qualified watch day
  * - Streak resets to 1 when the user qualifies again after missing a day
  * - longestStreak tracks the personal best
+ * - The day a streak reaches a milestone pays its coins, once per account and never for days already past
  */
 const MIN_WATCH_SECONDS = 600;
+
+const STREAK_REWARDS = [
+  { days: 7, coins: 50 },
+  { days: 30, coins: 200 },
+  { days: 100, coins: 500 },
+  { days: 365, coins: 2000 },
+];
 
 // Days turn at midnight in Vietnam wherever the server runs. UTC+7 all year, no daylight saving.
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -76,6 +86,9 @@ const getWatchSecondsForDay = async (userId, user, day) => {
   return clampWatchSeconds(todayWatchAgg[0]?.totalSeconds || 0);
 };
 
+const toRewards = (claimed = []) =>
+  STREAK_REWARDS.map((reward) => ({ ...reward, claimed: claimed.includes(reward.days) }));
+
 const buildStreakPayload = (user, todaySeconds, referenceDate = new Date()) => ({
   currentStreak: getCurrentStreakValue(user, referenceDate),
   longestStreak: user.longestStreak || 0,
@@ -83,6 +96,7 @@ const buildStreakPayload = (user, todaySeconds, referenceDate = new Date()) => (
   lastQualifiedWatchDate: user.lastQualifiedWatchDate || null,
   isActiveToday: todaySeconds >= MIN_WATCH_SECONDS,
   todayProgress: Math.floor(todaySeconds / 60),
+  rewards: toRewards(user.streakRewards),
 });
 
 /**
@@ -96,6 +110,46 @@ const getStreak = async (userId) => {
   const todaySeconds = await getWatchSecondsForDay(userId, user, today);
 
   return buildStreakPayload(user, todaySeconds, today);
+};
+
+/**
+ * Pay the milestone this streak has just reached. Never throws: watching must go on.
+ * @returns {Promise<number[]>} milestones paid so far
+ */
+const payMilestone = async (userId, { watchStreak, streakRewards }) => {
+  const claimed = streakRewards || [];
+  const reward = STREAK_REWARDS.find(({ days }) => days === watchStreak);
+  if (!reward || claimed.includes(reward.days)) return claimed;
+
+  const { days, coins } = reward;
+  try {
+    // The $ne condition is the lock: of several heartbeats at once, one marks the milestone and pays.
+    const { modifiedCount } = await User.updateOne(
+      { _id: userId, streakRewards: { $ne: days } },
+      { $addToSet: { streakRewards: days } },
+    );
+    if (modifiedCount) {
+      await coinLedgerService.applyCoinChange({
+        userId,
+        delta: coins,
+        reason: 'streak_milestone',
+        sourceType: 'streak_milestone',
+        sourceId: days,
+        note: `Thưởng chuỗi xem ${days} ngày liên tiếp`,
+      });
+      await notificationService.createNotification({
+        userId,
+        title: `Chuỗi ${days} ngày, bạn có huy hiệu mới!`,
+        message: `Bạn đã xem phim ${days} ngày liên tiếp và được tặng ${coins.toLocaleString('vi-VN')} coin.`,
+        type: 'system',
+        targetUrl: '/account?tabs=streak',
+      });
+    }
+  } catch (error) {
+    // No rollback: the coins may already be credited, so reopening the milestone could pay twice.
+    console.error('[watchStreak] milestone payout failed', { userId: String(userId), days, message: error.message });
+  }
+  return [...claimed, days];
 };
 
 /**
@@ -142,9 +196,11 @@ const recordStreak = async (userId, secondsWatched = 0) => {
   }
 
   await user.save();
+  const streakRewards = didReachThreshold && !qualifiedToday ? await payMilestone(userId, user) : user.streakRewards;
 
   return {
     ...buildStreakPayload(user, todaySeconds, now),
+    rewards: toRewards(streakRewards),
     minutesWatchedToday: Math.floor(todaySeconds / 60),
     thresholdMinutes: MIN_WATCH_SECONDS / 60,
   };

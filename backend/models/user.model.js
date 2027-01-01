@@ -70,6 +70,11 @@ const userSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    // Streak milestones (in days) whose coins were paid, each once per account
+    streakRewards: {
+      type: [Number],
+      default: [],
+    },
     lastQualifiedWatchDate: {
       type: Date,
       default: null,

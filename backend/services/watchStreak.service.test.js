@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 
 const User = require('../models/user.model');
 const ViewHistory = require('../models/view_history.model');
+const coinLedgerService = require('./coinLedger.service');
+const notificationService = require('./notification.service');
 const { getStreak, getStreakCalendar, recordStreak } = require('./watchStreak.service');
 
 const USER_ID = '64b000000000000000000001';
@@ -87,4 +89,53 @@ test('the day turns at midnight in Vietnam, not at the server\'s midnight', asyn
 
   t.mock.timers.setTime(at(2027, 0, 4, 0, 1).getTime());
   assert.equal((await getStreak(USER_ID)).currentStreak, 0);
+});
+
+// One stored account; each read is a separate copy, as two requests at once would see it.
+const mockAccount = (t, stored) => {
+  const paid = [];
+  t.mock.timers.enable({ apis: ['Date'], now: at(2027, 0, 10, 20) });
+  t.mock.method(ViewHistory, 'aggregate', async () => []);
+  t.mock.method(User, 'findById', async () => {
+    const copy = { ...stored, streakRewards: [...stored.streakRewards] };
+    copy.save = async () => { const { save, streakRewards, ...rest } = copy; Object.assign(stored, rest); };
+    return copy;
+  });
+  t.mock.method(User, 'updateOne', async ({ streakRewards: { $ne: days } }) => {
+    if (stored.streakRewards.includes(days)) return { modifiedCount: 0 };
+    stored.streakRewards.push(days);
+    return { modifiedCount: 1 };
+  });
+  t.mock.method(coinLedgerService, 'applyCoinChange', async (change) => { paid.push(change); });
+  t.mock.method(notificationService, 'createNotification', async () => {});
+  return paid;
+};
+const account = (watchStreak, longestStreak, streakRewards = []) =>
+  ({ watchStreak, longestStreak, streakRewards, lastQualifiedWatchDate: at(2027, 0, 9, 20) });
+
+test('reaching a milestone pays its coins once, even when two heartbeats arrive together', async (t) => {
+  const paid = mockAccount(t, account(6, 6));
+  const [first] = await Promise.all([recordStreak(USER_ID, 600), recordStreak(USER_ID, 600)]);
+  await recordStreak(USER_ID, 600);
+
+  assert.deepEqual(paid.map(({ delta, reason, sourceId }) => [delta, reason, sourceId]), [[50, 'streak_milestone', 7]]);
+  assert.equal(notificationService.createNotification.mock.callCount(), 1);
+  assert.deepEqual(first.rewards[0], { days: 7, coins: 50, claimed: true });
+  assert.deepEqual(first.rewards.map(({ coins }) => coins), [50, 200, 500, 2000]);
+});
+
+test('a milestone already paid, or passed before rewards existed, pays nothing', async (t) => {
+  assert.equal((await (async () => { const paid = mockAccount(t, account(6, 24, [7])); await recordStreak(USER_ID, 600); return paid; })()).length, 0);
+  t.mock.reset();
+  const paid = mockAccount(t, account(8, 8));
+  await recordStreak(USER_ID, 600);
+  assert.equal(paid.length, 0);
+});
+
+test('a failed payout still records the streak', async (t) => {
+  mockAccount(t, account(29, 29));
+  t.mock.method(console, 'error', () => {});
+  t.mock.method(coinLedgerService, 'applyCoinChange', async () => { throw new Error('offline'); });
+  assert.equal((await recordStreak(USER_ID, 600)).currentStreak, 30);
+  assert.equal(console.error.mock.callCount(), 1);
 });
