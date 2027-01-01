@@ -141,6 +141,8 @@ const accepts = transcript => {
 const wantsOthers = text => /(?:\b(?:khac|nua)|\bcon (?:phim )?(?:gi|nao).*|\bkhong (?:co )?(?:thich|ung).*)(?: (?:di|nhe|nha|khong|a))*$/.test(text);
 const filmHint = /(?:mới nhất|năm\s+\S+|(?:19|20)\d\d).*$/iu;
 const isFilmHint = text => /^(?:(?:toi|minh|em|anh|muon|noi|mo|xem|chon|lay|cho|la|cai|phim|ban|phan|bo) )*(?:moi nhat|nam \S+|(?:19|20)\d\d)/.test(text);
+const onlyYear = /^(?:(?:toi|minh|em|anh|muon|noi|mo|xem|chon|lay|cho|la|cai|phim|ban|phan|bo|nam|ra) )*((?:19|20)\d\d)(?: (?:di|nhe|nha|a|do|ay|thoi|luon))*$/;
+const pointsAtList = /^(?:(?:toi|minh|em|anh|muon|cho|chon|lay|mo|xem|coi) )*(?:cai|bo|ban|phan|con) /;
 const isNewRequest = text => /\b(?:mo|xem|coi|tim|phat|bat) \S+/.test(text);
 
 function choiceAnswer(transcript, pending, session) {
@@ -162,11 +164,28 @@ function choiceAnswer(transcript, pending, session) {
   const named = part.includes(" ") ? all.filter(c => c.title && numbers(fold(c.title)).includes(part)) : [];
   if (named.length === 1) return { choice: named[0] };
   if (named.length && named.length < all.length) return offer(named, "Có ");
+  const year = text.match(onlyYear)?.[1];
+  const inYear = year ? all.filter(c => c.title?.endsWith(" " + year)) : [];
+  if (inYear.length === 1) return { choice: inYear[0] };
+  if (inYear.length) return offer(inYear, "Có ");
   const hint = raw.match(filmHint);
   const refined = hint && pending.query && { request: "Mở phim " + pending.query + " " + hint[0] };
   if (refined && isFilmHint(text)) return refined;
-  if (isNewRequest(text)) return { request: raw };
+  // "Xem cái có chiếc cốc" points at the list, "mở phim Doraemon" does not.
+  if (isNewRequest(text) && !pointsAtList.test(text)) return { request: raw };
   return refined && isFilmHint(text.replace(fold(pending.query) + " ", "")) ? refined : {};
+}
+
+// What the rules cannot read, such as "cái có chiếc cốc", goes to the LLM together with the whole list.
+async function askWhichFilm(transcript, films, signal) {
+  try {
+    const { data } = await http.post("/ai/command", {
+      transcript, context: { choices: films.map(({ title }) => ({ title })) },
+    }, { signal, timeout: 15000, meta: { requiresAuth: true } });
+    return films[data.choice - 1];
+  } catch {
+    checkActive(signal);
+  }
 }
 
 const declines = text => /^(?:da )?(?:khong|huy|thoi|bo qua|dung)(?: |$)/.test(text);
@@ -180,11 +199,16 @@ async function confirm(transcript, session, navigate, signal) {
   if (pending.choices) {
     const n = selectIndex(text);
     let choice = pending.choices[yes && pending.choices.length === 1 ? 0 : n];
-    if (!choice && n < 0) {
+    if (!choice) {
       const answer = choiceAnswer(transcript, pending, session);
       if (answer.reply) return answer.reply;
       if (answer.request) return single(answer.request, session, navigate, signal);
       choice = answer.choice;
+    }
+    if (!choice && !declines(text)) {
+      choice = await askWhichFilm(transcript, [...pending.choices, ...(pending.more || [])], signal);
+      checkActive(signal);
+      if (!choice && isNewRequest(text)) return single(transcript, session, navigate, signal);
     }
     if (!choice) {
       if (pending.asked || declines(text)) return "Đã hủy chọn phim.";
@@ -206,7 +230,7 @@ async function confirm(transcript, session, navigate, signal) {
 }
 
 export function selectIndex(text) {
-  const match = numbers(text.replace(/\b(?:thu nhat|dau tien)\b/, "thu 1")).match(/^(?:(?:mo|xem|chon) )?(?:phim |bo )?(?:thu |so )?(\d+)(?: di)?$/);
+  const match = numbers(text.replace(/\b(?:thu nhat|dau tien)\b/, "thu 1")).match(/^(?:(?:mo|xem|chon) )?(?:phim |bo )?(?:thu |so )?(\d{1,2})(?: di)?$/);
   return match ? Number(match[1]) - 1 : -1;
 }
 

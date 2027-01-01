@@ -60,7 +60,15 @@ function splitTitle(title) {
 
 // Whole words only, so "Conan" matches "Conan: Thiên Thần" but "Mai" does not match "Maika".
 const plain = (text) => ' ' + fold(text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
-const inSeries = (title) => (c) => c.names.some((name) => plain(name).includes(plain(title)));
+// Other words may stand in between: "Doraemon binh đoàn người sắt" is "Doraemon: Nobita và Binh Đoàn Người Sắt".
+const inSeries = (title) => {
+  const said = plain(title).trim().split(' ');
+  return (c) => c.names.some((name) => {
+    let found = 0;
+    for (const word of plain(name).trim().split(' ')) if (word === said[found]) found++;
+    return found === said.length;
+  });
+};
 
 const labelOf = (c) => c.title + (c.year ? ' ' + c.year : '');
 const open = (c) => ({ directReply: 'Em mở phim ' + labelOf(c) + '.',
@@ -72,7 +80,7 @@ const choose = (list, query) => ({ action: 'VOICE_CMD_CHOOSE', payload: {
 } });
 
 async function findTitle(args, context) {
-  const title = String(args.movie_name || '').trim().slice(0, 120);
+  const title = String(args.movie_name || '').trim().slice(0, 120).replace(/ mà có (?=\S)/iu, ' ');
   if (!title) return { directReply: 'Bạn muốn xem phim nào?' };
   const wanted = splitTitle(title);
   const hinted = wanted.year || wanted.newest;
@@ -128,7 +136,9 @@ function pickTitle(title, candidates) {
   const exact = candidates.filter(c => c.score === 1);
   if (exact.length === 1) return open(exact[0]);
   const named = inSeries(title);
-  const options = candidates.filter(c => c.score >= 0.48 || named(c)).slice(0, 12);
+  // Films that only look alike are for a misheard title, when no film holds its words.
+  const holding = candidates.filter(named);
+  const options = (holding.length ? holding : candidates.filter(c => c.score >= 0.48)).slice(0, 12);
   if (!options.length) {
     return { directReply: 'Bạn chọn phim trong kết quả tìm kiếm nhé.', command: {
       action: 'VOICE_CMD_NAVIGATE', payload: { destination: 'SEARCH', search_query: title },
@@ -137,6 +147,7 @@ function pickTitle(title, candidates) {
   return listTitles(options, title);
 }
 
+const { complete } = require('./llm');
 const { runAgent } = require('./chat');
 const userService = require('./user.service');
 const voices = { 'long tieng': 'long-tieng', 'thuyet minh': 'thuyet-minh', vietsub: 'vietsub', 'phu de': 'vietsub' };
@@ -247,4 +258,34 @@ async function conversation(text, context, history, user) {
   return { ...voiceReply(reply), chat: true, movies };
 }
 
-module.exports = { findTitle, conversation, preferredAudio };
+const PICK_TOOL = [{ type: 'function', function: {
+  name: 'choose_film',
+  description: 'Chọn một phim trong danh sách theo lời người dùng.',
+  parameters: { type: 'object', properties: { number: { type: 'integer', description: 'Số thứ tự trong danh sách' } }, required: ['number'] },
+} }];
+
+// Which film of the list the user means, as its number, or null when it is none of them.
+async function pickFromList(text, choices, ask = complete) {
+  const titles = choices.slice(0, 12).map((c) => c?.title);
+  if (!titles.length || !titles.every((title) => title && typeof title === 'string')) return null;
+  const result = await ask({
+    scope: 'TIMI',
+    messages: [
+      { role: 'system', content: 'Trợ lý vừa đọc danh sách phim sau, số ở cuối tên là năm:\n'
+        + titles.map((title, i) => (i + 1) + '. ' + title.slice(0, 120)).join('\n')
+        + '\nCâu của người dùng đến từ micro nên có thể sai chính tả, và năm có thể đọc bằng chữ. Nếu câu đó chỉ đúng một phim trong danh sách '
+        + '(theo năm, một phần tên, cũ nhất, mới nhất, vị trí...) thì gọi choose_film. Nếu không rõ hoặc họ muốn phim khác thì KHÔNG gọi tool.' },
+      { role: 'user', content: text },
+    ],
+    tools: PICK_TOOL,
+    tool_choice: 'auto',
+    max_tokens: 60,
+    temperature: 0,
+  });
+  try {
+    const { number } = JSON.parse(result.toolCalls[0].function.arguments);
+    return Number.isInteger(number) && number >= 1 && number <= titles.length ? number : null;
+  } catch { return null; }
+}
+
+module.exports = { findTitle, pickFromList, conversation, preferredAudio };

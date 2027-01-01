@@ -121,3 +121,27 @@ test('words like "hot" or "mới nhất" inside a request for a title do not ope
     assert.ok(!body.movies, text);
   }
 });
+
+test('a film is found by words of its title with others in between', async (t) => {
+  const data = [{ id: 'a', name: 'Doraemon: Nobita và Binh Đoàn Người Sắt', year: 1986 }, { id: 'b', name: 'Doraemon: Nobita và Binh Đoàn Người Sắt', year: 2011 },
+    { id: 'c', name: 'Doraemon: Nobita và Người Khổng Lồ Xanh', year: 2008 }];
+  t.mock.method(movieService, 'search', async () => ({ data }));
+  for (const movie_name of ['Doraemon binh đoàn người sắt 2011', 'Doraemon mà có binh đoàn người sắt năm 2011']) {
+    assert.equal((await findTitle({ movie_name }, {})).command.payload.id, 'b', movie_name);
+  }
+  // Without a year both are offered, and not the film that only looks alike.
+  const { command } = await findTitle({ movie_name: 'Doraemon mà có binh đoàn người sắt' }, {});
+  assert.deepEqual([...command.payload.choices, ...command.payload.more].map((c) => c.id), ['a', 'b']);
+});
+
+test('the LLM may only pick a number that is in the list', async () => {
+  const { pickFromList } = require('./timi.service');
+  const choices = [{ title: 'Doraemon 1986' }, { title: 'Doraemon 2011' }];
+  const answer = (args) => async (request) => {
+    assert.match(request.messages[0].content, /2\. Doraemon 2011/);
+    return { toolCalls: args && [{ function: { name: 'choose_film', arguments: args } }] };
+  };
+  assert.equal(await pickFromList('bộ sau', choices, answer('{"number":2}')), 2);
+  for (const bad of ['{"number":3}', '{"number":0}', '{"number":"x"}', '{', null]) assert.equal(await pickFromList('gì đó', choices, answer(bad)), null);
+  assert.equal(await pickFromList('gì đó', [{}, null], answer('{"number":1}')), null);
+});

@@ -1,7 +1,7 @@
 const { complete } = require('../services/llm');
 const Movie = require('../models/movie.model');
 const UserFavorite = require('../models/user_favorite.model');
-const { findTitle, conversation, preferredAudio } = require('../services/timi.service');
+const { findTitle, pickFromList, conversation, preferredAudio } = require('../services/timi.service');
 const { generateTtsAudio } = require('../utils/ttsUtils');
 const movieService = require('../services/movie.service');
 
@@ -858,6 +858,9 @@ const processVoiceCommand = async (req, res) => {
     const interaction = interactionIntent(tokens);
     if (interaction?.action !== 'COMMENT' && isRefusal(transcript)) {
       return res.json({ success: false, commands: [], reply: 'Dạ, em giữ nguyên.' });
+    }
+    if (Array.isArray(context.choices) && context.choices.length) {
+      return res.json({ success: true, commands: [], choice: await pickFromList(transcript, context.choices) });
     }
     const safeHistory = Array.isArray(history) ? history.slice(-6).map(msg => ({
       role: msg?.role === 'assistant' ? 'assistant' : 'user',

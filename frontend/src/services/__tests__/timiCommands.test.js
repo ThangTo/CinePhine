@@ -170,6 +170,42 @@ describe("answers to a pending question", () => {
       expect(http.post).not.toHaveBeenCalled();
     });
 
+    const opened = async (answer, n) => {
+      const navigate = jest.fn();
+      window.removeEventListener("TIMI_PLAYER", onPlayer);
+      const open = e => { e.detail.context = { movie_id: String(n).repeat(24), current_episode: 1 }; };
+      window.addEventListener("TIMI_PLAYER", open);
+      try {
+        expect(await runCommand(answer, list(), navigate, signal)).toBe("Đã mở phim.");
+      } finally { window.removeEventListener("TIMI_PLAYER", open); }
+      expect(navigate.mock.calls[0][0]).toContain(String(n).repeat(24));
+    };
+
+    test.each([["Chọn bộ 2005", 2], ["Chọn bộ 2011", 4], ["Bộ năm 2001 đi", 3], ["Phim 2009", 1], ["Cho tôi cái bộ năm 2011 nhé", 4]])(
+      "%s picks the film of that year from the list", async (answer, n) => {
+        await opened(answer, n);
+        expect(http.post).not.toHaveBeenCalled();
+      });
+
+    test.each([["Cái có chiếc cốc á", 2], ["Bộ hai không mười một", 4], ["Xem cái bộ cũ nhất", 3]])(
+      "%s is left to the LLM, which sees the whole list", async (answer, n) => {
+        http.post.mockResolvedValueOnce({ data: { success: true, commands: [], choice: n } });
+        await opened(answer, n);
+        const [, body] = http.post.mock.calls[0];
+        expect(body.transcript).toBe(answer);
+        expect(body.context.choices).toHaveLength(5);
+      });
+
+    test("when the LLM finds none of them, a request is a request and the rest is asked again", async () => {
+      http.post.mockResolvedValueOnce({ data: { success: true, commands: [], choice: null } });
+      expect(await runCommand("Xem bộ Tứ Siêu Đẳng", list(), jest.fn(), signal)).toBe("Em mở phim.");
+      expect(http.post).toHaveBeenCalledTimes(2);
+      http.post.mockRejectedValueOnce(Error("offline"));
+      const session = list();
+      expect(await runCommand("Con mèo", session, jest.fn(), signal)).toMatch(/\?$/);
+      expect(session.pending.choices).toHaveLength(3);
+    });
+
     test("part of a title picks that film, even one not read out yet", async () => {
       const navigate = jest.fn();
       window.removeEventListener("TIMI_PLAYER", onPlayer);
