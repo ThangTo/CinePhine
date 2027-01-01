@@ -126,6 +126,34 @@ test('buildDeterministicVoiceToolCalls covers navigation and scroll commands', (
   }
 });
 
+test('the LLM decides what to do with the film on screen', async t => {
+  const { executeToolCalls } = require('./ai.controller');
+  const favorites = require('../models/user_favorite.model');
+  const id = '65abcdef0123456789abcdef';
+  t.mock.method(require('../models/movie.model'), 'findById', () => ({ lean: async () => ({ _id: id }) }));
+  t.mock.method(require('../services/movie.service'), 'invalidateForYou', async () => {});
+  t.mock.method(favorites, 'findOne', async () => null);
+  const create = t.mock.method(favorites, 'create', async () => ({}));
+  const remove = t.mock.method(favorites, 'deleteOne', async () => ({ deletedCount: 1 }));
+  const act = (said, args) => executeToolCalls([{ function: { name: 'interact_current_movie', arguments: JSON.stringify(args) } }],
+    { id: 'u' }, { current_path: '/watch/' + id, movie_name: 'Harry Potter và Hòn Đá Phù Thủy', _transcript: said });
+
+  assert.match((await act('Thêm phim vô danh sách yêu thích', { action: 'FAVORITE' })).directReply, /Đã lưu/);
+  assert.match((await act('Thả tim cho Harry Potter đi', { action: 'FAVORITE', movie_name: 'Harry Potter' })).directReply, /Đã lưu/);
+  assert.equal(create.mock.callCount(), 2);
+  assert.match((await act('Gỡ nó ra khỏi mục ưa thích', { action: 'UNFAVORITE' })).directReply, /Đã bỏ/);
+  assert.equal(remove.mock.callCount(), 1);
+
+  // Another film was named, so the one on screen must stay as it is.
+  assert.match((await act('Thêm Avatar vào yêu thích', { action: 'FAVORITE', movie_name: 'Avatar' })).directReply, /Avatar/);
+  assert.match((await act('Làm gì đó', { action: 'DELETE' })).directReply || '', /^$/);
+  assert.equal(create.mock.callCount(), 2);
+
+  // A comment is a draft in the user's own words only.
+  const draft = await act('Viết giùm là phim hay quá', { action: 'COMMENT', comment_text: 'phim hay quá' });
+  assert.deepEqual(draft.commands, [{ action: 'VOICE_CMD_DRAFT', payload: { movieId: id, content: 'phim hay quá' } }]);
+});
+
 test('the film on screen is never looked up as a title', () => {
   const titles = text => buildDeterministicVoiceToolCalls(text).filter(c => c.function.name === 'play_specific_movie')
     .map(c => getToolArguments(c).movie_name);
@@ -213,7 +241,7 @@ test('comment dictation takes precedence over words inside the draft', async t =
   const result = await say('Timi ơi bình luận ' + content);
   assert.deepEqual(result.commands, [{ action: 'VOICE_CMD_DRAFT', payload: { movieId: id, content } }]);
   assert.deepEqual((await say('Bình luận ' + 'a'.repeat(501))).commands, []);
-  const fake = buildDeterministicVoiceToolCalls('Thích phim');
+  const fake = [{ function: { name: 'interact_current_movie', arguments: JSON.stringify({ action: 'COMMENT', comment_text: 'Phim dở tệ' }) } }];
   const rejected = await executeToolCalls(fake, user, { ...context, _transcript: 'Dừng phim' });
   assert.match(rejected.directReply, /nói rõ/);
 });

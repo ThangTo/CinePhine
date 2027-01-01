@@ -1,6 +1,7 @@
 import { quickCommand, runCommand, isControl } from "../timiCommands";
 import { scrollPage, turnPage } from "../timiPage";
 import { control } from "../timiPlayer";
+import http from "../../lib/axios";
 jest.mock("../../lib/axios", () => ({ post: jest.fn() }));
 
 const signal = new AbortController().signal;
@@ -34,7 +35,7 @@ describe("what the user may ask of the page", () => {
   });
 
   test.each([
-    ["Mở danh sách phim yêu thích của tôi", "FAVORITES"], ["Vào trang yêu thích", "FAVORITES"], ["Mở danh sách xem sau", "WATCHLIST"],
+    ["Mở danh sách phim yêu thích của tôi", "FAVORITES"], ["Vào trang yêu thích", "FAVORITES"], ["Vô danh sách yêu thích", "FAVORITES"], ["Mở danh sách xem sau", "WATCHLIST"],
     ["Mở lịch sử xem", "CONTINUE"], ["Mở phim đang xem dở", "CONTINUE"], ["Mở thông báo", "NOTIFICATIONS"], ["Xem nhiệm vụ", "QUESTS"],
     ["Mở lịch sử coin", "COINS"], ["Mở trang premium", "PREMIUM"], ["Vào trang nạp xu", "RECHARGE"], ["Mở bộ lọc phim", "FILTER"],
     ["Quay lại trang trước", "BACK"], ["Về trang chủ", "HOME"],
@@ -84,7 +85,7 @@ describe("what the user may ask of the player", () => {
     for (const text of ["Phát cái phim hiện tại", "Mở phim này đi", "Phát tiếp phim hiện tại", "Xem cái phim này", "Phát tập hiện tại", "Tiếp tục phát phim này"])
       expect([text, parse(text)]).toEqual([text, ["PLAY", {}]]);
     expect(parse("Dừng cái phim hiện tại lại")).toEqual(["PAUSE", {}]);
-    for (const text of ["Mở phim Cuộc Sống Hiện Tại", "Mở phim Này Em Ơi", "Mở phim Hiện Tại Và Quá Khứ"]) expect([text, parse(text)]).toEqual([text, null]);
+    for (const text of ["Vô Gian Đạo", "Mở phim Cuộc Sống Hiện Tại", "Mở phim Này Em Ơi", "Mở phim Hiện Tại Và Quá Khứ"]) expect([text, parse(text)]).toEqual([text, null]);
 
     expect(parse("Mở phim đang xem")).toEqual(["NAVIGATE", { destination: "CONTINUE" }]);
     const watching = e => { e.detail.context = { movie_id: "a" }; };
@@ -94,6 +95,13 @@ describe("what the user may ask of the player", () => {
       expect(parse("Mở phim đang xem dở")).toEqual(["NAVIGATE", { destination: "CONTINUE" }]);
     } finally { window.removeEventListener("TIMI_PLAYER", watching); }
   });
+
+  test.each(["Xóa phim này ra khỏi danh sách yêu thích", "Gỡ bộ phim này khỏi yêu thích", "Thêm phim vô danh sách yêu thích"])(
+    "%s is sent on, not taken as a refusal", async text => {
+      http.post.mockResolvedValueOnce({ data: { success: true, commands: [], reply: "ok" } });
+      expect(await runCommand(text, { history: [] }, jest.fn(), signal)).toBe("ok");
+      expect(http.post.mock.calls.at(-1)[1].transcript).toBe(text);
+    });
 
   test("film titles and time marks keep their meaning", () => {
     for (const text of ["Mở phim Trang Quỳnh", "Mở phim Tốc Độ", "Mở phim Cuối Trang", "Xem phim Nhanh Hơn", "Tìm phim Hai Phượng", "Tìm phim Harry Potter", "Mở phim Kinh Dị"])

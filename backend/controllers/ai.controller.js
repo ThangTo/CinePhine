@@ -118,12 +118,13 @@ const TOOLS = [
     type: 'function',
     function: {
       name: 'interact_current_movie',
-      description: 'Tương tác với phim ĐANG XEM (thích/lưu phim, bỏ thích, hoặc viết bình luận). CHỈ GỌI KHI ĐANG MỞ PHIM (is_video_playing hoặc URL là trang xem phim).',
+      description: 'Tương tác với phim ĐANG XEM (FAVORITE=thêm vào danh sách yêu thích/thích/lưu/thả tim, UNFAVORITE=bỏ khỏi yêu thích, COMMENT=viết bình luận). CHỈ GỌI KHI ĐANG MỞ PHIM (is_video_playing hoặc URL là trang xem phim).',
       parameters: {
         type: 'object',
         properties: {
           action: { type: 'string', enum: ['FAVORITE', 'UNFAVORITE', 'COMMENT'] },
-          comment_text: { type: 'string', description: 'Nội dung bình luận nếu action là COMMENT' },
+          comment_text: { type: 'string', description: 'Nội dung bình luận nếu action là COMMENT, đúng nguyên văn lời người dùng' },
+          movie_name: { type: 'string', description: 'CHỈ điền khi người dùng nêu tên một phim cụ thể. Bỏ trống khi họ nói "phim này", "phim hiện tại" hoặc không nêu tên.' },
         },
         required: ['action'],
       },
@@ -687,6 +688,7 @@ async function executeDeterministicVoiceFallback(transcript, user, context) {
 // ====================================================================
 // MAP & EXECUTE tool_calls
 // ====================================================================
+const plain = (text) => String(text || '').normalize('NFC').toLowerCase().trim();
 const allowed = (tool, field, args) => TOOLS.find((t) => t.function.name === tool)
   .function.parameters.properties[field].enum.includes(args[field]);
 
@@ -768,9 +770,18 @@ async function executeToolCalls(toolCalls, user, context) {
       }
 
       case 'interact_current_movie': {
-        const intent = interactionIntent(getVoiceTokens(context._transcript));
-        if (!intent || intent.action !== args.action) {
-          directReply = 'Bạn nói rõ yêu cầu tương tác với phim nhé.';
+        // The LLM (or a fixed phrase) has decided what is wanted. Only the words of a comment must be the user's own.
+        if (!allowed(name, 'action', args)) continue;
+        const spoken = interactionIntent(getVoiceTokens(context._transcript));
+        const dictated = spoken?.action === 'COMMENT' ? spoken.comment_text
+          : plain(context._transcript).includes(plain(args.comment_text)) ? args.comment_text : undefined;
+        if ((args.action === 'COMMENT') !== (spoken?.action === 'COMMENT') && (args.action !== 'COMMENT' || !dictated)) {
+          directReply = 'Bạn nói rõ giúp em nội dung muốn bình luận nhé.';
+          break;
+        }
+        const other = normalizeVoiceText(args.movie_name);
+        if (other && !normalizeVoiceText(context.movie_name).includes(other)) {
+          directReply = 'Em chỉ làm được với phim đang mở. Bạn mở phim ' + String(args.movie_name).slice(0, 80) + ' trước nhé.';
           break;
         }
         if (!user) {
@@ -804,7 +815,7 @@ async function executeToolCalls(toolCalls, user, context) {
             if (deletedCount) await movieService.invalidateForYou(user.id);
             directReply = deletedCount ? 'Đã bỏ phim khỏi danh sách yêu thích.' : 'Phim này chưa có trong danh sách yêu thích để bỏ.';
           } else if (args.action === 'COMMENT') {
-            const content = intent.comment_text;
+            const content = dictated;
             if (!content || content.length > 500) {
               directReply = content ? 'Bạn rút ngắn bình luận còn tối đa 500 ký tự nhé.'
                 : 'Bạn nói “Bình luận” kèm nội dung muốn đăng nhé.';
@@ -853,7 +864,8 @@ const processVoiceCommand = async (req, res) => {
       content: String(msg?.content || '').slice(0, 200),
     })) : [];
     const respond = data => res.json({ preferredAudio: preferredAudio(user), ...data });
-    if (!interaction) {
+    const savesFilm = /^(?:(?:hay|giup|cho|toi|minh|em|anh|muon) )*(?:them|luu|bo|xoa|go|dua|cho)\b.*\byeu thich\b/.test(normalized);
+    if (!interaction && !savesFilm) {
       const answer = await conversation(transcript.trim(), context, safeHistory, user);
       if (answer) return respond(answer);
     }
