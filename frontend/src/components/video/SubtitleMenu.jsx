@@ -1,6 +1,6 @@
 import React from "react";
 import { BarSpinner } from "components/common/LoadingState";
-import Tooltip from "../watch-page/Tooltip";
+import Tooltip from "components/common/Tooltip";
 
 const SubtitleMenu = ({
   subtitleOptions = [],

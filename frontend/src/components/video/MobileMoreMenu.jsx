@@ -1,7 +1,7 @@
 import React from "react";
 import { BarSpinner } from "components/common/LoadingState";
 import { createPortal } from "react-dom";
-import Tooltip from "../watch-page/Tooltip";
+import Tooltip from "components/common/Tooltip";
 
 const MobileMoreMenu = ({
   audioOptions,

@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
 import App from "./App";
+import { TooltipLayer } from "./components/common/Tooltip";
 import { initConsole } from "./utils/console";
 import * as serviceWorkerRegistration from "./serviceWorkerRegistration";
 import { initializePwaInstallPrompt } from "services/pwaInstall.service";
@@ -14,6 +15,7 @@ const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(
   <React.StrictMode>
     <App />
+    <TooltipLayer />
   </React.StrictMode>
 );
 

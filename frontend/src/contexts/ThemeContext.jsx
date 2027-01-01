@@ -260,6 +260,7 @@ export const ThemeProvider = ({ children }) => {
       "--ui-primary": isDefault ? "#ffd875" : colors.primary,
       "--ui-primary-hover": isDefault ? "#fde68a" : colors.primaryHover,
       "--ui-primary-text": isDefault ? "#ffd875" : (colors.primaryText || colors.primary),
+      "--ui-surface": isDefault ? "#1b1d27" : colors.surface,
       "--ui-on-primary": colors.onPrimary || "#191b24",
       "--ui-loading": isDefault ? "#f3bf1a" : (colors.primaryText || colors.primary),
     };

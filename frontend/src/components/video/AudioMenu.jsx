@@ -1,5 +1,5 @@
 import React from "react";
-import Tooltip from "../watch-page/Tooltip";
+import Tooltip from "components/common/Tooltip";
 
 const AudioMenu = ({
   audioOptions,
