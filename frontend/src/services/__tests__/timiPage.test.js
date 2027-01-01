@@ -22,6 +22,18 @@ describe("what the user may ask of the page", () => {
   ])("%s", (text, payload) => expect(parse(text)).toEqual(["SCROLL", payload]));
 
   test.each([
+    ["Cuộn xuống chỗ phim mới cập nhật, phim mới nhất", "phim moi cap nhat phim moi nhat"], ["Kéo xuống phim mới nhất đi", "phim moi nhat"],
+    ["Cuộn tới phần phim đang thịnh hành", "phim dang thinh hanh"], ["Xuống mục top 10 phim lẻ", "top 10 phim le"],
+    ["Lướt xuống chỗ phim chiếu rạp giúp tôi", "phim chieu rap"],
+    ["Cho mình coi cái mục phim mới cập nhật ở phía dưới", "phim moi cap nhat"],
+  ])("%s", (text, section) => expect(parse(text)).toEqual(["SCROLL", { section }]));
+
+  test("a place in the film is not a section of the page", () => {
+    for (const text of ["Kéo tới cuối phim", "Kéo tới phút 30", "Kéo phim tới đoạn cuối", "Cuộn xuống tập 5", "Kéo xuống phim", "Xem Mục Tiêu Cuối Cùng"])
+      expect([text, parse(text)?.[1].section]).toEqual([text, undefined]);
+  });
+
+  test.each([
     ["Mở danh sách phim yêu thích của tôi", "FAVORITES"], ["Vào trang yêu thích", "FAVORITES"], ["Mở danh sách xem sau", "WATCHLIST"],
     ["Mở lịch sử xem", "CONTINUE"], ["Mở phim đang xem dở", "CONTINUE"], ["Mở thông báo", "NOTIFICATIONS"], ["Xem nhiệm vụ", "QUESTS"],
     ["Mở lịch sử coin", "COINS"], ["Mở trang premium", "PREMIUM"], ["Vào trang nạp xu", "RECHARGE"], ["Mở bộ lọc phim", "FILTER"],
@@ -109,6 +121,41 @@ describe("carrying it out", () => {
     await moving;
     expect(window.scrollTo).toHaveBeenCalledTimes(1);
   });
+
+  // The home page: a section and its heading appear a moment after the screen reaches its place, never when rushing past.
+  const home = (...titles) => titles.forEach((title, i) => {
+    const place = document.createElement("div");
+    place.dataset.lazy = "";
+    place.scrollIntoView = () => {
+      top = 600 + i * 900;
+      setTimeout(() => {
+        delete place.dataset.lazy;
+        const heading = document.createElement("h3");
+        heading.textContent = title;
+        heading.getClientRects = () => [1];
+        heading.getBoundingClientRect = () => ({ top: 600 + i * 900 - top });
+        place.replaceChildren(heading);
+      }, 400);
+    };
+    document.body.append(place);
+  });
+  const titles = ["Top 10 người xem hàng đầu", "🔥 Phim Đang Viral", "Phim Mới Cập Nhật", "Phim Đang Thịnh Hành", "Top 10 Phim Lẻ Tuần Này"];
+
+  test.each([["phim moi cap nhat phim moi nhat", 2], ["phim moi nhat", 2], ["phim moi", 2], ["phim hot", 3],
+    ["top 10 phim le", 4], ["bang xep hang", 0]])(
+    "%s is found by its heading, even before it has loaded", async (section, index) => {
+      home(...titles);
+      await scrollPage({ section }, signal);
+      expect(top).toBe(600 + index * 900 - 100);
+    }, 15000);
+
+  test("a heading this page does not have is said plainly, and the page goes back", async () => {
+    height = 8000;
+    home(...titles);
+    top = 300;
+    await expect(scrollPage({ section: "phim hoat hinh" }, signal)).rejects.toThrow(/không thấy/);
+    expect(top).toBe(300);
+  }, 15000);
 
   test("a section that is not on this page is said plainly", async () => {
     await expect(scrollPage({ to: "COMMENTS" }, signal)).rejects.toThrow(/không có/);

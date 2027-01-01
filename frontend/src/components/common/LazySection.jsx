@@ -28,7 +28,7 @@ const LazySection = ({
   });
 
   return (
-    <div ref={ref} style={{ minHeight: isIntersecting ? "auto" : minHeight }}>
+    <div ref={ref} data-lazy={isIntersecting ? undefined : ""} style={{ minHeight: isIntersecting ? "auto" : minHeight }}>
       {isIntersecting ? (
         <SectionVisibleContext.Provider value={true}>{children}</SectionVisibleContext.Provider>
       ) : (

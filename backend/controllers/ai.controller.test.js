@@ -126,6 +126,10 @@ test('buildDeterministicVoiceToolCalls covers navigation and scroll commands', (
   }
 });
 
+test('scrolling to a named section is not just one step down', () => {
+  assert.deepEqual(buildDeterministicVoiceToolCalls('Cuộn xuống chỗ phim mới cập nhật'), []);
+});
+
 test('buildDeterministicVoiceToolCalls covers current movie interactions', () => {
   const favoriteToolCalls = buildDeterministicVoiceToolCalls('Thích phim');
   assert.equal(favoriteToolCalls.length, 1);
@@ -316,11 +320,13 @@ test('page and player tools become commands the page understands', async () => {
   const call = (name, args) => ({ function: { name, arguments: JSON.stringify(args) } });
   const { commands } = await executeToolCalls([
     call('scroll_page', { to: 'BOTTOM' }), call('scroll_page', { to: 'NOWHERE' }),
+    call('scroll_page', { section: ' phim mới cập nhật ' }), call('scroll_page', { section: {} }),
     call('navigate', { destination: 'CATEGORY', category: 'Hành động' }), call('navigate', { destination: 'ADMIN' }),
     call('control_player', { action: 'SET_VOLUME', value: 50 }), call('control_player', { action: 'SET_QUALITY', quality: '720p' }),
   ], null, { has_video: true });
   assert.deepEqual(commands, [
     { action: 'VOICE_CMD_SCROLL', payload: { to: 'BOTTOM' } },
+    { action: 'VOICE_CMD_SCROLL', payload: { section: 'phim mới cập nhật' } },
     { action: 'VOICE_CMD_NAVIGATE', payload: { destination: 'CATEGORY', search_query: '', category: 'Hành động' } },
     { action: 'VOICE_CMD_SET_VOLUME', payload: { action: 'SET_VOLUME', value: 50 } },
     { action: 'VOICE_CMD_SET_QUALITY', payload: { action: 'SET_QUALITY', value: '720p' } },

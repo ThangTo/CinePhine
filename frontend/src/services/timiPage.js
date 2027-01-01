@@ -43,6 +43,15 @@ function scroll(text) {
   return { direction: step[1] === "len" ? "UP" : "DOWN", ...(amount && { amount }) };
 }
 
+// "Kéo tới cuối phim" and "cuộn xuống phần 2" are not about a heading on the page.
+const notHeading = /\b(?:phut|giay|tap \d+)\b|^(?:(?:phim|doan|phan|trang|web|dau|cuoi|giua|gan|het|tiep|theo|nua|them|chut|ti|it|nhieu|manh|hon|tren|duoi|cung|cua|\d+)(?: |$))+$/;
+function heading(text) {
+  const name = (text.match(/^(?:cuon|keo|luot|truot|scroll)(?: trang)?(?: (?:xuong|len|toi|den|ve|qua))+(?: duoi| tren)?(?: (?:cho|phan|muc|khu|hang|danh sach))* (.+)$/) ||
+    text.match(/^(?:(?:di|nhay|xuong|len|ve|toi|den|qua) )+(?:(?:duoi|tren) )?(?:cho|phan|muc|khu|hang) (.+)$/) ||
+    text.match(/^(?:xem|coi) (?:cai )?muc ((?:phim|top) .+)$/))?.[1].replace(/ (?:o )?(?:phia |ben )?(?:duoi|tren)$/, "");
+  return name && !notHeading.test(name) ? ["SCROLL", { section: name }] : null;
+}
+
 // Both are folded and without fillers, and text has its numbers in digits. Names need the words: "tam ly" is not "8 ly".
 export function pageCommand(text, words) {
   const moved = scroll(text);
@@ -55,14 +64,14 @@ export function pageCommand(text, words) {
   if (wanted && categories.has(wanted[1])) return ["NAVIGATE", { destination: "CATEGORY", category: wanted[1] }];
 
   const place = words.match(/^(?:(?:mo|vao|ve|xem|den|toi|qua|sang|chuyen|di) )*((?:(?:trang|muc|tab|phan|danh sach|the loai|quoc gia|cac|nhung|phim|bo phim) )*)(.+?)(?: phim)?(?: cua (?:toi|minh|em|anh))?$/);
-  if (!place || (place[0] === place[2] && !/^(?:thong bao|tai khoan)$/.test(words))) return null;
+  if (!place || (place[0] === place[2] && !/^(?:thong bao|tai khoan)$/.test(words))) return heading(text);
   const [, marks, name] = place;
   const known = !/the loai|quoc gia/.test(marks) && named.find(([pattern]) => pattern.test(name));
   // "Xem do" and "thich" are ordinary words, so they need "trang", "phim" or a longer name.
   if (known && (marks || name.includes(" ") || name === "premium")) return ["NAVIGATE", { destination: known[1] }];
   // "Mở phim Cổ Tích" may be a title, so a category needs more than "phim".
   const category = marks.replace("bo phim ", "").replace("phim ", "") && (categories.has("phim " + name) ? "phim " + name : name);
-  return category && categories.has(category) ? ["NAVIGATE", { destination: "CATEGORY", category }] : null;
+  return category && categories.has(category) ? ["NAVIGATE", { destination: "CATEGORY", category }] : heading(text);
 }
 
 export function placeUrl({ destination, search_query: query, category }) {
@@ -108,7 +117,50 @@ function follow(target, signal) {
   }, signal, 8000);
 }
 
-export async function scrollPage({ to, direction, amount }, signal) {
+// What people call a section when they do not read out its heading.
+const alsoCalled = [[/\b(?:hot|xu huong|trending|noi bat)\b/g, "thinh hanh"], [/\bbang xep hang\b/g, "nguoi xem hang dau"],
+  [/\b(?:de xuat|goi y)\b/g, "co the ban se thich"], [/\b(?:xem do|dang xem)\b/g, "xem tiep"]];
+const filler = /^(?:phim|cac|nhung|cai|cua|toi|minh|dang|o|kia|do|nhat)$/;
+const wordsOf = text => fold(text).split(/[^a-z\d]+/).filter(Boolean);
+
+// The heading with the most of the spoken words, and how many of them it has (0 to 1).
+function findHeading(name) {
+  const said = [...new Set(wordsOf(alsoCalled.reduce((text, [pattern, word]) => text.replace(pattern, word), fold(name))))];
+  const wanted = said.some(word => !filler.test(word)) ? said.filter(word => !filler.test(word)) : said;
+  let best = { score: 0 };
+  for (const el of document.querySelectorAll("h1, h2, h3")) {
+    // A film's own name on its card is not a section.
+    if (!el.getClientRects().length || el.closest("a, button, [data-movie-id]")) continue;
+    const has = new Set(wordsOf(el.textContent));
+    const score = wanted.filter(word => has.has(word)).length / wanted.length;
+    if (score > best.score) best = { el, score };
+  }
+  return best;
+}
+
+async function scrollToHeading(name, signal) {
+  const start = window.scrollY;
+  let found = findHeading(name);
+  // Not loaded yet: stop at each section LazySection still holds back until it appears.
+  let idle = 0;
+  const taken = found.score < 1 && await steer(() => {
+    found = findHeading(name);
+    if (found.score === 1) return true;
+    const waiting = document.querySelector("[data-lazy]");
+    waiting?.scrollIntoView({ block: "center" });
+    idle = waiting ? 0 : idle + 1;
+    return idle > 4;
+  }, signal, 12000);
+  if (taken) return;
+  if (found.score < 0.6) {
+    window.scrollTo({ top: start, behavior: "smooth" });
+    throw Error("Em không thấy mục đó trên trang này.");
+  }
+  await follow(() => Math.max(0, Math.round(found.el.getBoundingClientRect().top + window.scrollY - 100)), signal);
+}
+
+export async function scrollPage({ to, direction, amount, section }, signal) {
+  if (section) return scrollToHeading(section, signal);
   if (to === "BOTTOM") return follow(pageEnd, signal);
   if (to === "TOP") return window.scrollTo({ top: 0, behavior: "smooth" });
   if (to === "MIDDLE")

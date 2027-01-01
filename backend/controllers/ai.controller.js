@@ -86,11 +86,12 @@ const TOOLS = [
     type: 'function',
     function: {
       name: 'scroll_page',
-      description: 'Cuộn TRANG WEB (không phải tua phim). Dùng to khi người dùng nêu đích đến: cuối trang=BOTTOM, đầu trang=TOP. Dùng direction khi chỉ cuộn một đoạn.',
+      description: 'Cuộn TRANG WEB (không phải tua phim). Dùng to khi người dùng nêu đích đến: cuối trang=BOTTOM, đầu trang=TOP. Dùng section khi họ nêu tên một mục trên trang (vd "chỗ phim mới cập nhật"). Dùng direction khi chỉ cuộn một đoạn.',
       parameters: {
         type: 'object',
         properties: {
           to: { type: 'string', enum: ['TOP', 'MIDDLE', 'BOTTOM', 'COMMENTS', 'EPISODES'] },
+          section: { type: 'string', description: 'Tên mục đúng như người dùng nói, vd: "phim mới cập nhật", "top 10 phim lẻ".' },
           direction: { type: 'string', enum: ['UP', 'DOWN'] },
           amount: { type: 'string', enum: ['SMALL', 'LARGE'], description: 'SMALL=một chút, LARGE=nhiều. Bỏ qua nếu không nói.' },
         },
@@ -515,7 +516,7 @@ function buildDeterministicVoiceToolCalls(transcript) {
 
   if (DETAILED.test(said)) return [];
   // "Cuon toi cuoi" is about the page, "keo toi phut 30" is about the film.
-  if (/^(?:cuon|luot|truot|keo|scroll)\b/.test(said) && !/\b(?:phim|phut|giay|tap)\b/.test(said)) {
+  if (/^(?:cuon|luot|truot|keo|scroll)\b/.test(said) && !/\b(?:phut|giay|tap)\b/.test(said)) {
     const way = said.match(/^\S+ (?:(xuong|down)|(?:len|up))$/);
     return way ? [createDeterministicToolCall('scroll_page', { direction: way[1] ? 'DOWN' : 'UP' })] : [];
   }
@@ -748,6 +749,10 @@ async function executeToolCalls(toolCalls, user, context) {
         break;
 
       case 'scroll_page':
+        if (typeof args.section === 'string' && args.section.trim()) {
+          commands.push({ action: 'VOICE_CMD_SCROLL', payload: { section: args.section.trim().slice(0, 80) } });
+          break;
+        }
         if (!allowed(name, 'to', args) && !allowed(name, 'direction', args)) continue;
         commands.push({ action: 'VOICE_CMD_SCROLL', payload: args.to ? { to: args.to } : {
           direction: args.direction, ...(allowed(name, 'amount', args) && { amount: args.amount }) } });
