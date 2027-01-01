@@ -29,6 +29,14 @@ html[data-site-theme="tet"] .site-leaderboard-card.from-\[\#2f260d\] { backgroun
 html[data-site-theme="tet"] .site-leaderboard { background-color: #1d0c10; }
 html[data-site-theme="tet"] .site-leaderboard-glow { background-color: rgb(245 194 75 / 12%); }
 
+/* The popcorn mascot wears Timi's lion head in the header and goat horns in the footer.
+   Offsets are in logo-box heights, as the image is sized from the box (see christmas.css). */
+html[data-site-theme="tet"] a[data-theme-glow="true"] { --logo-h: 36px; overflow: clip; overflow-clip-margin: 14px; }
+@media (min-width: 1024px) { html[data-site-theme="tet"] a[data-theme-glow="true"] { --logo-h: 40px; } }
+html[data-site-theme="tet"] a[data-theme-glow="true"]::after { content: ""; position: absolute; left: calc(50% - 1.42 * var(--logo-h)); top: calc(-.3 * var(--logo-h)); width: calc(.84 * var(--logo-h)); aspect-ratio: 80 / 60; background: url("../assets/images/tet/dau-lan.svg") center / contain no-repeat; pointer-events: none; }
+html[data-site-theme="tet"] footer :has(> .site-header-logo) { position: relative; }
+html[data-site-theme="tet"] footer :has(> .site-header-logo)::after { content: ""; position: absolute; left: 10px; top: -1px; width: 45px; aspect-ratio: 100 / 50; background: url("../assets/images/tet/sung-de.svg") center / contain no-repeat; pointer-events: none; }
+
 /* ---------- Avatars: turban, goat horns, lion head, blossom crown (data-costume) ---------- */
 html[data-site-theme="tet"] .site-avatar { isolation: isolate; }
 html[data-site-theme="tet"] .site-avatar::before { content: ""; position: absolute; z-index: 30; top: -20%; left: 2%; width: 96%; aspect-ratio: 64 / 34; background: url("../assets/images/tet/khan-dong.svg") center / contain no-repeat; filter: drop-shadow(0 2px 2px rgb(0 0 0 / 45%)); pointer-events: none; }
