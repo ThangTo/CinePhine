@@ -51,15 +51,15 @@ html[data-site-theme="tet"] .site-avatar[data-rank="3"][style] { background: con
 
 /* ---------- Leaderboard: blossom branch, firecracker bars, envelope on hover ---------- */
 html[data-site-theme="tet"] .site-leaderboard::after { content: ""; position: absolute; top: 0; right: 0; width: clamp(96px, 12vw, 150px); aspect-ratio: 130 / 100; background: url("../assets/images/tet/canh-mai-goc.svg") center / contain no-repeat; filter: drop-shadow(0 4px 6px rgb(0 0 0 / 35%)); pointer-events: none; }
-html[data-site-theme="tet"] .site-leaderboard-bar { position: relative; overflow: hidden; background: #d3202e; box-shadow: 0 0 10px rgb(245 194 75 / 35%); }
-html[data-site-theme="tet"] .site-leaderboard-bar::before { content: ""; position: absolute; inset: 0 0 0 -24px; background: repeating-linear-gradient(90deg, #f5c24b 0 3px, #ef4452 3px 9px, #a3121f 9px 21px, #f5c24b 21px 24px); animation: tet-cracker 2.4s linear infinite; }
-@keyframes tet-cracker { to { transform: translateX(24px); } }
+html[data-site-theme="tet"] :has(> .site-leaderboard-bar) { overflow: visible; background: #3a1216; }
+html[data-site-theme="tet"] .site-leaderboard-bar { position: relative; background: linear-gradient(90deg, #a3121f, #e0352f 45%, #f5c24b); }
+/* A mai blossom marks how far the bar has grown */
+html[data-site-theme="tet"] .site-leaderboard-bar::after { content: ""; position: absolute; right: -9px; top: 50%; width: 20px; height: 20px; margin-top: -10px; background: url("../assets/images/tet/hoa-mai.svg") center / contain no-repeat; }
 @media (hover: hover) {
   html[data-site-theme="tet"] .site-leaderboard-card::before { content: ""; position: absolute; z-index: 20; top: 0; left: 60%; width: 26px; height: 72px; background: url("../assets/images/tet/li-xi-treo.svg") 0 -88px / 26px 86px no-repeat; transition: background-position .6s cubic-bezier(.34, 1.56, .64, 1); pointer-events: none; }
   html[data-site-theme="tet"] .site-leaderboard-card:hover::before { background-position: 0 -14px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  html[data-site-theme="tet"] .site-leaderboard-bar::before { animation: none; }
   html[data-site-theme="tet"] .site-leaderboard-card::before { transition: none; }
 }
 
