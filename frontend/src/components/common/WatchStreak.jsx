@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import useAuth from "hooks/useAuth";
 import userService from "services/user.service";
+import StreakCalendar from "./StreakCalendar";
 
 const MINUTES_THRESHOLD = 10;
 const DAYS_TO_MILESTONE = [7, 30, 100, 365];
@@ -252,7 +253,7 @@ const StreakCard = ({
   return (
     <div
       className={`relative rounded-3xl border border-white/10 bg-bgColor2 p-5 text-white ${
-        onClose ? "shadow-2xl shadow-black/50" : "md:p-8 xl:grid xl:grid-cols-[2fr_3fr] xl:items-center xl:gap-10"
+        onClose ? "shadow-2xl shadow-black/50" : "md:p-8 xl:grid xl:grid-cols-[2fr_3fr] xl:gap-12"
       }`}
     >
       {onClose && (
@@ -282,20 +283,20 @@ const StreakCard = ({
             <div className="h-full rounded-full bg-[#ffc94d] transition-all duration-700" style={{ width: `${progressPercent}%` }} />
           </div>
         )}
-      </div>
 
-      <div>
-        <ul className={`isolate mt-5 flex ${onClose ? "" : "xl:mt-0"}`} aria-label="Chuỗi tuần này">
-          {weekDays.map((day, i) => (
-            <WeekDay
-              key={day.dayName}
-              day={day}
-              isToday={day.date.getTime() === today.getTime()}
-              isStreakDay={isStreakDay(day)}
-              joinsPrevious={isStreakDay(day) && isStreakDay(weekDays[i - 1])}
-            />
-          ))}
-        </ul>
+        {onClose && (
+          <ul className="isolate mt-5 flex" aria-label="Chuỗi tuần này">
+            {weekDays.map((day, i) => (
+              <WeekDay
+                key={day.dayName}
+                day={day}
+                isToday={day.date.getTime() === today.getTime()}
+                isStreakDay={isStreakDay(day)}
+                joinsPrevious={isStreakDay(day) && isStreakDay(weekDays[i - 1])}
+              />
+            ))}
+          </ul>
+        )}
 
         <div className="mt-5 border-t border-white/10 pt-4">
           <div className="flex items-baseline justify-between gap-3 text-sm">
@@ -310,6 +311,8 @@ const StreakCard = ({
           </div>
         </div>
       </div>
+
+      {!onClose && <StreakCalendar />}
 
       {onNavigate && (
         <button

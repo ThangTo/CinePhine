@@ -56,6 +56,9 @@ router.post('/upgrade-premium', authMiddleware, userController.upgradePremium);
 // GET /api/v1/users/streak - Get watch streak
 router.get('/streak', authMiddleware, watchStreakController.getStreak);
 
+// GET /api/v1/users/streak/calendar?month=YYYY-MM - Days watched in one month
+router.get('/streak/calendar', authMiddleware, watchStreakController.getStreakCalendar);
+
 // POST /api/v1/users/streak - Record watch session
 router.post('/streak', authMiddleware, watchStreakController.recordStreak);
 

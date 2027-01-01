@@ -153,9 +153,63 @@ const recordStreak = async (userId, secondsWatched = 0) => {
   };
 };
 
+const toDateKey = (date) =>
+  [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
+
+/**
+ * Days watched in one month, cut at the same midnight the streak itself uses.
+ *
+ * @param {string} userId
+ * @param {string} [month] - YYYY-MM, defaults to the current month
+ */
+const getStreakCalendar = async (userId, month, now = new Date()) => {
+  const today = toDateKey(now);
+  const wanted = month === undefined ? today.slice(0, 7) : month;
+  if (typeof wanted !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(wanted)) {
+    throw Object.assign(new Error('Tháng không hợp lệ'), { statusCode: 400 });
+  }
+
+  const [year, monthNumber] = wanted.split('-').map(Number);
+  const range = { $gte: new Date(year, monthNumber - 1, 1), $lt: new Date(year, monthNumber, 1) };
+  const [user, records, firstRecord] = await Promise.all([
+    User.findById(userId).lean(),
+    ViewHistory.find({ userId, createdAt: range }).select('createdAt watchDuration').lean(),
+    ViewHistory.findOne({ userId }).sort({ createdAt: 1 }).select('createdAt').lean(),
+  ]);
+  if (!user) return null;
+
+  const seconds = new Map();
+  records.forEach(({ createdAt, watchDuration }) => {
+    const key = toDateKey(createdAt);
+    seconds.set(key, (seconds.get(key) || 0) + clampWatchSeconds(watchDuration));
+  });
+  if (today.startsWith(wanted) && isSameDay(user.todayWatchDate, now)) {
+    seconds.set(today, clampWatchSeconds(user.todayWatchSeconds));
+  }
+
+  // A session belongs to the day it began, so one that ran past midnight can leave a streak day short.
+  const streakDays = new Set();
+  const lastQualifiedDay = getStoredQualifiedDay(user);
+  for (let i = 0; lastQualifiedDay && i < (user.watchStreak || 0); i += 1) {
+    const key = toDateKey(addDays(lastQualifiedDay, -i));
+    if (key.startsWith(wanted)) streakDays.add(key);
+  }
+
+  const days = [...new Set([...seconds.keys(), ...streakDays])].sort()
+    .map((date) => ({
+      date,
+      minutes: Math.floor((seconds.get(date) || 0) / 60),
+      qualified: streakDays.has(date) || (seconds.get(date) || 0) >= MIN_WATCH_SECONDS,
+    }))
+    .filter((day) => day.qualified || day.minutes > 0);
+
+  return { month: wanted, today, firstMonth: toDateKey(firstRecord?.createdAt || now).slice(0, 7), days };
+};
+
 module.exports = {
   getCurrentStreakValue,
   getStreak,
+  getStreakCalendar,
   recordStreak,
   MIN_WATCH_SECONDS,
 };

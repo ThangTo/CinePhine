@@ -203,6 +203,17 @@ const userService = {
     }),
 
   /**
+   * Các ngày đã xem trong một tháng
+   * @param {string} [month] - YYYY-MM, mặc định là tháng hiện tại
+   * @returns {Promise<Object>} { month, today, firstMonth, days: [{ date, minutes, qualified }] }
+   */
+  getStreakCalendar: (month) =>
+    apiRequest(`/users/streak/calendar`, {
+      params: month ? { month } : {},
+      requiresAuth: true,
+    }),
+
+  /**
    * Ghi nhận session xem — cập nhật streak
    * @param {number} secondsWatched - Tổng giây đã xem trong ngày (cumulative)
    * @returns {Promise<Object>} Updated streak info

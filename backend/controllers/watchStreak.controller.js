@@ -20,6 +20,24 @@ const getStreak = async (req, res) => {
 };
 
 /**
+ * GET /api/v1/users/streak/calendar?month=YYYY-MM
+ * Days watched in one month
+ */
+const getStreakCalendar = async (req, res) => {
+  try {
+    const calendar = await watchStreakService.getStreakCalendar(req.user._id || req.user.id, req.query.month);
+    if (!calendar) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    res.json(calendar);
+  } catch (error) {
+    if (error.statusCode === 400) return res.status(400).json({ message: error.message });
+    console.error('[WatchStreak] getStreakCalendar error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+};
+
+/**
  * POST /api/v1/users/streak
  * Record watch session — update streak
  * Body: { secondsWatched: number }
@@ -41,5 +59,6 @@ const recordStreak = async (req, res) => {
 
 module.exports = {
   getStreak,
+  getStreakCalendar,
   recordStreak,
 };
