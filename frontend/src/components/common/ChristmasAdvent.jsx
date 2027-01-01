@@ -4,6 +4,7 @@ import useAuth from "hooks/useAuth";
 import movieService from "services/movie.service";
 import cursorEffectService from "services/cursorEffect.service";
 import { ChristmasEffectFactory } from "effects/christmas";
+import EffectPreview from "./EffectPreview";
 import "styles/christmas-advent.css";
 
 const REWARD_EFFECT = "christmas";
@@ -133,35 +134,6 @@ const Lock = () => (
   </svg>
 );
 
-// Runs the real reward effect on a scripted figure-8 path so the panel shows what was won.
-function EffectPreview() {
-  const canvasRef = useRef(null);
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !canvas?.getContext("2d")) return undefined;
-    const mouseRef = { current: { x: 140, y: 60, px: 140, py: 60 } };
-    const needsEmitRef = { current: false };
-    let frame = () => {};
-    let raf = 0;
-    const cleanup = ChristmasEffectFactory({
-      canvas, mouseRef, needsEmitRef, scale: 1, registerAnimation: (fn) => { frame = fn; },
-    });
-    const loop = (now) => {
-      const t = now / 600;
-      Object.assign(mouseRef.current, { x: 140 + Math.sin(t) * 105, y: 66 + Math.sin(t * 2) * 26 });
-      needsEmitRef.current = true;
-      frame();
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    return () => {
-      cancelAnimationFrame(raf);
-      cleanup();
-    };
-  }, []);
-  return <canvas ref={canvasRef} className="advent-preview" width={280} height={120} aria-hidden="true" />;
-}
-
 function AdventMovie({ pick, onWatch }) {
   const [movie, setMovie] = useState(null);
   useEffect(() => {
@@ -242,7 +214,7 @@ function Reward({ reward, onWatch, onEquip, onShop, equipped, equipBusy }) {
       {reward.newlyUnlocked && (
         <div className="advent-unlock">
           <p className="advent-unlock-title">Bạn đã mở khoá hiệu ứng con trỏ Tuyết Lấp Lánh!</p>
-          <EffectPreview />
+          <EffectPreview factory={ChristmasEffectFactory} className="advent-preview" />
           <div className="advent-actions">
             <button type="button" onClick={onEquip} disabled={equipBusy || equipped} autoFocus>
               {equipBusy ? "Đang trang bị..." : "Trang bị ngay"}

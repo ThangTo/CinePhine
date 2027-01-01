@@ -16,13 +16,13 @@ const JUMP_PX = 200; // mouseRef starts at 0,0 -> the first move looks like a hu
 const MAX_PARTICLES = 500;
 const TAU = Math.PI * 2;
 
-const rand = (min, max) => min + Math.random() * (max - min);
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
+export const rand = (min, max) => min + Math.random() * (max - min);
+export const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 // ---------- Sprites (built lazily, cached) ----------
 
 const sprites = new Map();
-const sprite = (key, size, paint) => {
+export const sprite = (key, size, paint) => {
   if (!sprites.has(key)) {
     const c = document.createElement("canvas");
     c.width = c.height = size;
@@ -34,7 +34,7 @@ const sprite = (key, size, paint) => {
   return sprites.get(key);
 };
 
-const radial = (g, r, stops) => {
+export const radial = (g, r, stops) => {
   const grad = g.createRadialGradient(0, 0, 0, 0, 0, r);
   stops.forEach(([at, color]) => grad.addColorStop(at, color));
   g.fillStyle = grad;
@@ -46,7 +46,7 @@ const glowSprite = (color) =>
     radial(g, r, [[0.2, color], [0.4, `${color}55`], [1, `${color}00`]])
   );
 
-const drawGlow = (g, color, x, y, r) => g.drawImage(glowSprite(color), x - r, y - r, r * 2, r * 2);
+export const drawGlow = (g, color, x, y, r) => g.drawImage(glowSprite(color), x - r, y - r, r * 2, r * 2);
 
 const strokeLine = (g, x1, y1, x2, y2) => {
   g.beginPath();
@@ -134,7 +134,7 @@ const twinkleSprite = () =>
     g.fill();
   });
 
-const roundRect = (g, x, y, w, h, rad) => {
+export const roundRect = (g, x, y, w, h, rad) => {
   g.beginPath();
   g.moveTo(x + rad, y);
   g.arcTo(x + w, y, x + w, y + h, rad);
@@ -297,7 +297,7 @@ const step = (p, age, s) => {
   }
 };
 
-const drawSprite = (g, img, size) => g.drawImage(img, -size, -size, size * 2, size * 2);
+export const drawSprite = (g, img, size) => g.drawImage(img, -size, -size, size * 2, size * 2);
 
 const draw = (g, p, prog, age) => {
   if (p.kind === "glint") {

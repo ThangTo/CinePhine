@@ -14,19 +14,23 @@ import "effects/crystal";
 import "effects/sakura";
 import "effects/halloween";
 import "effects/christmas";
+import { TET_EFFECT_ID } from "effects/tet";
 
 const CursorEffects = ({ activeEffectId }) => {
   const canvasRef = useRef(null);
 
   // A theme with its own trail replaces the equipped effect, so two never run at once.
+  // Tết's own effect is the exception: it takes the place of the theme's petals (see ThemeDecorations).
   const themeHasTrail = useContext(ThemeContext)?.theme.decorations.cursorTrail;
 
-  if (themeHasTrail || !activeEffectId || activeEffectId === "none") return null;
+  const isResting = themeHasTrail && activeEffectId !== TET_EFFECT_ID;
+  if (isResting || !activeEffectId || activeEffectId === "none") return null;
 
   return (
     <CursorEffectProvider activeEffectId={activeEffectId} canvasRef={canvasRef}>
       <canvas
         ref={canvasRef}
+        data-effect={activeEffectId}
         style={{
           position: "fixed",
           top: 0,

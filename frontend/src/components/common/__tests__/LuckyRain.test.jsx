@@ -13,7 +13,7 @@ jest.mock("react-router-dom", () => ({ useNavigate: () => mockNavigate, useLocat
 jest.mock("services/movie.service", () => ({ __esModule: true, default: { getByGenre: jest.fn() } }));
 jest.mock("services/cursorEffect.service", () => ({
   __esModule: true,
-  default: { pingLuckyRain: jest.fn(), startLuckyRain: jest.fn(), claimLuckyRain: jest.fn() },
+  default: { pingLuckyRain: jest.fn(), startLuckyRain: jest.fn(), claimLuckyRain: jest.fn(), equip: jest.fn() },
 }));
 
 const flush = () => act(async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); });
@@ -34,6 +34,7 @@ beforeEach(() => {
   movieService.getByGenre.mockResolvedValue({ data: [{ id: "m1", title: "Táo Quân" }] });
   mockUser = { _id: "u1", coin: 5 };
   mockPath = "/watch/m1";
+  window.matchMedia = () => ({ matches: true }); // jsdom has none; "reduced motion" also keeps the canvas still
   setVisible("visible");
   cursorEffectService.pingLuckyRain.mockResolvedValue({ enabled: true, ready: true });
   cursorEffectService.startLuckyRain.mockResolvedValue({ bags });
@@ -191,4 +192,24 @@ describe("corner envelope", () => {
     fireEvent.click(screen.getByRole("button", { name: "Đăng nhập" }));
     expect(mockOpenAuthModal).toHaveBeenCalledWith("login");
   });
+});
+
+test("the seventh day unlocks Lộc Xuân, which one tap equips", async () => {
+  cursorEffectService.claimLuckyRain.mockResolvedValue({ coins: 3, caught: 2, gift: null, coinBalance: 8, days: 7, needDays: 7, newlyUnlocked: true });
+  cursorEffectService.equip.mockResolvedValue({ cursorEffectId: "loc-xuan" });
+  render(<LuckyRain />);
+  await play();
+  fireEvent.click(screen.getByRole("button", { name: "Trang bị ngay" }));
+  await tick(0);
+  expect(cursorEffectService.equip).toHaveBeenCalledWith("loc-xuan");
+  expect(mockUpdateUser).toHaveBeenLastCalledWith(expect.objectContaining({ cursorEffectId: "loc-xuan" }));
+  expect(screen.getByRole("button", { name: "Đã trang bị" }).disabled).toBe(true);
+});
+
+test("before that, the summary counts the days", async () => {
+  cursorEffectService.claimLuckyRain.mockResolvedValue({ coins: 3, caught: 2, gift: null, coinBalance: 8, days: 3, needDays: 7, newlyUnlocked: false });
+  render(<LuckyRain />);
+  await play();
+  expect(screen.getByText(/3\/7 ngày nhận/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Trang bị ngay" })).toBeNull();
 });

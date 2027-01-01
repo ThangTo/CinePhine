@@ -349,12 +349,26 @@ const seedEffects = async () => {
       unlockConditionVi: 'Mở 7 ô Lịch Mùa Vọng mùa Giáng Sinh',
       sortOrder: 21,
     },
+    {
+      effectId: 'loc-xuan',
+      name: 'Spring Fortune',
+      nameVi: 'Lộc Xuân',
+      description: 'Golden apricot petals, lucky coins and red envelopes follow the cursor; a click sets off fireworks',
+      descriptionVi: 'Cánh mai vàng bay theo chuột, thỉnh thoảng rơi ra đồng xu và bao lì xì. Mỗi cú bấm nổ một chùm pháo hoa nhỏ.',
+      price: 0,
+      requiredRole: 'user',
+      unlockType: 'event',
+      unlockCondition: 'Catch the Tet lucky rain on 7 days',
+      unlockConditionVi: 'Hứng mưa lì xì đủ 7 ngày mùa Tết',
+      sortOrder: 22,
+    },
   ];
 
-  // Upsert all effects (update if exists, insert if not)
+  // Local runs may share the live database, so a new effect is only added there by production (or to an empty list).
+  const upsert = process.env.NODE_ENV === 'production' || !(await CursorEffect.exists({}));
   await Promise.all(
     effects.map((e) =>
-      CursorEffect.updateOne({ effectId: e.effectId }, { $set: e }, { upsert: true })
+      CursorEffect.updateOne({ effectId: e.effectId }, { $set: e }, { upsert })
     )
   );
 };

@@ -187,6 +187,15 @@ html[data-site-theme="tet"] .tet-reunion-kids::after { background-image: url("..
 .lucky-panel button:hover { background: #ffd874; }
 .lucky-progress { height: 8px; border-radius: 8px; background: rgb(255 243 214 / 18%); overflow: hidden; }
 .lucky-progress i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f0a52a, #ffe08a); transform-origin: left; transition: transform .6s ease-out; }
+.lucky-days { display: grid; gap: 8px; color: #ffe29a; font-size: 13px; }
+.lucky-days span { display: flex; gap: 6px; }
+.lucky-days i { flex: 1; height: 6px; border-radius: 6px; background: rgb(255 243 214 / 18%); }
+.lucky-days i.is-done { background: #f5c24b; }
+.lucky-unlock { margin-top: 14px; padding-top: 2px; border-top: 1px solid rgb(245 194 75 / 35%); }
+.lucky-unlock b { color: #ffe08a; }
+.lucky-preview { display: block; width: 100%; margin-top: 12px; border-radius: 12px; background: #2a070c; }
+.lucky-card .lucky-unlock button { margin-top: 12px; }
+.lucky-card button:disabled { opacity: .7; }
 @keyframes lucky-tip { from { opacity: 0; transform: scale(.7); } }
 @keyframes lucky-shake { 0%, 60%, 100% { transform: none; } 66%, 78%, 90% { transform: rotate(-7deg); } 72%, 84%, 96% { transform: rotate(7deg); } }
 .lucky-rain { cursor: default; outline: none; position: fixed; inset: 0; z-index: 100020; overflow: hidden; display: grid; place-items: center; padding: 20px; background: rgb(10 4 5 / 78%); color: #fff3d6; touch-action: none; user-select: none; }

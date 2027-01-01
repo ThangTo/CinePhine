@@ -125,6 +125,8 @@ const userSchema = new mongoose.Schema(
       charmed: Boolean,
       pick: Number,
     },
+    // Days of Tết lucky rain claimed so far; the seventh unlocks an effect
+    luckyRainDays: Number,
     // Tết lucky rain: visible time and bags of the current Vietnam day
     luckyRain: {
       dateKey: String,

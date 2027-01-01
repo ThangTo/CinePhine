@@ -16,6 +16,9 @@ const GIFT_CHANCE = 4;
 const GIFT_TIERS = ['qua', 'premium'];
 const PREMIUM_GIFT_DAYS = 1;
 const GIFT_EFFECT_ID = 'sakura';
+// Claiming on this many days, in a row or not, unlocks the season's own effect.
+const EFFECT_DAYS = 7;
+const TET_EFFECT_ID = 'loc-xuan';
 
 // Tier names must match BAGS in frontend/src/components/common/LuckyRain.jsx.
 // About 0.9 coins per bag, so a usual catch of 11 bags is worth about 10 coins.
@@ -54,18 +57,22 @@ const isEnabled = async () => devSeconds() > 0 || (await adminService.getTheme()
 const dayKey = (now) => moment(now).tz(RAIN_TIMEZONE).format('YYYY-MM-DD');
 
 const readUser = async (userId) => {
-  const user = await User.findById(userId).select('luckyRain coin role premiumExpiresAt').lean();
+  const user = await User.findById(userId).select('luckyRain luckyRainDays ownedCursorEffects coin role premiumExpiresAt').lean();
   if (!user) throw createRainError('User not found', 404);
   return user;
 };
 
-const toState = (rain) => ({
+const toProgress = (user) => ({ days: Math.min(user.luckyRainDays || 0, EFFECT_DAYS), needDays: EFFECT_DAYS });
+
+const toState = (rain, user) => ({
   success: true,
   enabled: true,
   seconds: rain.seconds,
   need: needSeconds(),
   ready: rain.seconds >= needSeconds() && !rain.claimedAt,
   claimed: Boolean(rain.claimedAt),
+  ...toProgress(user),
+  effectOwned: (user.ownedCursorEffects || []).includes(TET_EFFECT_ID),
 });
 
 /**
@@ -77,24 +84,26 @@ const toState = (rain) => ({
  */
 const pingLuckyRain = async (userId, now = new Date()) => {
   if (!(await isEnabled())) return { success: true, enabled: false };
-  const { luckyRain: rain } = await readUser(userId);
+  const user = await readUser(userId);
+  const { luckyRain: rain } = user;
   const today = dayKey(now);
 
   if (rain?.dateKey !== today) {
     const fresh = { dateKey: today, seconds: 0, lastPing: now, bags: [], startedAt: null, claimedAt: null, coins: 0, caught: 0, gift: null };
     await User.findOneAndUpdate({ _id: userId, 'luckyRain.dateKey': { $ne: today } }, { $set: { luckyRain: fresh } });
-    return toState(fresh);
+    return toState(fresh, user);
   }
-  if (rain.claimedAt || rain.seconds >= needSeconds()) return toState(rain);
+  if (rain.claimedAt || rain.seconds >= needSeconds()) return toState(rain, user);
 
   const gap = Math.floor((now - new Date(rain.lastPing)) / 1000);
-  if (gap <= 0) return toState(rain);
+  if (gap <= 0) return toState(rain, user);
   const add = gap <= MAX_PING_GAP_SECONDS ? gap : 0;
   await User.findOneAndUpdate(
     { _id: userId, 'luckyRain.dateKey': today, 'luckyRain.lastPing': rain.lastPing },
     { $set: { 'luckyRain.lastPing': now }, $inc: { 'luckyRain.seconds': add } },
   );
-  return toState((await readUser(userId)).luckyRain);
+  const latest = await readUser(userId);
+  return toState(latest.luckyRain, latest);
 };
 
 /**
@@ -127,14 +136,32 @@ const findGift = (tiers, role) => {
   return tiers.some((tier) => GIFT_TIERS.includes(tier)) ? GIFT_EFFECT_ID : null;
 };
 
-const toResult = (rain, coinBalance, premiumExpiresAt) => ({
+const toResult = (rain, user, premiumExpiresAt, newlyUnlocked = false) => ({
   success: true,
   coins: rain.coins,
   caught: rain.caught,
   gift: rain.gift || null,
-  coinBalance,
+  coinBalance: user.coin,
+  ...toProgress(user),
+  newlyUnlocked,
   ...(rain.gift === 'premium' ? { premiumExpiresAt } : {}),
 });
+
+/** Checked on every claim, so a day whose unlock failed is made up for by the next one. */
+const unlockEffect = async (userId, days) => {
+  if (!(days >= EFFECT_DAYS)) return false;
+  try {
+    const { modifiedCount } = await User.updateOne(
+      { _id: userId, ownedCursorEffects: { $ne: TET_EFFECT_ID } },
+      { $addToSet: { ownedCursorEffects: TET_EFFECT_ID } },
+    );
+    return modifiedCount > 0;
+  } catch (error) {
+    // The day's coins must still be paid.
+    console.error('[luckyRain] effect unlock failed', { userId: String(userId), message: error.message });
+    return false;
+  }
+};
 
 /**
  * Pay for the caught bags, once per day. The client only names bags; their worth is stored here.
@@ -144,9 +171,10 @@ const toResult = (rain, coinBalance, premiumExpiresAt) => ({
  * @returns {Promise<Object>}
  */
 const claimLuckyRain = async (userId, caught, now = new Date()) => {
-  const { luckyRain: rain, coin, role, premiumExpiresAt } = await readUser(userId);
+  const user = await readUser(userId);
+  const { luckyRain: rain, role, premiumExpiresAt } = user;
   if (!rain?.startedAt) throw createRainError('Chưa có cơn mưa lì xì nào');
-  if (rain.claimedAt) return toResult(rain, coin, premiumExpiresAt);
+  if (rain.claimedAt) return toResult(rain, user, premiumExpiresAt);
   if (now - new Date(rain.startedAt) < MIN_PLAY_SECONDS * 1000) throw createRainError('Mưa lì xì chưa tạnh');
 
   const tiers = [...new Set(Array.isArray(caught) ? caught : [])]
@@ -168,19 +196,21 @@ const claimLuckyRain = async (userId, caught, now = new Date()) => {
         'luckyRain.caught': result.caught,
         'luckyRain.gift': result.gift,
       },
+      $inc: { luckyRainDays: 1 },
       ...(result.gift === GIFT_EFFECT_ID ? { $addToSet: { ownedCursorEffects: result.gift } } : {}),
     },
-    { new: true, projection: { coin: 1 } },
+    { new: true, projection: { coin: 1, luckyRainDays: 1 } },
   );
   if (!locked) {
     const latest = await readUser(userId);
-    return toResult(latest.luckyRain, latest.coin, latest.premiumExpiresAt);
+    return toResult(latest.luckyRain, latest, latest.premiumExpiresAt);
   }
   try {
+    const newlyUnlocked = await unlockEffect(userId, locked.luckyRainDays);
     const premiumUntil = result.gift === 'premium'
       ? await premiumService.grantPremiumDays(userId, PREMIUM_GIFT_DAYS, now)
       : undefined;
-    if (!result.coins) return toResult(result, locked.coin, premiumUntil);
+    if (!result.coins) return toResult(result, locked, premiumUntil, newlyUnlocked);
     const { balanceAfter } = await coinLedgerService.applyCoinChange({
       userId,
       delta: result.coins,
@@ -190,7 +220,7 @@ const claimLuckyRain = async (userId, caught, now = new Date()) => {
       note: `Mưa lì xì: bắt được ${result.caught} bao`,
       metadata: { dateKey: rain.dateKey, caught: result.caught, gift: result.gift },
     });
-    return toResult(result, balanceAfter, premiumUntil);
+    return toResult(result, { coin: balanceAfter, luckyRainDays: locked.luckyRainDays }, premiumUntil, newlyUnlocked);
   } catch (error) {
     // No rollback: applyCoinChange credits before writing its ledger row, so reopening the turn could pay twice.
     console.error('[luckyRain] payout failed', { userId: String(userId), dateKey: rain.dateKey, message: error.message });

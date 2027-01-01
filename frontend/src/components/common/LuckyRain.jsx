@@ -5,7 +5,9 @@ import useAuth from "hooks/useAuth";
 import useOverlayRoot from "hooks/useOverlayRoot";
 import cursorEffectService from "services/cursorEffect.service";
 import movieService from "services/movie.service";
-import LuckyFab from "./LuckyFab";
+import { TET_EFFECT_ID, TetEffectFactory } from "effects/tet";
+import EffectPreview from "./EffectPreview";
+import LuckyFab, { LuckyDays } from "./LuckyFab";
 
 const PING_MS = 60000;
 const COUNTDOWN = 3;
@@ -45,6 +47,7 @@ const WISHES = [
 ];
 
 // Dev only: ?luckyRain=preview plays the rain without an account, the 10 minutes or any coins.
+// Each play there counts as the seventh day, so the effect unlocks for this page view only.
 const isPreview = () =>
   process.env.NODE_ENV === "development" &&
   new URLSearchParams(window.location.search).get("luckyRain") === "preview";
@@ -52,11 +55,15 @@ const PREVIEW_MIX = ["do", "chuc", "do", "vien", "chuc", "do", "vang", "chuc", "
 const PREVIEW_COINS = { do: 1, vien: 2, vang: 5, rong: 10 };
 const previewBags = [...PREVIEW_MIX, ...PREVIEW_MIX];
 const previewService = {
-  pingLuckyRain: async () => ({ enabled: true, ready: true }),
+  pingLuckyRain: async () => ({ enabled: true, ready: true, days: 6, needDays: 7 }),
+  equip: async (cursorEffectId) => ({ cursorEffectId }),
   startLuckyRain: async () => ({ bags: previewBags }),
   claimLuckyRain: async (caught) => ({
     coins: Math.min(25, caught.reduce((sum, i) => sum + (PREVIEW_COINS[previewBags[i]] || 0), 0)),
     caught: caught.length,
+    days: 7,
+    needDays: 7,
+    newlyUnlocked: true,
     gift: caught.some((i) => previewBags[i] === "premium") ? "premium" : null,
   }),
 };
@@ -157,7 +164,31 @@ function GuestInvite({ onLogin }) {
   );
 }
 
-function Summary({ result, failed, onRetry, onClose, onWatch }) {
+/** The seventh day's prize: shows the effect at work and puts it on with one tap. */
+function Unlocked({ onEquip }) {
+  const [status, setStatus] = useState("idle"); // idle, busy, done, failed
+  const equip = async () => {
+    setStatus("busy");
+    try {
+      await onEquip();
+      setStatus("done");
+    } catch (error) {
+      console.warn("Lộc Xuân equip failed:", error);
+      setStatus("failed");
+    }
+  };
+  return (
+    <div className="lucky-unlock">
+      <p>Đủ 7 ngày hứng lộc! Hiệu ứng chuột <b>Lộc Xuân</b> đã là của bạn.</p>
+      <EffectPreview factory={TetEffectFactory} className="lucky-preview" />
+      <button type="button" disabled={status === "busy" || status === "done"} onClick={equip}>
+        {{ idle: "Trang bị ngay", busy: "Đang trang bị...", done: "Đã trang bị", failed: "Chưa được, thử lại nhé" }[status]}
+      </button>
+    </div>
+  );
+}
+
+function Summary({ result, failed, onRetry, onClose, onWatch, onEquip }) {
   if (failed) {
     return (
       <div className="lucky-card">
@@ -175,9 +206,11 @@ function Summary({ result, failed, onRetry, onClose, onWatch }) {
       <h2>Bạn bắt được {result.caught} bao</h2>
       <p className="lucky-card-coins">{result.coins ? `+${result.coins} xu` : "Lộc hẹn ngày mai"}</p>
       {GIFTS[result.gift] && <p className="lucky-card-gift">{GIFTS[result.gift]}</p>}
-      <p>{WISHES[result.caught % WISHES.length]}</p>
-      <LuckyFilm onWatch={onWatch} />
-      <button type="button" autoFocus onClick={onClose}>Nhận lộc</button>
+      {!result.newlyUnlocked && <p>{WISHES[result.caught % WISHES.length]}</p>}
+      {result.newlyUnlocked
+        ? <Unlocked onEquip={onEquip} />
+        : <>{result.days < result.needDays && <LuckyDays days={result.days} needDays={result.needDays} />}<LuckyFilm onWatch={onWatch} /></>}
+      <button type="button" className={result.newlyUnlocked ? "is-quiet" : undefined} autoFocus onClick={onClose}>{result.newlyUnlocked ? "Đóng" : "Nhận lộc"}</button>
     </div>
   );
 }
@@ -255,7 +288,7 @@ export default function LuckyRain() {
     try {
       const paid = await service.claimLuckyRain(caught);
       setResult(paid);
-      setState((latest) => ({ ...latest, claimed: true }));
+      setState((latest) => ({ ...latest, claimed: true, days: paid.days, effectOwned: latest?.effectOwned || paid.newlyUnlocked }));
       if (user && Number.isFinite(paid.coinBalance)) {
         const premium = paid.gift === "premium" ? { role: "premium", premiumExpiresAt: paid.premiumExpiresAt } : {};
         updateUser({ ...user, coin: paid.coinBalance, ...premium });
@@ -287,6 +320,10 @@ export default function LuckyRain() {
     setPhase(failed ? "offer" : "closed");
     setFailed(false);
     resumeVideos();
+  };
+  const equip = async () => {
+    const { cursorEffectId } = await service.equip(TET_EFFECT_ID);
+    if (user) updateUser({ ...user, cursorEffectId });
   };
   const watch = (movieId) => {
     pausedVideos.current = []; // leaving for another film, so the old one stays paused
@@ -346,7 +383,7 @@ export default function LuckyRain() {
           ))}
         </>
       )}
-      {phase === "done" && <Summary result={result} failed={failed} onRetry={claim} onClose={close} onWatch={watch} />}
+      {phase === "done" && <Summary result={result} failed={failed} onRetry={claim} onClose={close} onWatch={watch} onEquip={equip} />}
     </div>,
     root,
   );

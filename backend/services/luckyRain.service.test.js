@@ -32,12 +32,20 @@ const fakeUser = (t, { theme = 'tet', ledgerFails = false, ...account } = {}) =>
       keys.reduce((target, key) => target[key], doc)[last] = value;
     }
     for (const [path, value] of Object.entries(update.$inc || {})) {
-      const [parent, key] = path.split('.');
-      doc[parent][key] += value;
+      const keys = path.split('.');
+      const last = keys.pop();
+      const target = keys.reduce((from, key) => from[key], doc);
+      target[last] = (target[last] || 0) + value;
     }
     const gift = update.$addToSet?.ownedCursorEffects;
     if (gift && !doc.ownedCursorEffects.includes(gift)) doc.ownedCursorEffects.push(gift);
     return structuredClone(doc);
+  });
+  t.mock.method(User, 'updateOne', async (filter, update) => {
+    const effect = update.$addToSet.ownedCursorEffects;
+    const isNew = !doc.ownedCursorEffects.includes(effect);
+    if (isNew) doc.ownedCursorEffects.push(effect);
+    return { modifiedCount: Number(isNew) };
   });
   t.mock.method(coinLedgerService, 'applyCoinChange', async ({ delta }) => {
     credits.push(delta);
@@ -182,4 +190,30 @@ test('an admin never loses the admin role to a Premium bag', async (t) => {
   const result = await catchPremium(doc);
   assert.equal(doc.role, 'admin');
   assert.equal(result.gift, 'sakura');
+});
+
+// One whole day: stay, catch one bag, claim (twice, as a retry would).
+const playDay = async (day) => {
+  const from = day * 86400;
+  await stay(NEED_SECONDS, from);
+  await startLuckyRain('u1', at(from + 700));
+  const first = await claimLuckyRain('u1', [0], at(from + 712));
+  await claimLuckyRain('u1', [0], at(from + 713));
+  return first;
+};
+
+test('the seventh day of rain, not in a row, unlocks Loc Xuan once', async (t) => {
+  const { doc } = fakeUser(t);
+  for (const [index, day] of [0, 1, 3, 4, 5, 8].entries()) {
+    const paid = await playDay(day);
+    assert.equal(paid.days, index + 1);
+    assert.equal(paid.newlyUnlocked, false);
+  }
+  assert.ok(!doc.ownedCursorEffects.includes('loc-xuan'));
+  const seventh = await playDay(9);
+  assert.equal(seventh.newlyUnlocked, true);
+  assert.ok(doc.ownedCursorEffects.includes('loc-xuan'));
+  const state = await pingLuckyRain('u1', at(10 * 86400));
+  assert.deepEqual([state.days, state.needDays, state.effectOwned], [7, 7, true]);
+  assert.equal((await playDay(10)).newlyUnlocked, false);
 });

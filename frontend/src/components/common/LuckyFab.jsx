@@ -40,6 +40,14 @@ const Art = () => (
   </svg>
 );
 
+/** Days of rain so far towards the season's cursor effect. */
+export const LuckyDays = ({ days, needDays }) => (
+  <p className="lucky-days">
+    <span aria-hidden="true">{Array.from({ length: needDays }, (_, i) => <i key={i} className={i < days ? "is-done" : ""} />)}</span>
+    {days}/{needDays} ngày nhận hiệu ứng chuột Lộc Xuân
+  </p>
+);
+
 const headline = (leaf) => {
   if (!leaf) return "Lì xì may mắn";
   if (leaf.daysLeft) return `Còn ${leaf.daysLeft} ngày tới Tết`;
@@ -95,6 +103,7 @@ export default function LuckyFab({ guest, state, ready, loading, failed, onStart
           {!guest && state?.need > 0 && !state.claimed && (
             <span className="lucky-progress" aria-hidden="true"><i style={{ transform: `scaleX(${Math.min(1, state.seconds / state.need)})` }} /></span>
           )}
+          {!guest && state?.needDays > 0 && !state.effectOwned && <LuckyDays days={state.days} needDays={state.needDays} />}
           {guest && <button type="button" onClick={onLogin}>Đăng nhập</button>}
         </div>
       )}
