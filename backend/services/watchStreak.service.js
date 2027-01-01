@@ -7,24 +7,21 @@ const ViewHistory = require('../models/view_history.model');
  * Watch Streak Logic
  *
  * Rules:
- * - A "watch day" counts only after the user reaches 10 watched minutes in that calendar day
+ * - A "watch day" counts only after the user reaches 10 watched minutes in that calendar day (Vietnam time)
  * - Streak increments by 1 for each consecutive qualified watch day
  * - Streak resets to 1 when the user qualifies again after missing a day
  * - longestStreak tracks the personal best
  */
 const MIN_WATCH_SECONDS = 600;
 
-const startOfDay = (date) => {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  return d;
-};
+// Days turn at midnight in Vietnam wherever the server runs. UTC+7 all year, no daylight saving.
+const DAY_MS = 24 * 60 * 60 * 1000;
+const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000;
 
-const addDays = (date, days) => {
-  const d = new Date(date);
-  d.setDate(d.getDate() + days);
-  return d;
-};
+const startOfDay = (date) =>
+  new Date(Math.floor((new Date(date).getTime() + VIETNAM_OFFSET_MS) / DAY_MS) * DAY_MS - VIETNAM_OFFSET_MS);
+
+const addDays = (date, days) => new Date(new Date(date).getTime() + days * DAY_MS);
 
 const isSameDay = (a, b) => {
   if (!a || !b) return false;
@@ -153,8 +150,7 @@ const recordStreak = async (userId, secondsWatched = 0) => {
   };
 };
 
-const toDateKey = (date) =>
-  [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
+const toDateKey = (date) => new Date(new Date(date).getTime() + VIETNAM_OFFSET_MS).toISOString().slice(0, 10);
 
 /**
  * Days watched in one month (any since the account was created), cut at the same midnight the streak itself uses.
@@ -170,7 +166,10 @@ const getStreakCalendar = async (userId, month, now = new Date()) => {
   }
 
   const [year, monthNumber] = wanted.split('-').map(Number);
-  const range = { $gte: new Date(year, monthNumber - 1, 1), $lt: new Date(year, monthNumber, 1) };
+  const range = {
+    $gte: new Date(Date.UTC(year, monthNumber - 1, 1) - VIETNAM_OFFSET_MS),
+    $lt: new Date(Date.UTC(year, monthNumber, 1) - VIETNAM_OFFSET_MS),
+  };
   const [user, records] = await Promise.all([
     User.findById(userId).lean(),
     ViewHistory.find({ userId, createdAt: range }).select('createdAt watchDuration').lean(),
@@ -202,7 +201,7 @@ const getStreakCalendar = async (userId, month, now = new Date()) => {
     }))
     .filter((day) => day.qualified || day.minutes > 0);
 
-  return { month: wanted, today, firstMonth: toDateKey(new Date(user.createdAt || now)).slice(0, 7), days };
+  return { month: wanted, today, firstMonth: toDateKey(user.createdAt || now).slice(0, 7), days };
 };
 
 module.exports = {

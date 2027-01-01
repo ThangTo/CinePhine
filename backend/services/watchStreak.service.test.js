@@ -3,10 +3,11 @@ const assert = require('node:assert/strict');
 
 const User = require('../models/user.model');
 const ViewHistory = require('../models/view_history.model');
-const { getStreakCalendar } = require('./watchStreak.service');
+const { getStreak, getStreakCalendar, recordStreak } = require('./watchStreak.service');
 
 const USER_ID = '64b000000000000000000001';
-const at = (...parts) => new Date(...parts);
+// A moment on a clock in Vietnam, whatever timezone the tests run in.
+const at = (year, month, day, hour = 0, minute = 0) => new Date(Date.UTC(year, month, day, hour - 7, minute));
 
 const mockData = (t, user, records) => {
   t.mock.method(User, 'findById', () => ({ lean: async () => user }));
@@ -66,4 +67,24 @@ test('a malformed month is refused', async (t) => {
   for (const month of ['2026-13', '2026', { $gt: '' }, ['2026-12']]) {
     await assert.rejects(getStreakCalendar(USER_ID, month), { statusCode: 400 });
   }
+});
+
+test('the day turns at midnight in Vietnam, not at the server\'s midnight', async (t) => {
+  const user = { watchStreak: 4, longestStreak: 4, lastQualifiedWatchDate: at(2027, 0, 1, 23, 30), save: async () => {} };
+  t.mock.timers.enable({ apis: ['Date'], now: at(2027, 0, 2, 1) });
+  t.mock.method(User, 'findById', () => Object.assign(Promise.resolve(user), { lean: async () => user }));
+  t.mock.method(ViewHistory, 'aggregate', async () => []);
+
+  const before = await getStreak(USER_ID);
+  assert.equal(before.currentStreak, 4);
+  assert.equal(before.isActiveToday, false);
+
+  const after = await recordStreak(USER_ID, 600);
+  assert.equal(after.currentStreak, 5);
+
+  t.mock.timers.setTime(at(2027, 0, 2, 20).getTime());
+  assert.equal((await recordStreak(USER_ID, 600)).currentStreak, 5);
+
+  t.mock.timers.setTime(at(2027, 0, 4, 0, 1).getTime());
+  assert.equal((await getStreak(USER_ID)).currentStreak, 0);
 });
