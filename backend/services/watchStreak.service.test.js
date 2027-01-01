@@ -15,13 +15,10 @@ const mockData = (t, user, records) => {
       lean: async () => records.filter((r) => r.createdAt >= query.createdAt.$gte && r.createdAt < query.createdAt.$lt),
     }),
   }));
-  t.mock.method(ViewHistory, 'findOne', () => ({
-    sort: () => ({ select: () => ({ lean: async () => records[0] || null }) }),
-  }));
 };
 
 test('a month lists the minutes of each watched day and which days count', async (t) => {
-  mockData(t, {}, [
+  mockData(t, { createdAt: at(2026, 7, 20) }, [
     { createdAt: at(2026, 9, 3, 9), watchDuration: 900 },
     { createdAt: at(2026, 11, 5, 9), watchDuration: 400 },
     { createdAt: at(2026, 11, 5, 21), watchDuration: 260 },
@@ -32,7 +29,7 @@ test('a month lists the minutes of each watched day and which days count', async
   assert.deepEqual(await getStreakCalendar(USER_ID, '2026-12', at(2027, 0, 1, 12)), {
     month: '2026-12',
     today: '2027-01-01',
-    firstMonth: '2026-10',
+    firstMonth: '2026-08',
     days: [
       { date: '2026-12-05', minutes: 11, qualified: true },
       { date: '2026-12-09', minutes: 2, qualified: false },

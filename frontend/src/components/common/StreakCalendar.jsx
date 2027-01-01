@@ -11,6 +11,8 @@ const shiftMonth = (month, step) => {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}`;
 };
 
+const monthName = (month) => `Tháng ${Number(month.slice(5))}, ${month.slice(0, 4)}`;
+
 const describe = (date, day, isToday) => {
   const label = `${Number(date.slice(8))}/${Number(date.slice(5, 7))}`;
   if (!day) return isToday ? `${label}: hôm nay chưa xem` : label;
@@ -53,7 +55,7 @@ const Day = ({ date, day, isToday, isFuture, joinsPrevious }) => {
   );
 };
 
-/** One month of watched days on the account page; the arrows go back to the viewer's first month. */
+/** One month of watched days on the account page; back to the month the viewer joined. */
 export default function StreakCalendar() {
   const [data, setData] = useState(null);
   const [status, setStatus] = useState("loading");
@@ -97,13 +99,23 @@ export default function StreakCalendar() {
   const minutes = data.days.reduce((sum, day) => sum + day.minutes, 0);
   const time = minutes >= 60 ? `${Math.floor(minutes / 60)} giờ ${minutes % 60} phút` : `${minutes} phút`;
   const isLoading = status === "loading";
+  const months = [];
+  for (let month = data.today.slice(0, 7); month >= data.firstMonth; month = shiftMonth(month, -1)) months.push(month);
 
   return (
     <section className="mt-8 xl:mt-0" aria-label="Lịch xem" aria-busy={isLoading}>
       <div className="flex items-center justify-between gap-3">
         <MonthButton label="Tháng trước" icon="fa-chevron-left" disabled={isLoading || data.month <= data.firstMonth} onClick={() => load(shiftMonth(data.month, -1))} />
         <div className="text-center" aria-live="polite">
-          <h4 className="text-lg font-bold">{`Tháng ${number}, ${year}`}</h4>
+          <select
+            aria-label="Chọn tháng"
+            value={data.month}
+            disabled={isLoading}
+            onChange={(event) => load(event.target.value)}
+            className="cursor-pointer rounded-lg bg-transparent px-2 py-1 text-center text-lg font-bold transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryColor"
+          >
+            {months.map((month) => <option key={month} value={month} className="bg-[#1b1b22] text-base text-white">{monthName(month)}</option>)}
+          </select>
           <p className="text-sm text-gray-400">{data.days.length ? `${qualified} ngày đạt · ${time}` : "Chưa xem ngày nào"}</p>
         </div>
         <MonthButton label="Tháng sau" icon="fa-chevron-right" disabled={isLoading || data.month >= data.today.slice(0, 7)} onClick={() => load(shiftMonth(data.month, 1))} />

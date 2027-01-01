@@ -157,7 +157,7 @@ const toDateKey = (date) =>
   [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
 
 /**
- * Days watched in one month, cut at the same midnight the streak itself uses.
+ * Days watched in one month (any since the account was created), cut at the same midnight the streak itself uses.
  *
  * @param {string} userId
  * @param {string} [month] - YYYY-MM, defaults to the current month
@@ -171,10 +171,9 @@ const getStreakCalendar = async (userId, month, now = new Date()) => {
 
   const [year, monthNumber] = wanted.split('-').map(Number);
   const range = { $gte: new Date(year, monthNumber - 1, 1), $lt: new Date(year, monthNumber, 1) };
-  const [user, records, firstRecord] = await Promise.all([
+  const [user, records] = await Promise.all([
     User.findById(userId).lean(),
     ViewHistory.find({ userId, createdAt: range }).select('createdAt watchDuration').lean(),
-    ViewHistory.findOne({ userId }).sort({ createdAt: 1 }).select('createdAt').lean(),
   ]);
   if (!user) return null;
 
@@ -203,7 +202,7 @@ const getStreakCalendar = async (userId, month, now = new Date()) => {
     }))
     .filter((day) => day.qualified || day.minutes > 0);
 
-  return { month: wanted, today, firstMonth: toDateKey(firstRecord?.createdAt || now).slice(0, 7), days };
+  return { month: wanted, today, firstMonth: toDateKey(new Date(user.createdAt || now)).slice(0, 7), days };
 };
 
 module.exports = {
