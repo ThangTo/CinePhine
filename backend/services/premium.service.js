@@ -120,6 +120,23 @@ const buildAdminPremiumUpdate = (userData = {}, now = new Date(), options = {}) 
   return nextData;
 };
 
+/**
+ * Give free Premium days: a running plan gets longer, anyone else starts now. Admins are left alone.
+ * @returns {Promise<Date>} the new expiry
+ */
+const grantPremiumDays = async (userId, days, now = new Date()) => {
+  const user = await User.findById(userId).select('role premiumExpiresAt').lean();
+  const active = isPremiumActive(user, now);
+  const premiumExpiresAt = addDays(active ? user.premiumExpiresAt : now, days);
+  const updated = await User.findOneAndUpdate(
+    { _id: userId, role: { $ne: 'admin' }, premiumExpiresAt: user?.premiumExpiresAt ?? null },
+    { $set: { role: 'premium', premiumExpiresAt, ...(active ? {} : { premiumPlan: null }) } },
+    { new: true },
+  );
+  if (!updated) throw new Error('Premium days could not be granted');
+  return premiumExpiresAt;
+};
+
 const buildExpiredPremiumFilter = (now = new Date()) => ({
   role: 'premium',
   $or: [
@@ -177,6 +194,7 @@ module.exports = {
   buildAdminPremiumUpdate,
   expirePremiumUsers,
   getDefaultPremiumExpiry,
+  grantPremiumDays,
   isPremiumActive,
   normalizePremiumSnapshot,
   normalizePremiumUser,

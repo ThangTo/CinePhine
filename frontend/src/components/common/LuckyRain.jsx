@@ -1,12 +1,17 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
 import useAuth from "hooks/useAuth";
+import useOverlayRoot from "hooks/useOverlayRoot";
 import cursorEffectService from "services/cursorEffect.service";
+import movieService from "services/movie.service";
 
 const PING_MS = 60000;
 const COUNTDOWN = 3;
 const RAIN_MS = 10000;
 const LAST_DROP_MS = 7800;
+const INVITE_KEY = "cinephine:lucky-rain-invite";
+const FILM_GENRE = "hai-huoc";
 
 // Tier names and coins must match BAG_TIERS in backend/services/luckyRain.service.js.
 const BAGS = {
@@ -16,6 +21,7 @@ const BAGS = {
   vang: { label: "+5 xu", look: "vang" },
   rong: { label: "+10 xu", look: "rong" },
   qua: { label: "Có quà!", look: "qua" },
+  premium: { label: "Premium!", look: "qua" },
 };
 const PAPER = {
   do: ["#d3202e", "#9c1420", "#f5c24b"],
@@ -23,6 +29,10 @@ const PAPER = {
   vang: ["#f5c24b", "#c98a1b", "#a3121f"],
   rong: ["#ffdf7e", "#e09a1c", "#a3121f"],
   qua: ["#f49ab8", "#d4638a", "#fff3d6"],
+};
+const GIFTS = {
+  sakura: "Quà đặc biệt: hiệu ứng trỏ chuột Cánh Hoa Anh Đào đã vào tài khoản của bạn.",
+  premium: "Quà đặc biệt: 1 ngày Premium, dùng được ngay từ bây giờ.",
 };
 const WISHES = [
   "Chúc bạn năm mới đủ đầy, phim hay xem hoài không hết.",
@@ -35,7 +45,7 @@ const WISHES = [
 const isPreview = () =>
   process.env.NODE_ENV === "development" &&
   new URLSearchParams(window.location.search).get("luckyRain") === "preview";
-const PREVIEW_MIX = ["do", "chuc", "do", "vien", "chuc", "do", "vang", "chuc", "do", "rong", "chuc", "qua"];
+const PREVIEW_MIX = ["do", "chuc", "do", "vien", "chuc", "do", "vang", "chuc", "do", "rong", "chuc", "premium"];
 const PREVIEW_COINS = { do: 1, vien: 2, vang: 5, rong: 10 };
 const previewBags = [...PREVIEW_MIX, ...PREVIEW_MIX];
 const previewService = {
@@ -44,7 +54,7 @@ const previewService = {
   claimLuckyRain: async (caught) => ({
     coins: Math.min(25, caught.reduce((sum, i) => sum + (PREVIEW_COINS[previewBags[i]] || 0), 0)),
     caught: caught.length,
-    gift: caught.some((i) => previewBags[i] === "qua") ? "sakura" : null,
+    gift: caught.some((i) => previewBags[i] === "premium") ? "premium" : null,
   }),
 };
 
@@ -88,7 +98,63 @@ function Bag({ tier, index, count, caught, onCatch }) {
   );
 }
 
-function Summary({ result, failed, onRetry, onClose }) {
+/** A comedy to start the year with; nothing shows when the list cannot be loaded. */
+function LuckyFilm({ onWatch }) {
+  const [movie, setMovie] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const { data = [] } = (await movieService.getByGenre(FILM_GENRE, { limit: 40 })) || {};
+        if (alive && data.length) setMovie(data[Math.floor(Math.random() * data.length)]);
+      } catch (error) {
+        console.warn("Lucky film failed:", error);
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  if (!movie?.id) return null;
+  return (
+    <button type="button" className="lucky-film" onClick={() => onWatch(movie.id)}>
+      {movie.poster && <img src={movie.poster} alt="" width={44} height={62} />}
+      <span><small>Phim khai xuân cho bạn</small>{movie.title}</span>
+    </button>
+  );
+}
+
+const dayKey = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+const invitedToday = () => {
+  try { return localStorage.getItem(INVITE_KEY) === dayKey(); } catch { return false; }
+};
+
+/** Guests cannot be paid, so after a minute they are asked to log in, once a day. */
+function GuestInvite({ onLogin }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (invitedToday()) return undefined;
+    const timer = setTimeout(() => setShown(true), PING_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  const dismiss = () => {
+    setShown(false);
+    try { localStorage.setItem(INVITE_KEY, dayKey()); } catch { /* storage blocked: it may ask again on the next visit */ }
+  };
+
+  if (!shown) return null;
+  return createPortal(
+    <div className="lucky-invite">
+      <button type="button" className="lucky-offer" onClick={() => { dismiss(); onLogin(); }}>
+        <Envelope look="vien" />
+        <span>Đăng nhập săn lì xì</span>
+      </button>
+      <button type="button" className="lucky-invite-close" aria-label="Đóng lời mời" onClick={dismiss}>×</button>
+    </div>,
+    document.body,
+  );
+}
+
+function Summary({ result, failed, onRetry, onClose, onWatch }) {
   if (failed) {
     return (
       <div className="lucky-card">
@@ -105,8 +171,9 @@ function Summary({ result, failed, onRetry, onClose }) {
       <span className="lucky-card-bag"><Envelope look={result.coins >= 10 ? "rong" : "vien"} /></span>
       <h2>Bạn bắt được {result.caught} bao</h2>
       <p className="lucky-card-coins">{result.coins ? `+${result.coins} xu` : "Lộc hẹn ngày mai"}</p>
-      {result.gift && <p className="lucky-card-gift">Quà đặc biệt: hiệu ứng trỏ chuột Cánh Hoa Anh Đào đã vào tài khoản của bạn.</p>}
+      {GIFTS[result.gift] && <p className="lucky-card-gift">{GIFTS[result.gift]}</p>}
       <p>{WISHES[result.caught % WISHES.length]}</p>
+      <LuckyFilm onWatch={onWatch} />
       <button type="button" autoFocus onClick={onClose}>Nhận lộc</button>
     </div>
   );
@@ -117,7 +184,10 @@ function Summary({ result, failed, onRetry, onClose }) {
  * The server counts the time and decides what every bag is worth.
  */
 export default function LuckyRain() {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, openAuthModal } = useAuth();
+  const navigate = useNavigate();
+  const root = useOverlayRoot();
+  const overlay = useRef(null);
   const [preview] = useState(isPreview);
   const service = preview ? previewService : cursorEffectService;
   const enabled = preview || Boolean(user);
@@ -179,7 +249,10 @@ export default function LuckyRain() {
     try {
       const paid = await service.claimLuckyRain(caught);
       setResult(paid);
-      if (user && paid.coins > 0 && Number.isFinite(paid.coinBalance)) updateUser({ ...user, coin: paid.coinBalance });
+      if (user && Number.isFinite(paid.coinBalance)) {
+        const premium = paid.gift === "premium" ? { role: "premium", premiumExpiresAt: paid.premiumExpiresAt } : {};
+        updateUser({ ...user, coin: paid.coinBalance, ...premium });
+      }
     } catch (error) {
       console.warn("Lucky rain claim failed:", error);
       setFailed(true);
@@ -208,21 +281,33 @@ export default function LuckyRain() {
     setFailed(false);
     resumeVideos();
   };
+  const watch = (movieId) => {
+    pausedVideos.current = []; // leaving for another film, so the old one stays paused
+    close();
+    if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {});
+    navigate(`/movie/${movieId}`);
+  };
+  // Take focus from the player, whose shortcuts would otherwise resume the film.
+  useEffect(() => {
+    if (phase === "count") overlay.current?.focus();
+  }, [phase, root]);
+
   const onCatch = (index) => setCaught((list) => (list.includes(index) ? list : [...list, index]));
 
+  if (!enabled) return <GuestInvite onLogin={() => openAuthModal("login")} />;
   if (phase === "offer" || phase === "loading") {
     return createPortal(
       <button type="button" className="lucky-offer" disabled={phase === "loading"} onClick={start}>
         <Envelope look="vien" />
         <span>{failed ? "Chưa mở được, bấm lại nhé" : "Lộc tới rồi!"}</span>
       </button>,
-      document.body,
+      root,
     );
   }
   if (!["count", "rain", "done"].includes(phase)) return null;
 
   return createPortal(
-    <div className="lucky-rain" role="dialog" aria-modal="true" aria-label="Mưa lì xì">
+    <div className="lucky-rain" role="dialog" aria-modal="true" aria-label="Mưa lì xì" ref={overlay} tabIndex={-1} onKeyDown={(event) => event.stopPropagation()}>
       {phase === "count" && (
         <div className="lucky-count">
           <p>Chạm thật nhanh để bắt lì xì</p>
@@ -240,8 +325,8 @@ export default function LuckyRain() {
           ))}
         </>
       )}
-      {phase === "done" && <Summary result={result} failed={failed} onRetry={claim} onClose={close} />}
+      {phase === "done" && <Summary result={result} failed={failed} onRetry={claim} onClose={close} onWatch={watch} />}
     </div>,
-    document.body,
+    root,
   );
 }

@@ -2,6 +2,7 @@ const moment = require('moment-timezone');
 const User = require('../models/user.model');
 const adminService = require('./admin.service');
 const coinLedgerService = require('./coinLedger.service');
+const premiumService = require('./premium.service');
 
 const RAIN_TIMEZONE = 'Asia/Ho_Chi_Minh';
 const NEED_SECONDS = 10 * 60;
@@ -10,7 +11,10 @@ const MAX_PING_GAP_SECONDS = 90;
 const MIN_PLAY_SECONDS = 8;
 const BAG_COUNT = 24;
 const DAILY_CAP = 25;
-const GIFT_CHANCE = 2;
+// Percent of days that hold a gift bag, split evenly between the gifts.
+const GIFT_CHANCE = 4;
+const GIFT_TIERS = ['qua', 'premium'];
+const PREMIUM_GIFT_DAYS = 1;
 const GIFT_EFFECT_ID = 'sakura';
 
 // Tier names must match BAGS in frontend/src/components/common/LuckyRain.jsx.
@@ -38,7 +42,8 @@ const pickTier = (random) => {
 /** Draw the day's bags; rarely one of them holds the gift. */
 const drawBags = (random = Math.random) => {
   const giftAt = random() * 100 < GIFT_CHANCE ? Math.floor(random() * BAG_COUNT) : -1;
-  return Array.from({ length: BAG_COUNT }, (_, index) => (index === giftAt ? 'qua' : pickTier(random())));
+  const gift = GIFT_TIERS[Math.floor(random() * GIFT_TIERS.length)];
+  return Array.from({ length: BAG_COUNT }, (_, index) => (index === giftAt ? gift : pickTier(random())));
 };
 
 // LUCKY_RAIN_DEV_SECONDS turns the rain on without the Tết theme and shortens the wait.
@@ -49,7 +54,7 @@ const isEnabled = async () => devSeconds() > 0 || (await adminService.getTheme()
 const dayKey = (now) => moment(now).tz(RAIN_TIMEZONE).format('YYYY-MM-DD');
 
 const readUser = async (userId) => {
-  const user = await User.findById(userId).select('luckyRain coin').lean();
+  const user = await User.findById(userId).select('luckyRain coin role premiumExpiresAt').lean();
   if (!user) throw createRainError('User not found', 404);
   return user;
 };
@@ -116,12 +121,19 @@ const startLuckyRain = async (userId, now = new Date()) => {
   return { success: true, bags: (await readUser(userId)).luckyRain.bags };
 };
 
-const toResult = (rain, coinBalance) => ({
+// An admin account has no Premium to extend, so its Premium bag holds the effect instead.
+const findGift = (tiers, role) => {
+  if (tiers.includes('premium') && role !== 'admin') return 'premium';
+  return tiers.some((tier) => GIFT_TIERS.includes(tier)) ? GIFT_EFFECT_ID : null;
+};
+
+const toResult = (rain, coinBalance, premiumExpiresAt) => ({
   success: true,
   coins: rain.coins,
   caught: rain.caught,
   gift: rain.gift || null,
   coinBalance,
+  ...(rain.gift === 'premium' ? { premiumExpiresAt } : {}),
 });
 
 /**
@@ -132,9 +144,9 @@ const toResult = (rain, coinBalance) => ({
  * @returns {Promise<Object>}
  */
 const claimLuckyRain = async (userId, caught, now = new Date()) => {
-  const { luckyRain: rain, coin } = await readUser(userId);
+  const { luckyRain: rain, coin, role, premiumExpiresAt } = await readUser(userId);
   if (!rain?.startedAt) throw createRainError('Chưa có cơn mưa lì xì nào');
-  if (rain.claimedAt) return toResult(rain, coin);
+  if (rain.claimedAt) return toResult(rain, coin, premiumExpiresAt);
   if (now - new Date(rain.startedAt) < MIN_PLAY_SECONDS * 1000) throw createRainError('Mưa lì xì chưa tạnh');
 
   const tiers = [...new Set(Array.isArray(caught) ? caught : [])]
@@ -143,7 +155,7 @@ const claimLuckyRain = async (userId, caught, now = new Date()) => {
   const result = {
     coins: Math.min(DAILY_CAP, tiers.reduce((sum, tier) => sum + (COINS[tier] || 0), 0)),
     caught: tiers.length,
-    gift: tiers.includes('qua') ? GIFT_EFFECT_ID : null,
+    gift: findGift(tiers, role),
   };
 
   // The claimedAt condition is the daily lock: only one concurrent request can be paid.
@@ -156,17 +168,19 @@ const claimLuckyRain = async (userId, caught, now = new Date()) => {
         'luckyRain.caught': result.caught,
         'luckyRain.gift': result.gift,
       },
-      ...(result.gift ? { $addToSet: { ownedCursorEffects: result.gift } } : {}),
+      ...(result.gift === GIFT_EFFECT_ID ? { $addToSet: { ownedCursorEffects: result.gift } } : {}),
     },
     { new: true, projection: { coin: 1 } },
   );
   if (!locked) {
     const latest = await readUser(userId);
-    return toResult(latest.luckyRain, latest.coin);
+    return toResult(latest.luckyRain, latest.coin, latest.premiumExpiresAt);
   }
-  if (!result.coins) return toResult(result, locked.coin);
-
   try {
+    const premiumUntil = result.gift === 'premium'
+      ? await premiumService.grantPremiumDays(userId, PREMIUM_GIFT_DAYS, now)
+      : undefined;
+    if (!result.coins) return toResult(result, locked.coin, premiumUntil);
     const { balanceAfter } = await coinLedgerService.applyCoinChange({
       userId,
       delta: result.coins,
@@ -176,10 +190,10 @@ const claimLuckyRain = async (userId, caught, now = new Date()) => {
       note: `Mưa lì xì: bắt được ${result.caught} bao`,
       metadata: { dateKey: rain.dateKey, caught: result.caught, gift: result.gift },
     });
-    return toResult(result, balanceAfter);
+    return toResult(result, balanceAfter, premiumUntil);
   } catch (error) {
     // No rollback: applyCoinChange credits before writing its ledger row, so reopening the turn could pay twice.
-    console.error('[luckyRain] coin credit failed', { userId: String(userId), dateKey: rain.dateKey, message: error.message });
+    console.error('[luckyRain] payout failed', { userId: String(userId), dateKey: rain.dateKey, message: error.message });
     throw error;
   }
 };

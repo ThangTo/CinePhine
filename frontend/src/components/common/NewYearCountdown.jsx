@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import useOverlayRoot from "hooks/useOverlayRoot";
 
 // First moment of each lunar year in Vietnam (UTC+7). Written out because the browser's Chinese
 // calendar is a day off for 2027, when the new moon falls an hour before midnight.
@@ -102,6 +103,7 @@ function Fireworks() {
 export default function NewYearCountdown() {
   const [now, setNow] = useState(Date.now);
   const [endsAt, setEndsAt] = useState(null);
+  const root = useOverlayRoot();
   const year = findYear(now);
   const left = year ? Math.ceil((year.at - now) / 1000) : null;
   const isNewYear = left !== null && left <= 0;
@@ -125,16 +127,17 @@ export default function NewYearCountdown() {
           <p>An khang thịnh vượng, vạn sự như ý</p>
         </div>
       </div>,
-      document.body,
+      root,
     );
   }
   if (left <= 10) {
-    return <div className="newyear-last" aria-hidden="true"><b key={left}>{left}</b></div>;
+    return createPortal(<div className="newyear-last" aria-hidden="true"><b key={left}>{left}</b></div>, root);
   }
-  return (
+  return createPortal(
     <div className="newyear-clock" role="timer" aria-label="Đếm ngược giao thừa">
       <span>Giao thừa còn</span>
       <b>{clock(left)}</b>
-    </div>
+    </div>,
+    root,
   );
 }

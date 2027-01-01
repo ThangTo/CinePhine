@@ -1,10 +1,15 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import LuckyRain from "../LuckyRain";
 import cursorEffectService from "services/cursorEffect.service";
+import movieService from "services/movie.service";
 
 const mockUpdateUser = jest.fn();
+const mockOpenAuthModal = jest.fn();
+const mockNavigate = jest.fn();
 let mockUser = { _id: "u1", coin: 5 };
-jest.mock("hooks/useAuth", () => ({ __esModule: true, default: () => ({ user: mockUser, updateUser: mockUpdateUser }) }));
+jest.mock("hooks/useAuth", () => ({ __esModule: true, default: () => ({ user: mockUser, updateUser: mockUpdateUser, openAuthModal: mockOpenAuthModal }) }));
+jest.mock("react-router-dom", () => ({ useNavigate: () => mockNavigate }), { virtual: true });
+jest.mock("services/movie.service", () => ({ __esModule: true, default: { getByGenre: jest.fn() } }));
 jest.mock("services/cursorEffect.service", () => ({
   __esModule: true,
   default: { pingLuckyRain: jest.fn(), startLuckyRain: jest.fn(), claimLuckyRain: jest.fn() },
@@ -24,6 +29,8 @@ const bags = ["do", "chuc", "vang"];
 beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
+  localStorage.clear();
+  movieService.getByGenre.mockResolvedValue({ data: [{ id: "m1", title: "Táo Quân" }] });
   mockUser = { _id: "u1", coin: 5 };
   setVisible("visible");
   cursorEffectService.pingLuckyRain.mockResolvedValue({ enabled: true, ready: true });
@@ -102,4 +109,58 @@ test("a failed claim can be retried with the same bags", async () => {
   await tick(0);
   expect(cursorEffectService.claimLuckyRain.mock.calls).toEqual([[[1]], [[1]]]);
   expect(screen.getByText("+6 xu")).toBeTruthy();
+});
+
+const play = async () => {
+  await tick(0);
+  fireEvent.click(screen.getByRole("button", { name: /Lộc tới rồi/ }));
+  await tick(0);
+  await tick(13000);
+};
+
+test("a Premium day shows in the summary and on the account at once", async () => {
+  cursorEffectService.claimLuckyRain.mockResolvedValue({
+    coins: 0, caught: 1, gift: "premium", coinBalance: 5, premiumExpiresAt: "2027-02-07T03:00:00Z",
+  });
+  render(<LuckyRain />);
+  await play();
+  expect(screen.getByText(/1 ngày Premium/)).toBeTruthy();
+  expect(mockUpdateUser).toHaveBeenCalledWith({ _id: "u1", coin: 5, role: "premium", premiumExpiresAt: "2027-02-07T03:00:00Z" });
+});
+
+test("the summary suggests a film to open", async () => {
+  render(<LuckyRain />);
+  await play();
+  fireEvent.click(screen.getByRole("button", { name: /Táo Quân/ }));
+  expect(mockNavigate).toHaveBeenCalledWith("/movie/m1");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("the offer moves into the player while it is fullscreen", async () => {
+  const player = document.body.appendChild(document.createElement("div"));
+  render(<LuckyRain />);
+  await tick(0);
+  const setFullscreen = (element) => act(() => {
+    Object.defineProperty(document, "fullscreenElement", { value: element, configurable: true });
+    document.dispatchEvent(new Event("fullscreenchange"));
+  });
+  setFullscreen(player);
+  expect(player.contains(screen.getByRole("button", { name: /Lộc tới rồi/ }))).toBe(true);
+  setFullscreen(null);
+  expect(player.contains(screen.getByRole("button", { name: /Lộc tới rồi/ }))).toBe(false);
+  player.remove();
+});
+
+test("guests get one invitation a day, which opens the login", async () => {
+  mockUser = null;
+  const first = render(<LuckyRain />);
+  await tick(59000);
+  expect(screen.queryByRole("button")).toBeNull();
+  await tick(1000);
+  fireEvent.click(screen.getByRole("button", { name: /Đăng nhập/ }));
+  expect(mockOpenAuthModal).toHaveBeenCalledWith("login");
+  first.unmount();
+  render(<LuckyRain />);
+  await tick(60000);
+  expect(screen.queryByRole("button")).toBeNull();
 });

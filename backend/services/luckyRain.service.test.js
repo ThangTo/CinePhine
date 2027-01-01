@@ -13,13 +13,14 @@ const same = (a, b) => (a == null && b == null) || +a === +b || a === b;
 const matches = (doc, filter) => Object.entries(filter).every(([path, want]) => {
   if (path === '_id') return true;
   const have = read(doc, path);
+  if (want instanceof Date) return same(have, want);
   if (want && typeof want === 'object' && '$ne' in want) return !same(have, want.$ne);
   return same(have, want);
 });
 
 // One in-memory user that applies the same conditional updates MongoDB would.
-const fakeUser = (t, { theme = 'tet', ledgerFails = false } = {}) => {
-  const doc = { _id: 'u1', coin: 5, ownedCursorEffects: ['none'] };
+const fakeUser = (t, { theme = 'tet', ledgerFails = false, ...account } = {}) => {
+  const doc = { _id: 'u1', role: 'user', ...account, coin: 5, ownedCursorEffects: ['none'] };
   const credits = [];
   t.mock.method(adminService, 'getTheme', async () => theme);
   t.mock.method(User, 'findById', () => ({ select: () => ({ lean: async () => structuredClone(doc) }) }));
@@ -147,4 +148,38 @@ test('a new Vietnam day starts again from zero', async (t) => {
   const state = await pingLuckyRain('u1', at(24 * 3600));
   assert.equal(state.ready, false);
   assert.equal(doc.luckyRain.seconds, 0);
+});
+
+const catchPremium = async (doc) => {
+  await stay(NEED_SECONDS);
+  await startLuckyRain('u1', at(NEED_SECONDS));
+  doc.luckyRain.bags = doc.luckyRain.bags.map((_, i) => (i === 3 ? 'premium' : 'chuc'));
+  return claimLuckyRain('u1', [3], at(NEED_SECONDS + 13));
+};
+const DAY_SECONDS = 24 * 3600;
+
+test('a Premium bag gives a regular member one day, once', async (t) => {
+  const { doc } = fakeUser(t);
+  const result = await catchPremium(doc);
+  const until = at(NEED_SECONDS + 13 + DAY_SECONDS);
+  assert.equal(result.gift, 'premium');
+  assert.equal(doc.role, 'premium');
+  assert.equal(+doc.premiumExpiresAt, +until);
+  assert.equal(+new Date(result.premiumExpiresAt), +until);
+  await claimLuckyRain('u1', [3], at(NEED_SECONDS + 30));
+  assert.equal(+doc.premiumExpiresAt, +until);
+});
+
+test('a Premium bag extends a running plan instead of shortening it', async (t) => {
+  const { doc } = fakeUser(t, { role: 'premium', premiumPlan: 'monthly', premiumExpiresAt: at(10 * DAY_SECONDS) });
+  await catchPremium(doc);
+  assert.equal(+doc.premiumExpiresAt, +at(11 * DAY_SECONDS));
+  assert.equal(doc.premiumPlan, 'monthly');
+});
+
+test('an admin never loses the admin role to a Premium bag', async (t) => {
+  const { doc } = fakeUser(t, { role: 'admin' });
+  const result = await catchPremium(doc);
+  assert.equal(doc.role, 'admin');
+  assert.equal(result.gift, 'sakura');
 });
