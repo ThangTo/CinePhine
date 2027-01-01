@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import useAuth from "hooks/useAuth";
 import useOverlayRoot from "hooks/useOverlayRoot";
 import cursorEffectService from "services/cursorEffect.service";
 import movieService from "services/movie.service";
+import LuckyFab from "./LuckyFab";
 
 const PING_MS = 60000;
 const COUNTDOWN = 3;
@@ -12,6 +13,8 @@ const RAIN_MS = 10000;
 const LAST_DROP_MS = 7800;
 const INVITE_KEY = "cinephine:lucky-rain-invite";
 const FILM_GENRE = "hai-huoc";
+// The corner belongs to the player's controls and the account menu there, so the offer hangs at the side instead.
+const NO_CORNER = /^\/(watch|account)(\/|$)/;
 
 // Tier names and coins must match BAG_TIERS in backend/services/luckyRain.service.js.
 const BAGS = {
@@ -186,12 +189,14 @@ function Summary({ result, failed, onRetry, onClose, onWatch }) {
 export default function LuckyRain() {
   const { user, updateUser, openAuthModal } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const root = useOverlayRoot();
   const overlay = useRef(null);
   const [preview] = useState(isPreview);
   const service = preview ? previewService : cursorEffectService;
   const enabled = preview || Boolean(user);
   const [phase, setPhase] = useState("wait"); // wait, offer, loading, count, rain, done
+  const [state, setState] = useState(null); // the server's last answer: seconds, need, claimed
   const [count, setCount] = useState(COUNTDOWN);
   const [bags, setBags] = useState([]);
   const [caught, setCaught] = useState([]);
@@ -206,10 +211,11 @@ export default function LuckyRain() {
     const ping = async () => {
       if (document.visibilityState !== "visible") return;
       try {
-        const state = await service.pingLuckyRain();
+        const latest = await service.pingLuckyRain();
         if (!alive) return;
-        if (state?.ready) setPhase("offer");
-        if (state?.claimed || state?.enabled === false) clearInterval(timer);
+        setState(latest);
+        if (latest?.ready) setPhase("offer");
+        if (latest?.claimed || latest?.enabled === false) clearInterval(timer);
       } catch (error) {
         console.warn("Lucky rain ping failed:", error);
       }
@@ -249,6 +255,7 @@ export default function LuckyRain() {
     try {
       const paid = await service.claimLuckyRain(caught);
       setResult(paid);
+      setState((latest) => ({ ...latest, claimed: true }));
       if (user && Number.isFinite(paid.coinBalance)) {
         const premium = paid.gift === "premium" ? { role: "premium", premiumExpiresAt: paid.premiumExpiresAt } : {};
         updateUser({ ...user, coin: paid.coinBalance, ...premium });
@@ -294,6 +301,20 @@ export default function LuckyRain() {
 
   const onCatch = (index) => setCaught((list) => (list.includes(index) ? list : [...list, index]));
 
+  const playing = ["count", "rain", "done"].includes(phase);
+  if (!playing && !NO_CORNER.test(pathname)) {
+    return (
+      <LuckyFab
+        guest={!enabled}
+        state={state}
+        ready={phase === "offer" || phase === "loading"}
+        loading={phase === "loading"}
+        failed={failed}
+        onStart={start}
+        onLogin={() => openAuthModal("login")}
+      />
+    );
+  }
   if (!enabled) return <GuestInvite onLogin={() => openAuthModal("login")} />;
   if (phase === "offer" || phase === "loading") {
     return createPortal(
@@ -304,7 +325,7 @@ export default function LuckyRain() {
       root,
     );
   }
-  if (!["count", "rain", "done"].includes(phase)) return null;
+  if (!playing) return null;
 
   return createPortal(
     <div className="lucky-rain" role="dialog" aria-modal="true" aria-label="Mưa lì xì" ref={overlay} tabIndex={-1} onKeyDown={(event) => event.stopPropagation()}>

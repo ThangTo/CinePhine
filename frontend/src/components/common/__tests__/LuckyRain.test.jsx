@@ -8,7 +8,8 @@ const mockOpenAuthModal = jest.fn();
 const mockNavigate = jest.fn();
 let mockUser = { _id: "u1", coin: 5 };
 jest.mock("hooks/useAuth", () => ({ __esModule: true, default: () => ({ user: mockUser, updateUser: mockUpdateUser, openAuthModal: mockOpenAuthModal }) }));
-jest.mock("react-router-dom", () => ({ useNavigate: () => mockNavigate }), { virtual: true });
+let mockPath = "/watch/m1";
+jest.mock("react-router-dom", () => ({ useNavigate: () => mockNavigate, useLocation: () => ({ pathname: mockPath }) }), { virtual: true });
 jest.mock("services/movie.service", () => ({ __esModule: true, default: { getByGenre: jest.fn() } }));
 jest.mock("services/cursorEffect.service", () => ({
   __esModule: true,
@@ -32,6 +33,7 @@ beforeEach(() => {
   localStorage.clear();
   movieService.getByGenre.mockResolvedValue({ data: [{ id: "m1", title: "Táo Quân" }] });
   mockUser = { _id: "u1", coin: 5 };
+  mockPath = "/watch/m1";
   setVisible("visible");
   cursorEffectService.pingLuckyRain.mockResolvedValue({ enabled: true, ready: true });
   cursorEffectService.startLuckyRain.mockResolvedValue({ bags });
@@ -163,4 +165,30 @@ test("guests get one invitation a day, which opens the login", async () => {
   render(<LuckyRain />);
   await tick(60000);
   expect(screen.queryByRole("button")).toBeNull();
+});
+
+describe("corner envelope", () => {
+  beforeEach(() => { mockPath = "/"; });
+
+  test("says how long is left, then one tap starts the rain, then it promises tomorrow", async () => {
+    cursorEffectService.pingLuckyRain.mockResolvedValue({ enabled: true, ready: false, seconds: 200, need: 600 });
+    render(<LuckyRain />);
+    await tick(0);
+    fireEvent.click(screen.getByRole("button", { name: /Lì xì sau 7 phút/ }));
+    expect(screen.getByRole("dialog", { name: "Lì xì ngày Tết" }).textContent).toMatch(/thêm 7 phút/);
+    expect(cursorEffectService.startLuckyRain).not.toHaveBeenCalled();
+    cursorEffectService.pingLuckyRain.mockResolvedValue({ enabled: true, ready: true, seconds: 600, need: 600 });
+    await tick(60000);
+    await play();
+    fireEvent.click(screen.getByRole("button", { name: "Nhận lộc" }));
+    expect(screen.getByRole("button", { name: /Mai lại có lộc/ })).toBeTruthy();
+  });
+
+  test("guests can open it at once and log in from it", async () => {
+    mockUser = null;
+    render(<LuckyRain />);
+    fireEvent.click(screen.getByRole("button", { name: /Đăng nhập săn lì xì/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Đăng nhập" }));
+    expect(mockOpenAuthModal).toHaveBeenCalledWith("login");
+  });
 });
