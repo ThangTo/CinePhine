@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import useAuth from "hooks/useAuth";
 import userService from "services/user.service";
 import StreakCalendar from "./StreakCalendar";
+import "styles/streak.css";
 
 const MINUTES_THRESHOLD = 10;
 const DAYS_TO_MILESTONE = [7, 30, 100, 365];
@@ -215,17 +216,9 @@ const WatchStreak = ({ compact = false }) => {
 const WeekDay = ({ day, isToday, isStreakDay, joinsPrevious }) => (
   <li className="relative flex flex-1 flex-col items-center gap-2" data-streak-qualified={isStreakDay}>
     <span className={`text-xs font-semibold ${isToday ? "text-white" : "text-gray-400"}`}>{day.dayName}</span>
-    {joinsPrevious && <span className="absolute bottom-[14px] right-1/2 h-2 w-full bg-[#f4511e]" aria-hidden="true" />}
-    <span
-      className={`relative z-10 grid h-9 w-9 place-items-center rounded-full text-sm font-bold ${
-        isStreakDay
-          ? "bg-gradient-to-b from-[#ffd65c] to-[#f78b1f] text-[#3a1206]"
-          : isToday
-            ? "border-2 border-dashed border-[#ffc94d] text-white"
-            : "bg-white/[0.07] text-gray-400"
-      }`}
-    >
-      {day.date.getDate()}
+    <span className="relative grid w-full place-items-center">
+      {joinsPrevious && <span className="streak-link" aria-hidden="true" />}
+      <span className={`streak-day ${isStreakDay ? "is-done" : ""} ${isToday ? "is-today" : ""}`}>{day.date.getDate()}</span>
     </span>
   </li>
 );
@@ -252,7 +245,7 @@ const StreakCard = ({
 
   return (
     <div
-      className={`relative rounded-3xl border border-white/10 bg-bgColor2 p-5 text-white ${
+      className={`streak-card relative rounded-3xl border border-white/10 bg-bgColor2 p-5 text-white ${
         onClose ? "shadow-2xl shadow-black/50" : "md:p-8 xl:grid xl:grid-cols-[2fr_3fr] xl:gap-12"
       }`}
     >
@@ -318,7 +311,7 @@ const StreakCard = ({
         <button
           type="button"
           onClick={onNavigate}
-          className="mt-4 w-full rounded-xl bg-white/[0.07] py-2.5 text-sm font-semibold transition-colors hover:bg-white/[0.14]"
+          className="streak-more mt-4 w-full rounded-xl bg-white/[0.07] py-2.5 text-sm font-semibold transition-colors hover:bg-white/[0.14]"
         >
           Xem chi tiết
         </button>

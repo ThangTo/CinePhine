@@ -1,0 +1,28 @@
+/* Watch streak: the days of the header card and of the month calendar share these. */
+.streak-day { position: relative; z-index: 1; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 999px; background: rgb(255 255 255 / 7%); color: #9ca3af; font-size: .875rem; font-weight: 700; }
+.streak-day.is-future { background: none; color: #6b7280; }
+.streak-day.is-short { background: rgb(247 139 31 / 25%); color: #ffd9a0; }
+.streak-day.is-done { background: linear-gradient(#ffd65c, #f78b1f); color: #3a1206; }
+.streak-day.is-today { outline: 2px solid #ffc94d; outline-offset: 2px; }
+.streak-day.is-today:not(.is-done) { color: #fff; }
+.streak-day.is-key { width: 14px; height: 14px; }
+/* Joins a day to the one before it: a band as tall as the days, so a run reads as one piece. */
+.streak-link { position: absolute; right: 50%; top: 0; bottom: 0; width: 100%; background: rgb(247 139 31 / 38%); }
+li > .streak-link { top: 4px; bottom: 4px; }
+@media (min-width: 640px) { li > .streak-day { width: 2.75rem; height: 2.75rem; } }
+
+/* Tết: the streak is a mai branch. A kept day blooms, today is a peach blossom, the rest are buds. */
+html[data-site-theme="tet"] .streak-card { border-color: rgb(245 194 75 / 45%); background: radial-gradient(120% 90% at 0 0, #6a1620, transparent 70%), #2d1117; box-shadow: inset 0 0 0 4px #2d1117, inset 0 0 0 5px rgb(245 194 75 / 22%), 0 18px 40px rgb(0 0 0 / 45%); }
+html[data-site-theme="tet"] .streak-day:not(.is-done) { background: none; }
+html[data-site-theme="tet"] .streak-day:not(.is-done, .is-key) { box-shadow: inset 0 0 0 1.5px rgb(245 194 75 / 20%); color: #c9a9a0; }
+html[data-site-theme="tet"] .streak-day.is-future { box-shadow: none; color: #96766f; }
+html[data-site-theme="tet"] .streak-day.is-short { background: rgb(245 194 75 / 20%); color: #ffe29a; }
+html[data-site-theme="tet"] .streak-day.is-today { outline: none; }
+html[data-site-theme="tet"] .streak-day.is-today:not(.is-done) { box-shadow: inset 0 0 0 2px #ff9db5; color: #fff; }
+html[data-site-theme="tet"] .streak-day.is-done { background: none; color: #5a1408; }
+html[data-site-theme="tet"] .streak-day.is-done::before { content: ""; position: absolute; inset: -1px; z-index: -1; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-21 -21 42 42'%3E%3Cg fill='%23ffc928' stroke='%23d98a12' stroke-width='1.4'%3E%3Ccircle cx='0.00' cy='-11.20' r='8.3'/%3E%3Ccircle cx='10.65' cy='-3.46' r='8.3'/%3E%3Ccircle cx='6.58' cy='9.06' r='8.3'/%3E%3Ccircle cx='-6.58' cy='9.06' r='8.3'/%3E%3Ccircle cx='-10.65' cy='-3.46' r='8.3'/%3E%3C/g%3E%3Ccircle r='10.4' fill='%23fff0b0'/%3E%3C/svg%3E") center / contain no-repeat; }
+html[data-site-theme="tet"] .streak-day.is-done.is-today::before { inset: -3px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-21 -21 42 42'%3E%3Cg fill='%23ff8fab' stroke='%23d6486d' stroke-width='1.4'%3E%3Ccircle cx='0.00' cy='-11.20' r='8.3'/%3E%3Ccircle cx='10.65' cy='-3.46' r='8.3'/%3E%3Ccircle cx='6.58' cy='9.06' r='8.3'/%3E%3Ccircle cx='-6.58' cy='9.06' r='8.3'/%3E%3Ccircle cx='-10.65' cy='-3.46' r='8.3'/%3E%3C/g%3E%3Ccircle r='10.4' fill='%23fff0f2'/%3E%3C/svg%3E"); }
+html[data-site-theme="tet"] .streak-day.is-key::before { inset: -2px; }
+html[data-site-theme="tet"] .streak-link { top: 50%; bottom: auto; height: 22px; translate: 0 -50%; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 24' preserveAspectRatio='none' fill='none'%3E%3Cpath d='M0 12C16 8 24 17 36 13S52 9 60 12' stroke='%237a4530' stroke-width='5'/%3E%3Cpath d='M0 11C16 7 24 16 36 12S52 8 60 11' stroke='%23b0704a' stroke-width='1.500'/%3E%3Cpath d='M30 13Q31 5 38 3Q38 10 30 13Z' fill='%237fb069'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+html[data-site-theme="tet"] .streak-more { background: #c9202e; color: #fff; box-shadow: inset 0 0 0 1.5px rgb(245 194 75 / 65%); }
+html[data-site-theme="tet"] .streak-more:hover { background: #dd2c3a; }

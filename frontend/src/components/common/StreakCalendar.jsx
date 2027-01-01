@@ -34,20 +34,16 @@ const MonthButton = ({ label, icon, ...props }) => (
 
 const Day = ({ date, day, isToday, isFuture, joinsPrevious }) => {
   const label = describe(date, day, isToday);
-  let look = "bg-white/[0.07] text-gray-400";
-  if (day?.qualified) look = "bg-gradient-to-b from-[#ffd65c] to-[#f78b1f] text-[#3a1206]";
-  else if (day) look = "bg-[#f78b1f]/25 text-[#ffd9a0]";
-  else if (isFuture) look = "text-gray-500";
+  let look = isFuture ? "is-future" : "";
+  if (day) look = day.qualified ? "is-done" : "is-short";
   return (
     <li className="relative grid place-items-center py-1" data-streak-qualified={Boolean(day?.qualified)}>
-      {joinsPrevious && <span className="absolute right-1/2 top-1/2 h-2 w-full -translate-y-1/2 bg-[#f4511e]" aria-hidden="true" />}
+      {joinsPrevious && <span className="streak-link" aria-hidden="true" />}
       <span
         role="img"
         aria-label={label}
         title={day || isToday ? label : undefined}
-        className={`relative z-10 grid h-9 w-9 place-items-center rounded-full text-sm font-bold sm:h-11 sm:w-11 ${look} ${
-          isToday ? "outline outline-2 outline-offset-2 outline-[#ffc94d]" : ""
-        }`}
+        className={`streak-day ${look} ${isToday ? "is-today" : ""}`}
       >
         {Number(date.slice(8))}
       </span>
@@ -126,7 +122,7 @@ export default function StreakCalendar() {
           {WEEK_DAYS.map((name) => <span key={name}>{name}</span>)}
         </div>
         {/* Six rows always, so the card keeps its height from month to month. */}
-        <ul className="isolate mt-2 grid min-h-[264px] auto-rows-min grid-cols-7 overflow-hidden sm:min-h-[312px]">
+        <ul className="isolate mt-2 grid min-h-[264px] auto-rows-min grid-cols-7 sm:min-h-[312px]">
           {blanks > 0 && <li style={{ gridColumn: `span ${blanks}` }} aria-hidden="true" />}
           {dates.map((date, i) => (
             <Day
@@ -142,8 +138,8 @@ export default function StreakCalendar() {
       </div>
 
       <ul className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-gray-400">
-        <li className="flex items-center gap-2"><span className="h-3 w-3 rounded-full bg-[#f9a632]" />Từ 10 phút, tính chuỗi</li>
-        <li className="flex items-center gap-2"><span className="h-3 w-3 rounded-full bg-[#f78b1f]/35" />Dưới 10 phút</li>
+        <li className="flex items-center gap-2"><span className="streak-day is-done is-key" />Từ 10 phút, tính chuỗi</li>
+        <li className="flex items-center gap-2"><span className="streak-day is-short is-key" />Dưới 10 phút</li>
       </ul>
     </section>
   );
