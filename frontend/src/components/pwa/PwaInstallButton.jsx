@@ -133,15 +133,11 @@ const PwaInstallButton = ({ variant = "desktop", className = "" }) => {
       <button
         type="button"
         onClick={handleInstall}
-        className={`group relative inline-flex h-10 items-center gap-2 overflow-hidden rounded-full border border-primaryColor/25 bg-white/[0.06] laptop-sm:px-1 laptop-sm:h-8 px-3 text-sm font-bold text-white shadow-[0_10px_28px_rgba(0,0,0,0.24)] backdrop-blur-xl transition-all hover:-translate-y-0.5 hover:border-primaryColor/55 hover:bg-primaryColor/[0.14] hover:shadow-[0_16px_36px_rgb(var(--ui-primary)/0.16)] ${className}`}
-        aria-label="Cài CinePhine"
+        className={`grid h-9 w-9 place-items-center rounded-full bg-white/10 text-gray-200 transition-colors duration-200 hover:bg-white/[0.18] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryColor ${className}`}
+        aria-label="Cài app CinePhine"
         title="Cài app"
       >
-        <span className="pointer-events-none absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-primaryColor/80 to-transparent opacity-80" />
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primaryColor text-[#17110a] transition-transform group-hover:scale-105">
-          <Download size={14} strokeWidth={2.4} />
-        </span>
-        <span className="hidden xl:inline">Cài app</span>
+        <Download size={18} strokeWidth={2.2} />
       </button>
       {showInstallGuide && <InstallGuide onClose={() => setShowInstallGuide(false)} />}
     </>

@@ -7,7 +7,7 @@ import { FiSun, FiMoon } from "react-icons/fi";
  * Việc chọn theme được quản lý ở admin settings
  */
 const ThemeSelector = ({ className = "" }) => {
-  const { theme, serverTheme, isThemeEnabled, toggleTheme } = useTheme();
+  const { serverTheme, isThemeEnabled, toggleTheme } = useTheme();
 
   // Không hiển thị nút nếu theme từ server là "default" (admin chọn default)
   if (serverTheme === "default") {
@@ -18,13 +18,11 @@ const ThemeSelector = ({ className = "" }) => {
     <div className={`relative ${className}`}>
       <button
         onClick={toggleTheme}
-        className="p-2 rounded-lg hover:bg-white/10 transition-colors"
+        type="button"
+        className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-gray-200 transition-colors duration-200 hover:bg-white/[0.18] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaryColor"
         title={isThemeEnabled ? "Tắt theme" : "Bật theme"}
-        style={{
-          color: theme.colors.text,
-        }}
       >
-        {isThemeEnabled ? <FiSun className="w-5 h-5" /> : <FiMoon className="w-5 h-5" />}
+        {isThemeEnabled ? <FiSun className="h-[18px] w-[18px]" /> : <FiMoon className="h-[18px] w-[18px]" />}
       </button>
     </div>
   );
