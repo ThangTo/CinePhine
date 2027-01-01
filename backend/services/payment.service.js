@@ -1,14 +1,8 @@
-const { PayOS } = require('@payos/node');
 const User = require('../models/user.model');
 const Transaction = require('../models/transaction.model');
 const adminService = require('./admin.service');
 const coinLedgerService = require('./coinLedger.service');
-
-const payOS = new PayOS({
-  clientId: process.env.PAYOS_CLIENT_ID,
-  apiKey: process.env.PAYOS_API_KEY,
-  checksumKey: process.env.PAYOS_CHECKSUM_KEY,
-});
+const paymentGateway = require('../integrations/payment');
 
 const parsePositiveInteger = (value) => {
   const parsed = Number.parseInt(value, 10);
@@ -122,26 +116,21 @@ const createPaymentLink = async ({ userId, packageId }) => {
     coinAmount: selectedPackage.coinAmount,
     bonusCoin: selectedPackage.bonusCoin,
     packageId: selectedPackage.packageId,
-    provider: 'PAYOS',
+    provider: paymentGateway.name,
     status: 'PENDING',
   });
 
-  const paymentLinkResponse = await payOS.paymentRequests.create(body);
-
-  return {
-    checkoutUrl: paymentLinkResponse.checkoutUrl,
-  };
+  return paymentGateway.createCheckout(body);
 };
 
 const handleWebhook = async (webhook) => {
-  const verifiedData = await payOS.webhooks.verify(webhook);
-  const orderCode = verifiedData.orderCode?.toString();
+  const { orderCode, paid } = await paymentGateway.verifyWebhook(webhook);
 
   if (!orderCode) {
-    throw new Error('Missing PayOS orderCode');
+    throw new Error('Missing payment orderCode');
   }
 
-  if (webhook.code !== '00' || webhook.success !== true) {
+  if (!paid) {
     await Transaction.findOneAndUpdate(
       { orderCode, status: 'PENDING' },
       { $set: { status: 'FAILED', webhookData: webhook } },

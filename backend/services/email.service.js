@@ -1,17 +1,12 @@
-const { BrevoClient } = require('@getbrevo/brevo');
+const emailGateway = require('../integrations/email');
 
 /**
- * Email Service using Brevo (Sendinblue) SDK v5+
+ * Writes our emails; the gateway delivers them
  */
 class EmailService {
   constructor() {
-    this.apiKey = process.env.BREVO_API_KEY;
-    this.client = null;
-
-    if (this.apiKey) {
-      this.client = new BrevoClient({ apiKey: this.apiKey });
-    } else {
-      console.warn('⚠️ BREVO_API_KEY is not set in environment variables. Emails will not be sent.');
+    if (!emailGateway.isConfigured()) {
+      console.warn('⚠️ Email delivery is not configured. Emails will not be sent.');
     }
 
     this.sender = {
@@ -27,22 +22,17 @@ class EmailService {
    * @param {string} htmlContent - HTML content
    */
   async sendEmail(to, subject, htmlContent) {
-    if (!this.apiKey || !this.client) {
+    if (!emailGateway.isConfigured()) {
       console.log(`📧 Mock Email to ${to}: [${subject}]`);
       return { success: true, message: 'Mock email logged (API key missing)' };
     }
 
     try {
-      const data = await this.client.transactionalEmails.sendTransacEmail({
-        subject: subject,
-        htmlContent: htmlContent,
-        sender: this.sender,
-        to: [{ email: to }]
-      });
-      
-      return { success: true, messageId: data.messageId };
+      const messageId = await emailGateway.send({ from: this.sender, to, subject, html: htmlContent });
+
+      return { success: true, messageId };
     } catch (error) {
-      console.error('❌ Error sending email via Brevo:', error.message);
+      console.error('❌ Error sending email:', error.message);
       throw new Error('Failed to send email. Please try again later.');
     }
   }

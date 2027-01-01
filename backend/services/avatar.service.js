@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { S3Client, PutObjectCommand, DeleteObjectCommand } = require('@aws-sdk/client-s3');
+const storage = require('../integrations/storage');
 const {
   AVATAR_FOLDER,
   extractDefaultAvatarFilename,
@@ -8,10 +8,6 @@ const {
   normalizeAvatarForOutput,
 } = require('../utils/avatarUtils');
 
-const R2_ACCOUNT_ID = process.env.R2_ACCOUNT_ID;
-const R2_ACCESS_KEY = process.env.R2_ACCESS_KEY;
-const R2_SECRET_KEY = process.env.R2_SECRET_KEY;
-const R2_BUCKET_NAME = process.env.R2_BUCKET_NAME;
 const MAX_AVATAR_BYTES = Number.parseInt(process.env.AVATAR_MAX_BYTES || '', 10) || 5 * 1024 * 1024;
 
 const ALLOWED_AVATAR_MIME_TYPES = new Set([
@@ -22,9 +18,7 @@ const ALLOWED_AVATAR_MIME_TYPES = new Set([
   'image/avif',
 ]);
 
-const hasR2Config = Boolean(
-  R2_ACCOUNT_ID && R2_ACCESS_KEY && R2_SECRET_KEY && R2_BUCKET_NAME,
-);
+const hasR2Config = storage.isConfigured();
 
 const performFetch = (...args) => {
   if (typeof fetch === 'function') {
@@ -34,19 +28,8 @@ const performFetch = (...args) => {
   return import('node-fetch').then(({ default: nodeFetch }) => nodeFetch(...args));
 };
 
-const s3Client = hasR2Config
-  ? new S3Client({
-      region: 'auto',
-      endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-      credentials: {
-        accessKeyId: R2_ACCESS_KEY,
-        secretAccessKey: R2_SECRET_KEY,
-      },
-    })
-  : null;
-
 const ensureAvatarStorageConfigured = () => {
-  if (!hasR2Config || !s3Client) {
+  if (!hasR2Config) {
     throw new Error('Avatar storage is not configured');
   }
 };
@@ -114,17 +97,12 @@ const validateAvatarPayload = ({ buffer, contentType }) => {
 };
 
 const deleteAvatarObject = async (objectKey) => {
-  if (!objectKey || !s3Client) {
+  if (!objectKey || !hasR2Config) {
     return;
   }
 
   try {
-    await s3Client.send(
-      new DeleteObjectCommand({
-        Bucket: R2_BUCKET_NAME,
-        Key: objectKey,
-      }),
-    );
+    await storage.remove(objectKey);
   } catch (error) {
     console.warn('[Avatar] Failed to delete old avatar from R2:', error.message);
   }
@@ -154,15 +132,10 @@ const uploadAvatarBufferForUser = async (user, { buffer, contentType }) => {
   const normalizedContentType = validateAvatarPayload({ buffer, contentType });
   const objectKey = buildManagedAvatarKey(user._id.toString(), normalizedContentType);
 
-  await s3Client.send(
-    new PutObjectCommand({
-      Bucket: R2_BUCKET_NAME,
-      Key: objectKey,
-      Body: buffer,
-      ContentType: normalizedContentType,
-      CacheControl: 'public, max-age=31536000, immutable',
-    }),
-  );
+  await storage.put(objectKey, buffer, {
+    contentType: normalizedContentType,
+    cacheControl: 'public, max-age=31536000, immutable',
+  });
 
   return saveUserAvatarState(user, {
     avatar: buildAvatarPublicUrl(objectKey),

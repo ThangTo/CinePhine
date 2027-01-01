@@ -1,17 +1,11 @@
 const ffmpeg = require('fluent-ffmpeg');
 const fs = require('fs');
 const path = require('path');
-const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
+const storage = require('../integrations/storage');
 const Movie = require('../models/movie.model');
 const Episode = require('../models/episode.model');
 
 // 1. CONFIGURATION (CẤU HÌNH)
-const R2_ACCOUNT_ID = process.env.R2_ACCOUNT_ID;
-const R2_ACCESS_KEY = process.env.R2_ACCESS_KEY;
-const R2_SECRET_KEY = process.env.R2_SECRET_KEY;
-const R2_BUCKET_NAME = process.env.R2_BUCKET_NAME;
-const PUBLIC_DOMAIN = process.env.PUBLIC_DOMAIN;
-
 const VIDEO_FOLDER = 'F:/Movie';
 const INTERVAL = 10;
 const THUMB_WIDTH = 480; // Kích thước ảnh to để scale xuống cho nét
@@ -22,30 +16,10 @@ const WEBP_QUALITY_SCALE = 90; // Cho WebP: 0-100 (100 là tốt nhất, để 9
 
 const AD_KEYWORDS = ['/v7/', '/adjump/', 'google', 'ads', 'doubleclick', 'facebook'];
 
-// 2. S3 CLIENT
-const s3Client = new S3Client({
-  region: 'auto',
-  endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-  credentials: {
-    accessKeyId: R2_ACCESS_KEY,
-    secretAccessKey: R2_SECRET_KEY,
-  },
-});
-
 // Upload to R2
 async function uploadToR2(filePath, fileName, contentType, folderPath = '') {
-  const fileStream = fs.createReadStream(filePath);
   const key = folderPath ? `thumbnails/${folderPath}/${fileName}` : `thumbnails/${fileName}`;
-
-  const uploadParams = {
-    Bucket: R2_BUCKET_NAME,
-    Key: key,
-    Body: fileStream,
-    ContentType: contentType,
-  };
-
-  await s3Client.send(new PutObjectCommand(uploadParams));
-  return `${PUBLIC_DOMAIN}/${key}`;
+  return storage.put(key, fs.createReadStream(filePath), { contentType });
 }
 
 // 3. HELPER FUNCTIONS
