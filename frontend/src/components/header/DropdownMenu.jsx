@@ -30,10 +30,10 @@ const DropdownMenu = ({ label, items, isMobile = false, className = "" }) => {
 
         {/* Desktop Dropdown */}
         <div className="absolute left-0 top-full pt-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50">
-          <div className="bg-bgColor4 xl:block hidden backdrop-blur-sm rounded-xl shadow-2xl border border-white/10 p-4 w-[min(90vw,48rem)] max-h-[60vh] overflow-y-auto overflow-x-hidden overscroll-contain pretty-scroll">
+          <div className="bg-bgColor4 xl:block hidden rounded-xl shadow-2xl border border-white/10 p-4 w-[min(90vw,48rem)] max-h-[60vh] overflow-y-auto overflow-x-hidden overscroll-contain pretty-scroll">
             <DropdownGrid items={items} columns={4} />
           </div>
-          <div className="bg-bgColor4 lg:block xl:hidden backdrop-blur-sm rounded-xl shadow-2xl border border-white/10 p-4 w-[min(90vw,32rem)] max-h-[80vh] overflow-y-auto overflow-x-hidden overscroll-contain pretty-scroll">
+          <div className="bg-bgColor4 lg:block xl:hidden rounded-xl shadow-2xl border border-white/10 p-4 w-[min(90vw,32rem)] max-h-[80vh] overflow-y-auto overflow-x-hidden overscroll-contain pretty-scroll">
             <DropdownGrid items={items} columns={3} />
           </div>
         </div>
@@ -65,7 +65,7 @@ const DropdownMenu = ({ label, items, isMobile = false, className = "" }) => {
           onClick={() => setIsOpen(false)}
         >
           <div
-            className="fixed top-[var(--app-header-total-height)] left-0 right-0 mx-2 sm:mx-4 bg-bgColor4 backdrop-blur-md rounded-xl shadow-2xl border border-white/20 p-4 max-h-[calc(100dvh-var(--app-header-total-height)-var(--safe-bottom)-1rem)] overflow-y-auto pretty-scroll animate-slideDown"
+            className="fixed top-[var(--app-header-total-height)] left-0 right-0 mx-2 sm:mx-4 bg-bgColor4 rounded-xl shadow-2xl border border-white/20 p-4 max-h-[calc(100dvh-var(--app-header-total-height)-var(--safe-bottom)-1rem)] overflow-y-auto pretty-scroll animate-slideDown"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-3 pb-3 border-b border-white/10">

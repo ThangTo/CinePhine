@@ -27,6 +27,9 @@ Mọi thứ khác trong keyframes = **repaint mỗi frame**.
 - [ ] SVG filter nặng (`feTurbulence`, `feDiffuseLighting`) chỉ dùng trong tranh **tĩnh** (không animate gì bên trong):
       tính 1 lần khi paint. Nhiễu phủ diện rộng (grain) thì cho vào `<pattern>` ô nhỏ với `stitchTiles="stitch"`
       để render 1 ô rồi lặp (xem `ChristmasLandscape`).
+- [ ] Không đặt `backdrop-filter` phía trên canvas/animation đang chạy (bảng xếp hạng): kính mờ bị tính lại mỗi frame.
+      Nền đã đục từ 75% trở lên thì bỏ blur luôn, mắt không thấy khác.
+- [ ] Thứ lặp lại hàng chục lần trên trang (nền chờ của poster): để **tĩnh**, mỗi animation là một lớp compositor riêng.
 - [ ] Thêm selector mới vào block `prefers-reduced-motion` của theme.
 
 ## JS

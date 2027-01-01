@@ -130,7 +130,7 @@ const MagicFlowBackground = () => {
   return (
     <canvas
       ref={canvasRef}
-      className="pointer-events-none absolute inset-0 z-0 h-full w-full mix-blend-screen opacity-70"
+      className="pointer-events-none absolute inset-0 z-0 h-full w-full opacity-70"
     />
   );
 };
@@ -327,7 +327,7 @@ const PrestigeBadges = ({ user, rank, compact = false, className = "" }) => {
 
 const HeaderStat = ({ label, value, iconClassName, compact = false }) => (
   <div
-    className={`rounded-2xl border border-white/10 bg-white/5 backdrop-blur-sm ${
+    className={`rounded-2xl border border-white/10 bg-white/5 ${
       compact ? "min-w-0 px-3 py-2.5" : "px-4 py-3"
     }`}
   >
@@ -590,7 +590,7 @@ const PodiumCard = ({ user, rank }) => {
           </div>
         </div>
 
-        <div className="mt-8 rounded-3xl border border-white/10 bg-black/20 p-4 backdrop-blur-sm">
+        <div className="mt-8 rounded-3xl border border-white/10 bg-black/20 p-4">
           <p className="text-[11px] uppercase tracking-[0.26em] text-gray-400">Thời gian xem</p>
           <p className="mt-2 text-3xl font-black text-white">
             {formatWatchDuration(user.totalWatchTime)}
@@ -620,7 +620,7 @@ const LeaderboardRow = ({ user, rank, maxScore }) => {
   const progressWidth = maxScore > 0 ? Math.max(12, Math.round((score / maxScore) * 100)) : 12;
 
   return (
-    <article className="site-leaderboard-card group relative z-10 rounded-[26px] border border-white/10 bg-white/[0.04] p-4 transition-all duration-300 hover:border-primaryColor/30 hover:bg-white/[0.06] backdrop-blur-sm">
+    <article className="site-leaderboard-card group relative z-10 rounded-[26px] border border-white/10 bg-white/[0.04] p-4 transition-all duration-300 hover:border-primaryColor/30 hover:bg-white/[0.06]">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-4">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#131927] text-lg font-black text-white ring-1 ring-white/10">
@@ -771,7 +771,7 @@ const HorizontalRankCard = ({ user, rank, maxScore }) => {
   const progressWidth = maxScore > 0 ? Math.max(12, Math.round((score / maxScore) * 100)) : 12;
 
   return (
-    <article className="site-leaderboard-card relative z-10 w-[74vw] max-w-[220px] shrink-0 snap-start rounded-[24px] border border-white/10 bg-white/[0.04] p-3.5 transition-all duration-300 hover:-translate-y-1 hover:border-primaryColor/30 hover:bg-white/[0.06] sm:w-[250px] sm:max-w-none sm:p-4 lg:w-[280px] backdrop-blur-sm">
+    <article className="site-leaderboard-card relative z-10 w-[74vw] max-w-[220px] shrink-0 snap-start rounded-[24px] border border-white/10 bg-white/[0.04] p-3.5 transition-all duration-300 hover:-translate-y-1 hover:border-primaryColor/30 hover:bg-white/[0.06] sm:w-[250px] sm:max-w-none sm:p-4 lg:w-[280px]">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <div
@@ -871,7 +871,7 @@ const VerticalLeaderboardContent = ({ users }) => {
       </div>
 
       {remainingEntries.length > 0 && (
-        <div className="relative z-10 rounded-[28px] border border-white/10 bg-white/[0.03] p-4 sm:p-6 backdrop-blur-sm">
+        <div className="relative z-10 rounded-[28px] border border-white/10 bg-white/[0.03] p-4 sm:p-6">
           <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.24em] text-gray-500">
@@ -914,7 +914,7 @@ const HorizontalLeaderboardContent = ({ users }) => {
       </div>
 
       {remainingEntries.length > 0 && (
-        <div className="relative z-10 min-w-0 rounded-[28px] border border-white/10 bg-white/[0.03] p-3.5 sm:p-5 backdrop-blur-sm">
+        <div className="relative z-10 min-w-0 rounded-[28px] border border-white/10 bg-white/[0.03] p-3.5 sm:p-5">
           <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.24em] text-gray-500">

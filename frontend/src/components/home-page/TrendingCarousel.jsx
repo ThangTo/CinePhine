@@ -99,14 +99,14 @@ const TrendingCarousel = () => {
           <>
             <button
               onClick={() => scrollTo("left")}
-              className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/60 backdrop-blur-md border border-white/10 text-white flex items-center justify-center hover:bg-primaryColor/40 hover:border-primaryColor/50 transition-all shadow-lg"
+              className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/75 border border-white/10 text-white flex items-center justify-center hover:bg-primaryColor/40 hover:border-primaryColor/50 transition-all shadow-lg"
               aria-label="Previous"
             >
               <FiChevronLeft size={20} />
             </button>
             <button
               onClick={() => scrollTo("right")}
-              className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/60 backdrop-blur-md border border-white/10 text-white flex items-center justify-center hover:bg-primaryColor/40 hover:border-primaryColor/50 transition-all shadow-lg"
+              className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/75 border border-white/10 text-white flex items-center justify-center hover:bg-primaryColor/40 hover:border-primaryColor/50 transition-all shadow-lg"
               aria-label="Next"
             >
               <FiChevronRight size={20} />
@@ -225,14 +225,14 @@ const TrendingCard = ({ movie, rank, isActive }) => {
       </div>
 
       <div className="absolute top-3 left-3 z-10">
-        <div className="flex items-center gap-1.5 bg-black/60 backdrop-blur-md border border-white/10 rounded-lg px-3 py-1.5">
+        <div className="flex items-center gap-1.5 bg-black/75 border border-white/10 rounded-lg px-3 py-1.5">
           <FiTrendingUp className="text-primaryColor" size={14} />
           <span className="text-white font-black text-sm">#{rank}</span>
         </div>
       </div>
 
       <div className="absolute top-3 right-3 z-10">
-        <div className="flex items-center gap-1 bg-primaryColor/20 backdrop-blur-md border border-primaryColor/30 rounded-lg px-2.5 py-1.5">
+        <div className="flex items-center gap-1 bg-black/75 border border-primaryColor/30 rounded-lg px-2.5 py-1.5">
           <FiStar className="text-primaryColor" size={12} />
           <span className="text-primaryColor font-bold text-xs">{movie.trend_score}/10</span>
         </div>

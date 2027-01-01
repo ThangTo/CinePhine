@@ -1,5 +1,5 @@
 import React from "react";
-import logoMainTrans from "assets/images/logo_main_trans.png";
+import logoMainTrans from "assets/images/logo_main_trans.webp";
 
 // const menuLinks = ["Hỏi-Đáp", "Chính sách bảo mật", "Điều khoản sử dụng", "Giới thiệu", "Liên hệ"];
 // const topicTags = ["Dongphim", "Ghienphim", "Motphim", "Subnhanh"];

@@ -239,9 +239,9 @@ const OptimizedImage = ({
       }`}
       {...restProps}
     >
-      {/* Placeholder or loading state */}
+      {/* Placeholder or loading state. Kept still: one pulsing layer per poster halves the scroll frame rate. */}
       {!isLoaded && !hasError && (
-        <div className="absolute inset-0 bg-gradient-to-br from-gray-800 to-gray-900 animate-pulse flex items-center justify-center">
+        <div className="absolute inset-0 bg-gradient-to-br from-gray-800 to-gray-900 flex items-center justify-center">
           {/* {placeholder || (
             <div className="w-8 h-8 border-2 border-white/20 border-t-white/60 rounded-full animate-spin" />
           )} */}

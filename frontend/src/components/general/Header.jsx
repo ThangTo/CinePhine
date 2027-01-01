@@ -13,7 +13,7 @@ import TimiToggle from "components/common/TimiToggle";
 import WatchStreak from "components/common/WatchStreak";
 import PwaInstallButton from "components/pwa/PwaInstallButton";
 import useCurrentUserPrestige from "hooks/useCurrentUserPrestige";
-import logo2Trans from "assets/images/logo2_trans.png";
+import logo2Trans from "assets/images/logo2_trans.webp";
 
 const NotificationPanel = lazy(() => import("components/notifications/NotificationPanel"));
 
@@ -67,7 +67,7 @@ const Header = () => {
     <>
       <header
         className={`fixed inset-x-0 top-0 z-[100001] bg-black pt-safe transition-colors duration-300 ${
-          scrolled ? "md:bg-black/80 md:backdrop-blur" : "md:bg-transparent"
+          scrolled ? "md:bg-black/90" : "md:bg-transparent"
         }`}
       >
         <nav
