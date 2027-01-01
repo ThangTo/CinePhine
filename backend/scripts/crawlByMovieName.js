@@ -46,6 +46,7 @@ const he = require('he');
 const MovieModel = require('../models/movie.model');
 const EpisodeModel = require('../models/episode.model');
 const { ensureCastForNames } = require('../integrations/cast.service');
+const { readTaxonomy } = require('../utils/taxonomy.util');
 
 const API_BASE_URL = 'https://phimapi.com';
 
@@ -167,12 +168,8 @@ const crawlMovieBySlug = async (slug) => {
     }
 
     // Xử lý dữ liệu
-    const categories = movieData.category
-      ? movieData.category.map((c) => ({ name: c.name, slug: c.slug }))
-      : [];
-    const countries = movieData.country
-      ? movieData.country.map((c) => ({ name: c.name, slug: c.slug }))
-      : [];
+    const categories = readTaxonomy(movieData.category);
+    const countries = readTaxonomy(movieData.country);
     const actors = movieData.actor ? movieData.actor : [];
     const directors = movieData.director ? movieData.director : [];
 

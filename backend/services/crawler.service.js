@@ -9,6 +9,7 @@ const { slugify } = require('../utils/movieAdminUtils');
 const { invalidateMovieCache } = require('../middleware/cache.middleware');
 const { extractEpisodeNumber } = require('../utils/episodeNumber.util');
 const redisService = require('./redis.service');
+const { readTaxonomy } = require('../utils/taxonomy.util');
 
 const API_BASE_URL = 'https://phimapi.com';
 
@@ -148,12 +149,8 @@ const crawlMovies = async (page = 1, onProgress = null, skipExisting = false) =>
         // --- XỬ LÝ DỮ LIỆU ---
 
         // A. Xử lý Categories & Actors
-        const categories = movieData.category
-          ? movieData.category.map((c) => ({ name: c.name, slug: c.slug }))
-          : [];
-        const countries = movieData.country
-          ? movieData.country.map((c) => ({ name: c.name, slug: c.slug }))
-          : [];
+        const categories = readTaxonomy(movieData.category);
+        const countries = readTaxonomy(movieData.country);
         const actors = movieData.actor ? movieData.actor : [];
         const directors = movieData.director ? movieData.director : [];
 
@@ -722,12 +719,8 @@ const crawlMovieBySlug = async (slug) => {
     }
 
     // Xử lý dữ liệu
-    const categories = movieData.category
-      ? movieData.category.map((c) => ({ name: c.name, slug: c.slug }))
-      : [];
-    const countries = movieData.country
-      ? movieData.country.map((c) => ({ name: c.name, slug: c.slug }))
-      : [];
+    const categories = readTaxonomy(movieData.category);
+    const countries = readTaxonomy(movieData.country);
     const actors = movieData.actor ? movieData.actor : [];
     const directors = movieData.director ? movieData.director : [];
 
