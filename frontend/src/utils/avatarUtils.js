@@ -30,7 +30,7 @@ export const getAvatarUrlByKey = (key) => {
   return `${getAvatarBaseUrl()}/${DEFAULT_AVATARS[index]}`;
 };
 
-// Halloween costume per user (0 hat, 1 horns, 2 cat ears, 3 bat wings); CSS reads it from data-costume.
+// Seasonal costume per user, 0 to 3; each theme's CSS dresses the avatar from data-costume.
 export const getAvatarCostume = (name) => hashString(name || "") % 4;
 
 export const getRandomAvatarUrl = () => {

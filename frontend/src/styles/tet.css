@@ -27,6 +27,42 @@ html[data-site-theme="tet"] .site-leaderboard-card.from-\[\#2f260d\] { backgroun
 html[data-site-theme="tet"] .site-leaderboard { background-color: #1d0c10; }
 html[data-site-theme="tet"] .site-leaderboard-glow { background-color: rgb(245 194 75 / 12%); }
 
+/* ---------- Avatars: turban, goat horns, lion head, blossom crown (data-costume) ---------- */
+html[data-site-theme="tet"] .site-avatar { isolation: isolate; }
+html[data-site-theme="tet"] .site-avatar::before { content: ""; position: absolute; z-index: 30; top: -20%; left: 2%; width: 96%; aspect-ratio: 64 / 34; background: url("../assets/images/tet/khan-dong.svg") center / contain no-repeat; filter: drop-shadow(0 2px 2px rgb(0 0 0 / 45%)); pointer-events: none; }
+html[data-site-theme="tet"] .site-avatar[data-costume="1"]::before { top: -34%; left: -4%; width: 108%; aspect-ratio: 100 / 50; background-image: url("../assets/images/tet/sung-de.svg"); }
+html[data-site-theme="tet"] .site-avatar[data-costume="2"]::before { top: -42%; left: 6%; width: 88%; aspect-ratio: 80 / 60; background-image: url("../assets/images/tet/dau-lan.svg"); }
+html[data-site-theme="tet"] .site-avatar[data-costume="3"]::before { top: -26%; left: -8%; width: 116%; aspect-ratio: 108 / 48; background-image: url("../assets/images/tet/vong-mai.svg"); }
+/* Top 3 wear the winged scholar's hat; the first two also get a blossom wreath. */
+html[data-site-theme="tet"] .site-avatar[data-rank] { container-type: inline-size; }
+html[data-site-theme="tet"] .site-avatar[data-rank]::before { top: -38%; left: -12%; width: 124%; aspect-ratio: 120 / 62; background-image: url("../assets/images/tet/mu-trang-nguyen.svg"); }
+html[data-site-theme="tet"] .site-avatar[data-rank="2"]::before { background-image: url("../assets/images/tet/mu-bang-nhan.svg"); }
+html[data-site-theme="tet"] .site-avatar[data-rank="3"]::before { background-image: url("../assets/images/tet/mu-tham-hoa.svg"); }
+html[data-site-theme="tet"] .site-avatar:is([data-rank="1"], [data-rank="2"])::after { content: ""; position: absolute; z-index: -1; inset: -21%; background: url("../assets/images/tet/vong-trang-nguyen.svg") center / contain no-repeat; filter: drop-shadow(0 0 6px rgb(255 214 92 / 35%)); pointer-events: none; }
+html[data-site-theme="tet"] .site-avatar[data-rank="2"]::after { background-image: url("../assets/images/tet/vong-bang-nhan.svg"); filter: drop-shadow(0 0 5px rgb(255 158 196 / 35%)); }
+/* The hat covers the top corner, so the "#1" tag moves to the bottom one. */
+html[data-site-theme="tet"] .site-avatar[data-rank] > :is(.-left-2, .-left-1\.5) { top: auto; bottom: -6px; }
+/* PremiumAvatar paints its rank ring as an inline conic background. */
+html[data-site-theme="tet"] .site-avatar[data-rank="1"][style] { background: conic-gradient(#ffd65c, #d3202e, #ffd65c, #d3202e, #ffd65c) !important; }
+html[data-site-theme="tet"] .site-avatar[data-rank="2"][style] { background: conic-gradient(#fff, #ff9ec4, #fff, #ff9ec4, #fff) !important; }
+html[data-site-theme="tet"] .site-avatar[data-rank="3"][style] { background: conic-gradient(#f0b765, #1f6b4c, #f0b765, #1f6b4c, #f0b765) !important; }
+/* Small avatars (header, comments): hats only. */
+@container (max-width: 47.98px) { html[data-site-theme="tet"] .site-avatar[data-rank]::after { display: none; } }
+
+/* ---------- Leaderboard: blossom branch, firecracker bars, envelope on hover ---------- */
+html[data-site-theme="tet"] .site-leaderboard::after { content: ""; position: absolute; top: 0; right: 0; width: clamp(96px, 12vw, 150px); aspect-ratio: 130 / 100; background: url("../assets/images/tet/canh-mai-goc.svg") center / contain no-repeat; filter: drop-shadow(0 4px 6px rgb(0 0 0 / 35%)); pointer-events: none; }
+html[data-site-theme="tet"] .site-leaderboard-bar { position: relative; overflow: hidden; background: #d3202e; box-shadow: 0 0 10px rgb(245 194 75 / 35%); }
+html[data-site-theme="tet"] .site-leaderboard-bar::before { content: ""; position: absolute; inset: 0 0 0 -24px; background: repeating-linear-gradient(90deg, #f5c24b 0 3px, #ef4452 3px 9px, #a3121f 9px 21px, #f5c24b 21px 24px); animation: tet-cracker 2.4s linear infinite; }
+@keyframes tet-cracker { to { transform: translateX(24px); } }
+@media (hover: hover) {
+  html[data-site-theme="tet"] .site-leaderboard-card::before { content: ""; position: absolute; z-index: 20; top: 0; left: 60%; width: 26px; height: 72px; background: url("../assets/images/tet/li-xi-treo.svg") 0 -88px / 26px 86px no-repeat; transition: background-position .6s cubic-bezier(.34, 1.56, .64, 1); pointer-events: none; }
+  html[data-site-theme="tet"] .site-leaderboard-card:hover::before { background-position: 0 -14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-site-theme="tet"] .site-leaderboard-bar::before { animation: none; }
+  html[data-site-theme="tet"] .site-leaderboard-card::before { transition: none; }
+}
+
 /* ---------- Hanging decorations: start at the header's lower edge ---------- */
 .tet-branch, .tet-lantern-anchor { top: var(--app-header-total-height, 80px); }
 .tet-branch { position: fixed; width: 210px; pointer-events: none; }
