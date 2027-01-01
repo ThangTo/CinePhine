@@ -322,8 +322,13 @@ const AdminOverviewTab = () => {
           } else {
             const img = new Image();
             // Use standardized SIDEBAR size for consistency
-            img.src = getOptimizedImageUrl(src, "SIDEBAR") || src;
             img.onload = () => chart.ctx && chart.draw();
+            // Same fallback as OptimizedImage: the original when the resizing service refuses it
+            img.onerror = () => {
+              img.onerror = null;
+              img.src = src;
+            };
+            img.src = getOptimizedImageUrl(src, "SIDEBAR") || src;
             cache.set(src, img);
           }
         });

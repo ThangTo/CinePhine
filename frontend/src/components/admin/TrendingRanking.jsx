@@ -14,7 +14,7 @@ import {
 } from "react-icons/fi";
 import { motion, AnimatePresence } from "framer-motion";
 import { BarSpinner, PageSpinner } from "components/common/LoadingState";
-import { getOptimizedImageUrl } from "constants/imageSizes";
+import OptimizedImage from "components/common/OptimizedImage";
 import { handleAvatarError } from "utils/avatarUtils";
 
 /* ─── Helpers ────────────────────────────────────────────────────── */
@@ -413,11 +413,11 @@ const MovieRow = ({ movie, index }) => {
 
         <div className="flex-shrink-0 w-12 h-[68px] rounded-xl overflow-hidden border border-white/10 shadow-lg">
           {movie.poster ? (
-            <img
-              src={getOptimizedImageUrl(movie.poster, "POSTER_THUMB") || movie.poster}
+            <OptimizedImage
+              src={movie.poster}
               alt={movie.name}
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-              referrerPolicy="no-referrer"
+              sizeKey="THUMBNAIL"
+              className="w-full h-full object-cover group-hover:scale-105"
             />
           ) : (
             <div className="w-full h-full bg-white/5 flex items-center justify-center">
