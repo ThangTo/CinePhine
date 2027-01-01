@@ -7,17 +7,38 @@ import React from "react";
 //   Costume  SVG drawn over the cloud in a 100 x 100 box. The head's top is near y = 11; going above 0 is fine.
 // Keep costumes still: see styles/THEME_PERF.md on animating inside an SVG.
 
-const Petals = ({ x, y }) => [0, 1, 2, 3, 4].map((i) => {
-  const angle = (i * 2 * Math.PI) / 5 - Math.PI / 2;
-  return <circle key={i} cx={x + 6 * Math.cos(angle)} cy={y + 6 * Math.sin(angle)} r="5" fill="#ffd23f" />;
+// A ring of fur tufts around the lion's head.
+const LION_FUR = Array.from({ length: 20 }, (_, i) => {
+  const angle = (i * Math.PI) / 10;
+  return [50 + 49 * Math.cos(angle), 41 + 47 * Math.sin(angle)].map((n) => Number(n.toFixed(1)));
 });
 
-const TetTurban = () => (
+// A whole lion dance head: Timi looks out of its open mouth, the hole in the red shape.
+const LionHead = () => (
   <>
-    <path d="M15 33Q14 1 50 0Q86 1 85 33Q68 17 50 17Q32 17 15 33Z" fill="#d5202c" />
-    <path d="M17 24Q25 6 50 6Q75 6 83 24M21 16Q31 11 50 11.5Q69 11 79 16" fill="none" stroke="#ffc83d" strokeWidth="2.4" strokeLinecap="round" />
-    <Petals x={79} y={14} />
-    <circle cx="79" cy="14" r="3" fill="#e8622c" />
+    {[[3, 1, -24], [97, 1, 24]].map(([x, y, turn]) => (
+      <g key={x} transform={`rotate(${turn} ${x} ${y})`}>
+        <ellipse cx={x} cy={y} rx="11" ry="15" fill="#ffc83d" />
+        <ellipse cx={x} cy={y + 1} rx="6.5" ry="10" fill="#ff8f7a" />
+      </g>
+    ))}
+    {LION_FUR.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="9.5" fill={i % 2 ? "#ffd454" : "#fff6df"} />)}
+    <path fillRule="evenodd" fill="#dc2430"
+      d="M50 -5C80 -5 97 15 97 42S78 88 50 88S3 69 3 42S20 -5 50 -5ZM50 30C28 30 15 39 15 55S29 80 50 80S85 71 85 55S72 30 50 30Z" />
+    <path d="M50 30C28 30 15 39 15 55S29 80 50 80S85 71 85 55S72 30 50 30Z" fill="none" stroke="#ffc83d" strokeWidth="3.5" />
+    <path d="M41 -6Q43 -24 50 -28Q57 -24 59 -6Q50 -1 41 -6Z" fill="#ffc83d" />
+    <path d="M43.5 -13Q50 -9 56.5 -13M45.5 -20Q50 -17 54.5 -20" fill="none" stroke="#e8792b" strokeWidth="2.4" strokeLinecap="round" />
+    {[29, 71].map((x) => (
+      <g key={x}>
+        <circle cx={x} cy="14" r="10.5" fill="#ffc83d" />
+        <circle cx={x} cy="14" r="8" fill="#fff" />
+        <circle cx={x + (50 - x) * 0.08} cy="15" r="4.6" fill="#2b1620" />
+        <circle cx={x + (50 - x) * 0.08 + 1.5} cy="13" r="1.6" fill="#fff" />
+        <path d={`M${x - 11} 5Q${x} -6 ${x + 11} 5`} fill="none" stroke="#fff6df" strokeWidth="5" strokeLinecap="round" />
+      </g>
+    ))}
+    <ellipse cx="50" cy="22" rx="8.5" ry="6" fill="#1fa971" />
+    <ellipse cx="47.5" cy="20" rx="2.6" ry="1.6" fill="#a5ecc9" />
   </>
 );
 
@@ -60,7 +81,7 @@ const PartyHat = () => (
 export const timiSkins = {
   tet: {
     colors: { body: "255 196 120", light: "255 248 234", deep: "240 110 70", cheek: "255 112 96", glow: "255 200 70" },
-    Costume: TetTurban,
+    Costume: LionHead,
   },
   christmas: {
     colors: { body: "178 208 240", light: "255 255 255", deep: "150 184 228", ink: "52 44 62", cheek: "255 120 120", glow: "246 200 106" },
