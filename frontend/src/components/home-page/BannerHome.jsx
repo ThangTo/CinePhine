@@ -7,6 +7,8 @@ import OptimizedImage from "components/common/OptimizedImage";
 import useToast from "hooks/useToast";
 import ToastContainer from "components/common/ToastContainer";
 import { useNavigate } from "react-router-dom";
+import { useTheme } from "contexts/ThemeContext";
+import TetCalendarLeaf from "./TetCalendarLeaf";
 
 /**
  * Banner Home Component - Main hero banner for homepage
@@ -21,6 +23,7 @@ const BannerHome = ({ movie }) => {
   const timerRef = useRef(null);
   const { toasts, removeToast, success, warning } = useToast();
   const navigate = useNavigate();
+  const { currentTheme } = useTheme();
 
   /**
    * Get random background image from movie's backdrops or backgroundImage
@@ -212,6 +215,7 @@ const BannerHome = ({ movie }) => {
         ]}
         title={currentMovie.title}
       />
+      {currentTheme === "tet" && <TetCalendarLeaf />}
       <div className="halloween-flashlight" aria-hidden="true" />
       <div className="christmas-frost" aria-hidden="true" />
 

@@ -10,3 +10,11 @@ const DAY_MS = 86400e3;
 
 /** The new year people are wishing each other for: from two months before it until a month after. */
 export const greetingYear = (now) => NEW_YEARS.find(({ at }) => now > at - 60 * DAY_MS && now < at + 30 * DAY_MS);
+
+/** What today's calendar leaf says: days left until the new year, or which day of its first month it is. */
+export const tetLeaf = (now) => {
+  const year = greetingYear(now);
+  if (!year) return null;
+  const daysLeft = Math.max(0, Math.ceil((year.at - now) / DAY_MS));
+  return { name: year.name, daysLeft, day: daysLeft ? 0 : Math.floor((now - year.at) / DAY_MS) + 1 };
+};

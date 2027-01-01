@@ -81,6 +81,16 @@ html[data-site-theme="tet"] .site-leaderboard-bar::after { content: ""; position
 .branch-left { left: 0; }
 .branch-right { right: 0; transform: scaleX(-1); }
 .tet-lantern-body svg { display: block; }
+/* Tear-off calendar leaf under the home banner's buttons. Phones have no gap there to fill. */
+.tet-leaf { display: none; }
+@media (min-width: 768px) {
+  .tet-leaf { position: absolute; z-index: 11; left: 48px; bottom: 4px; display: flex; align-items: center; gap: 14px; margin: 0; color: #d8c3bd; font-size: 13px; line-height: 1.35; pointer-events: none; }
+}
+.tet-leaf-page { position: relative; display: grid; width: 46px; border-radius: 6px; background: #fff6e2; box-shadow: 0 2px 0 -1px #e3d0ab, 0 4px 0 -2px #c9b48c, 0 6px 14px rgb(0 0 0 / 40%); text-align: center; overflow: hidden; }
+.tet-leaf-page small { background: #c9202e; color: #ffe9a8; font-size: 10px; font-weight: 700; line-height: 16px; }
+.tet-leaf-page b { color: #b01824; font: 700 24px/32px Georgia, "Noto Serif", "Times New Roman", serif; font-variant-numeric: lining-nums; }
+.tet-leaf strong { display: block; color: #ffe29a; font: 700 17px/1.3 Georgia, "Noto Serif", "Times New Roman", serif; }
+
 /* Pages without a banner start below the lanterns; wide screens also keep clear of the firecrackers. */
 @media (min-width: 769px) { html[data-site-theme="tet"] .site-plain-page { padding-top: 96px; } }
 @media (min-width: 1280px) { html[data-site-theme="tet"] .site-plain-page { padding-inline: 64px; } }
