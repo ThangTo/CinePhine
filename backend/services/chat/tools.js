@@ -236,6 +236,14 @@ const handlers = {
       const { data = [] } = await deps.movieService.search(args.query, { ...filters, limit: MAX_RESULTS * 2 });
       return moviesResult(data, extra, { count: countOf(args) });
     }
+    // "Xem nhiều nhất" is a fact about the site, so films the user already saw stay in the list.
+    if (args.sort === 'views' && !filters.people && !filters.themes) {
+      const { sort, ...rest } = filters;
+      const [{ data }, { block }] = await Promise.all([deps.movieService.getMostViewed(POOL_SIZE, rest), seenIds(userId, deps)]);
+      const maxMinutes = parseInt(args.max_minutes, 10);
+      const fits = (m) => !(maxMinutes > 0) || (minutesOf(m.duration || m.time) || Infinity) <= maxMinutes;
+      return { ...moviesResult(data.filter(fits), extra, { block, count: countOf(args) }), nextSteps: NEXT_STEPS };
+    }
     const [{ data = [] }, { skip, block }] = await Promise.all([
       deps.movieService.search((filters.themes || []).join(' '), { ...filters, limit: filters.people ? PERSON_POOL : POOL_SIZE }),
       seenIds(userId, deps, shownIds),

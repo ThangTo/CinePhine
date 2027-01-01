@@ -832,6 +832,16 @@ const getTrending = async (limit = 10, { type, featured = false } = {}) => {
 };
 
 /**
+ * Get movies by total views, whatever their year (getSortOptions puts the year first).
+ * filters: same shape as getAll
+ */
+const getMostViewed = async (limit = 10, filters = {}) => {
+  const query = { isHidden: { $ne: true }, status: { $ne: 'upcoming' }, ...buildQuery(filters) };
+  const movies = await Movie.find(query).sort({ viewCount: -1, _id: 1 }).limit(limit).lean();
+  return { data: transformMovies(await attachEpisodeValidation(movies)) };
+};
+
+/**
  * Get top rated movies by Bayesian weighted rating over site + TMDB votes,
  * one entry per show (TMDB scores every season of a show the same).
  * type: 'single' | 'series'
@@ -2617,6 +2627,7 @@ module.exports = {
   getById,
   getTrending,
   getTopRated,
+  getMostViewed,
   getNewReleases,
   getByGenre,
   getByCountry,

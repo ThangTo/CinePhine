@@ -87,3 +87,37 @@ test('"I want to open" is an open command', () => {
     assert.equal(JSON.parse(call.function.arguments).movie_name, 'Harry Potter mới nhất');
   }
 });
+
+test('asking for the top film opens it, or lists the top three when only asking', async (t) => {
+  const ranked = (prefix) => async () => ({ data: [1, 2, 3, 4].map((n) => ({ id: prefix + n, title: prefix + ' ' + n })) });
+  t.mock.method(movieService, 'getMostViewed', ranked('views'));
+  t.mock.method(movieService, 'getTopRated', ranked('rated'));
+  t.mock.method(movieService, 'getTrending', ranked('hot'));
+  t.mock.method(movieService, 'getNewReleases', ranked('new'));
+  const say = (transcript) => processVoiceCommand({ body: { transcript, context: { current_path: '/' } } }, { json: (x) => x });
+  for (const [transcript, id] of [
+    ['Mở cho tôi cái phim nào mà nhiều lượt xem nhất trong cái web này', 'views1'], ['Mở phim nhiều lượt xem nhất', 'views1'],
+    ['Xem phim có lượt xem cao nhất đi', 'views1'], ['Mở phim nhiều người xem nhất', 'views1'], ['Bật phim được xem nhiều nhất', 'views1'],
+    ['Mở phim được đánh giá cao nhất', 'rated1'], ['Mở phim hay nhất trên CinePhine', 'rated1'], ['Tôi muốn xem phim đang hot nhất', 'hot1'],
+    ['Mở phim mới nhất', 'new1'],
+  ]) {
+    assert.deepEqual((await say(transcript)).commands, [{ action: 'VOICE_CMD_NAVIGATE_TO_WATCH', payload: { id } }], transcript);
+  }
+  for (const transcript of ['Phim nào nhiều lượt xem nhất', 'Mở mấy phim nhiều lượt xem nhất', 'Top phim xem nhiều nhất', 'Tìm phim nhiều lượt xem nhất']) {
+    const { commands, reply, movies } = await say(transcript);
+    assert.deepEqual([commands, movies.map((m) => m.id)], [[], ['views1', 'views2', 'views3']], transcript);
+    assert.match(reply, /nhiều lượt xem nhất.*views 1.*\?$/i);
+  }
+  await say('Mở phim bộ nhiều lượt xem nhất');
+  assert.deepEqual(movieService.getMostViewed.mock.calls.at(-1).arguments[1], { type: 'series' });
+});
+
+test('words like "hot" or "mới nhất" inside a request for a title do not open the top film', async (t) => {
+  t.mock.method(movieService, 'search', async () => ({ data: films }));
+  for (const text of ['Mở phim Hot Girl', 'Mở phim Harry Potter mới nhất', 'Mở phim Top Gun']) {
+    const call = buildDeterministicVoiceToolCalls(text)[0];
+    assert.equal(call.function.name, 'play_specific_movie', text);
+    const body = await processVoiceCommand({ body: { transcript: text, context: {} } }, { json: (x) => x });
+    assert.ok(!body.movies, text);
+  }
+});

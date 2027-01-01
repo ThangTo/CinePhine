@@ -169,6 +169,32 @@ async function resume(user, yesterday) {
 // Accents tell a kind of film ("phim hài") from a title ("Hai Phượng").
 const DESCRIBED = /^(?:tìm |cho .* )?phim (?:(?:mới|hay|vui|buồn)(?:\s|$)|.*(?:hài|hàn quốc|tình cảm|hành động|kinh dị|năm nay|mới nhất|\d+ phút)(?:[\s.,!?]|$))/u;
 
+const RANKINGS = [
+  { kind: 'views', label: 'Nhiều lượt xem nhất', said: /(?:nhieu|cao) (?:\S+ )?(?:luot xem|luot view|view|nguoi xem)\b.*\bnhat\b|(?:luot xem|view) (?:nhieu|cao) nhat|xem nhieu(?: nhat)?\b|noi tieng nhat/,
+    get: (n, filter) => movieService.getMostViewed(n, filter) },
+  { kind: 'rated', label: 'Được đánh giá cao nhất', said: /(?:danh gia|diem) (?:\S+ )?cao nhat|\bhay nhat/, get: (n, filter) => movieService.getTopRated(n, filter) },
+  { kind: 'hot', label: 'Đang hot nhất', said: /\bhot\b|thinh hanh|\btrending\b/, get: (n, filter) => movieService.getTrending(n, filter) },
+  { kind: 'new', label: 'Mới nhất', said: /\bmoi nhat/, get: (n, filter) => movieService.getNewReleases(n, filter) },
+];
+// Everything a request for a top film may hold besides the ranking. Any other word is a title or a filter.
+const PLAIN_WORDS = new Set(('timi oi hey mo xem bat phat coi chieu tim kiem cho toi minh em anh muon giup cai bo phim nao ma co la duoc dang trong tren o cua web '
+  + 'trang nay he thong cinephine nguoi hien tai bay gio di nhe nha luon dum voi a top cac nhung may gi the nhat nhieu cao luot view danh gia diem hay '
+  + 'hot thinh hanh trending noi tieng moi le').split(' '));
+const isOpening = (text) => /^(?:(?:timi|hey|oi|toi|minh|em|anh|muon|hay|giup) )*(?:mo|xem|bat|phat|coi|chieu) /.test(text) && !/\b(?:may|nhung|cac|top|danh sach)\b/.test(text);
+
+async function topFilms(text, ranking) {
+  if (text.split(' ').some((word) => !PLAIN_WORDS.has(word))) return null;
+  const type = /\bphim bo\b/.test(text) ? 'series' : /\bphim le\b/.test(text) ? 'single' : null;
+  const { data } = await ranking.get(6, type ? { type } : {});
+  const movies = data.map(toMovieCard).filter(Boolean).slice(0, 3).map(({ id, title }) => ({ id, title }));
+  if (!movies.length) return null;
+  if (isOpening(text)) {
+    return voiceReply('Em mở ' + movies[0].title + ', phim ' + ranking.label.toLowerCase() + '.',
+      [{ action: 'VOICE_CMD_NAVIGATE_TO_WATCH', payload: { id: movies[0].id } }]);
+  }
+  return { ...voiceReply(ranking.label + ' là ' + movies.map((m) => m.title).join(', ') + '. Bạn chọn phim thứ mấy?'), chat: true, movies };
+}
+
 async function conversation(text, context, history, user) {
   const normalized = fold(text).replace(/[.,!?]+$/g, '');
   const preference = normalized.match(/^(?:(?:anh|em|toi|minh) )?(?:thich|uu tien|nho|ghi nho|hay nho|tu nay|luon)(?: .*?)? (long tieng|thuyet minh|vietsub|phu de)(?: hon| nhe)?$/);
@@ -182,9 +208,14 @@ async function conversation(text, context, history, user) {
   if (/^(?:mo|xem|phat|cho .* xem) (?:tiep (?:bo )?phim|(?:lai |tiep )?(?:bo )?phim (?:.* )?(?:xem do|xem gan nhat|xem hom qua)|(?:lai |tiep )?(?:bo )?phim hom qua)(?: nhe| di)?$/.test(normalized)) {
     return resume(user, normalized.includes('hom qua'));
   }
+  const ranking = RANKINGS.find((r) => r.said.test(normalized));
+  const top = ranking && await topFilms(normalized, ranking);
+  if (top) return top;
+  // "Phim Hàn Quốc nhiều lượt xem nhất" needs filters, and "Harry Potter mới nhất" is one series.
+  const filtered = ranking && ranking.kind !== 'new' && /nhất/u.test(text.normalize('NFC').toLowerCase());
   const add = /^(?:them|luu|bo sung) .*xem sau(?: nhe| di)?$/.test(normalized) &&
     !/\b(?:khong|dung|hay la)\b/.test(normalized) && !text.trim().endsWith('?');
-  if (!add && !context.chat_followup && !/\b(goi y|de xuat|tu van|chon giup|hop gu|dien vien|dao dien|the loai|xem gi|phim gi|lich su xem|danh sach xem sau|phim yeu thich|nap xu|cinephine|khac di|phim tuong tu|thong tin phim|phim nao|tim cho|tim giup|lam sao|huong dan)\b/.test(normalized)
+  if (!add && !filtered && !context.chat_followup && !/\b(goi y|de xuat|tu van|chon giup|hop gu|dien vien|dao dien|the loai|xem gi|phim gi|lich su xem|danh sach xem sau|phim yeu thich|nap xu|cinephine|khac di|phim tuong tu|thong tin phim|phim nao|tim cho|tim giup|lam sao|huong dan)\b/.test(normalized)
     && !DESCRIBED.test(text.normalize('NFC').toLowerCase())) return null;
 
   // Voice turns share the catalogue tools and profile, but never append to a text chat.
@@ -202,8 +233,16 @@ async function conversation(text, context, history, user) {
   if (/^(?:mo|xem|phat|bat) /.test(normalized) && open && movies.some(m => open.path.endsWith('/' + m.id))) {
     return voiceReply('Em mở phim ngay.', [{ action: 'VOICE_CMD_NAVIGATE_TO_WATCH', payload: { id: open.path.split('/').pop() } }]);
   }
+  if (filtered && movies.length && isOpening(normalized)) {
+    return voiceReply('Em mở ' + movies[0].title + '.', [{ action: 'VOICE_CMD_NAVIGATE_TO_WATCH', payload: { id: movies[0].id } }]);
+  }
   const answer = result.answer.replace(/[*#_]/g, '').slice(0, 420);
   const listing = movies.length && !add && !/\b(thong tin|dien vien|noi dung|dao dien)\b/.test(normalized);
+  // One film is a yes or no question, which the page answers through its pending choice.
+  if (listing && movies.length === 1) {
+    return { ...voiceReply('Em gợi ý ' + movies[0].title + '. Bạn có muốn xem không?',
+      [{ action: 'VOICE_CMD_CHOOSE', payload: { choices: movies } }]), chat: true };
+  }
   const reply = listing ? 'Em gợi ý ' + movies.map(m => m.title).join(', ') + '. Bạn chọn phim thứ mấy?' : answer;
   return { ...voiceReply(reply), chat: true, movies };
 }
