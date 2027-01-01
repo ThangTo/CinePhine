@@ -19,6 +19,8 @@ html[data-site-theme="tet"] .site-hover-card .bg-gradient-to-t { background-imag
 html[data-site-theme="tet"] .bg-account-bg-primary { background-color: #190b0e; }
 html[data-site-theme="tet"] .bg-account-bg-secondary { background-color: #2d1419; }
 html[data-site-theme="tet"] .bg-account-bg-tertiary { background-color: #3a1a20; }
+/* The account page drops its frame on desktop; the tint above must not bring it back. */
+@media (min-width: 768px) { html[data-site-theme="tet"] .md\:bg-transparent { background-color: transparent; } }
 html[data-site-theme="tet"] .site-brand-accent { color: rgb(var(--ui-primary-text)); }
 /* View counts step back to gold so the red stays with the buttons. */
 html[data-site-theme="tet"] .bg-primaryColor:has(> span > .fa-eye) { background-color: #f5c861; color: #3a1206; }

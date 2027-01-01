@@ -250,7 +250,11 @@ const StreakCard = ({
     : `Xem thêm ${Math.max(1, MINUTES_THRESHOLD - progressMinutes)} phút để ${currentStreak > 0 ? "giữ" : "bắt đầu"} chuỗi.`;
 
   return (
-    <div className="relative rounded-3xl border border-white/10 bg-bgColor2 p-5 text-white shadow-2xl shadow-black/50">
+    <div
+      className={`relative rounded-3xl border border-white/10 bg-bgColor2 p-5 text-white ${
+        onClose ? "shadow-2xl shadow-black/50" : "md:p-8 xl:grid xl:grid-cols-[2fr_3fr] xl:items-center xl:gap-10"
+      }`}
+    >
       {onClose && (
         <button
           type="button"
@@ -262,44 +266,48 @@ const StreakCard = ({
         </button>
       )}
 
-      <div className="flex items-center gap-4 pr-8">
-        <Flame count={currentStreak} className="h-[72px] w-auto shrink-0" />
-        <div>
-          <h3 className="text-xl font-bold leading-tight">
-            {currentStreak > 0 ? `${currentStreak.toLocaleString()} ngày liên tiếp` : "Chưa có chuỗi nào"}
-          </h3>
-          <p className="mt-1 text-sm leading-snug text-gray-300">{todayText}</p>
+      <div>
+        <div className={`flex items-center gap-4 ${onClose ? "pr-8" : ""}`}>
+          <Flame count={currentStreak} className={`h-[72px] w-auto shrink-0 ${onClose ? "" : "xl:h-28"}`} />
+          <div>
+            <h3 className={`text-xl font-bold leading-tight ${onClose ? "" : "md:text-2xl 2xl:text-3xl"}`}>
+              {currentStreak > 0 ? `${currentStreak.toLocaleString()} ngày liên tiếp` : "Chưa có chuỗi nào"}
+            </h3>
+            <p className="mt-1 text-sm leading-snug text-gray-300">{todayText}</p>
+          </div>
         </div>
+
+        {!isActiveToday && (
+          <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/10">
+            <div className="h-full rounded-full bg-[#ffc94d] transition-all duration-700" style={{ width: `${progressPercent}%` }} />
+          </div>
+        )}
       </div>
 
-      {!isActiveToday && (
-        <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/10">
-          <div className="h-full rounded-full bg-[#ffc94d] transition-all duration-700" style={{ width: `${progressPercent}%` }} />
-        </div>
-      )}
+      <div>
+        <ul className={`isolate mt-5 flex ${onClose ? "" : "xl:mt-0"}`} aria-label="Chuỗi tuần này">
+          {weekDays.map((day, i) => (
+            <WeekDay
+              key={day.dayName}
+              day={day}
+              isToday={day.date.getTime() === today.getTime()}
+              isStreakDay={isStreakDay(day)}
+              joinsPrevious={isStreakDay(day) && isStreakDay(weekDays[i - 1])}
+            />
+          ))}
+        </ul>
 
-      <ul className="isolate mt-5 flex" aria-label="Chuỗi tuần này">
-        {weekDays.map((day, i) => (
-          <WeekDay
-            key={day.dayName}
-            day={day}
-            isToday={day.date.getTime() === today.getTime()}
-            isStreakDay={isStreakDay(day)}
-            joinsPrevious={isStreakDay(day) && isStreakDay(weekDays[i - 1])}
-          />
-        ))}
-      </ul>
-
-      <div className="mt-5 border-t border-white/10 pt-4">
-        <div className="flex items-baseline justify-between gap-3 text-sm">
-          <span className="font-semibold">{daysToNext > 0 ? `Còn ${daysToNext} ngày tới mốc ${nextMilestone}` : "Đã qua mọi mốc"}</span>
-          <span className="text-gray-400">Kỷ lục {longestStreak.toLocaleString()} ngày</span>
-        </div>
-        <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-white/10">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-[#f4511e] to-[#ffd65c]"
-            style={{ width: `${nextMilestone ? Math.round((currentStreak / nextMilestone) * 100) : 0}%` }}
-          />
+        <div className="mt-5 border-t border-white/10 pt-4">
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="font-semibold">{daysToNext > 0 ? `Còn ${daysToNext} ngày tới mốc ${nextMilestone}` : "Đã qua mọi mốc"}</span>
+            <span className="text-gray-400">Kỷ lục {longestStreak.toLocaleString()} ngày</span>
+          </div>
+          <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-white/10">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#f4511e] to-[#ffd65c]"
+              style={{ width: `${nextMilestone ? Math.round((currentStreak / nextMilestone) * 100) : 0}%` }}
+            />
+          </div>
         </div>
       </div>
 
