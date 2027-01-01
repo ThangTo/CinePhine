@@ -120,17 +120,29 @@ html[data-site-theme="tet"] .site-hover-card::after {
 }
 @keyframes tet-sprig { from { transform: scale(.2) rotate(18deg); opacity: 0; } }
 
-/* ---------- Footer street ---------- */
+/* ---------- Footer: the family around the banh chung pot ----------
+   The stage keeps the drawing's 1600x420 shape, so every moving part sits at a percentage of it. */
 html[data-site-theme="tet"] footer.bg-bgColor4 { background: #12070a; }
-html[data-site-theme="tet"] .tet-nightscape {
-  height: clamp(170px, 21vw, 340px);
-  background: url("../assets/images/tet-street.svg") center bottom / cover no-repeat;
-}
+html[data-site-theme="tet"] .tet-nightscape { position: relative; overflow: hidden; height: max(270px, 26.25vw); }
+html[data-site-theme="tet"] .tet-reunion { position: absolute; left: 50%; height: 100%; aspect-ratio: 1600 / 420; translate: -50% 0; content-visibility: auto; background: url("../assets/images/tet/reunion.svg") center / 100% 100% no-repeat; }
+html[data-site-theme="tet"] .tet-reunion span { position: absolute; }
+html[data-site-theme="tet"] .tet-reunion-fire { left: 37.2%; top: 75%; width: 5.6%; height: 11%; background: url("../assets/images/tet/fire.svg") center bottom / 100% 100% no-repeat; transform-origin: 50% 100%; animation: tet-fire 0.9s ease-in-out infinite alternate; }
+html[data-site-theme="tet"] .tet-reunion-steam { left: 37.4%; top: 46%; width: 3%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 244 224 / 45%), transparent); opacity: 0; animation: tet-steam 5s linear infinite; }
+html[data-site-theme="tet"] .tet-reunion-steam:nth-of-type(3) { left: 39%; animation-delay: -1.7s; }
+html[data-site-theme="tet"] .tet-reunion-steam:nth-of-type(4) { left: 40%; animation-delay: -3.4s; }
+html[data-site-theme="tet"] .tet-reunion-kids { left: 20%; bottom: 1.5%; width: 13.5%; aspect-ratio: 260 / 110; animation: tet-kids-run 22s linear infinite; }
+html[data-site-theme="tet"] .tet-reunion-kids::before, html[data-site-theme="tet"] .tet-reunion-kids::after { content: ""; position: absolute; inset: 0; background: url("../assets/images/tet/kids-1.svg") center / 100% 100% no-repeat; animation: tet-stride 0.44s step-end infinite; }
+html[data-site-theme="tet"] .tet-reunion-kids::after { background-image: url("../assets/images/tet/kids-2.svg"); animation-delay: -0.22s; }
+@keyframes tet-fire { 0% { transform: scale(1, 0.9) skewX(-2deg); } 40% { transform: scale(0.96, 1.06) skewX(3deg); } 70% { transform: scale(1.03, 0.95) skewX(-3deg); } 100% { transform: scale(0.98, 1.1) skewX(2deg); } }
+@keyframes tet-steam { 0% { opacity: 0; transform: translateY(20%) scale(0.6); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(40%, -230%) scale(2.2); } }
+@keyframes tet-kids-run { 0% { translate: 0; scale: 1 1; } 49% { translate: 350%; scale: 1 1; } 50% { translate: 350%; scale: -1 1; } 99% { translate: 0; scale: -1 1; } 100% { translate: 0; scale: 1 1; } }
+@keyframes tet-stride { 0% { opacity: 1; } 50% { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   .tet-goat-eyes, .tet-loader-body, .tet-loader-coin, .chatbot-goat-toggle:hover .tet-goat, .tet-lantern-rope, .site-hover-card::after { animation: none; }
   .tet-goat-gift { transition: none; }
-  .tet-falling-flower, .tet-firework { display: none; }
+  html[data-site-theme="tet"] .tet-reunion span, html[data-site-theme="tet"] .tet-reunion-kids::before { animation: none; }
+  .tet-falling-flower, .tet-firework, html[data-site-theme="tet"] .tet-reunion-kids::after { display: none; }
 }
 
 /* ---------- Lucky envelope rain ---------- */
