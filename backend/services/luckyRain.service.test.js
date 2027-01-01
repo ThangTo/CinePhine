@@ -217,3 +217,10 @@ test('the seventh day of rain, not in a row, unlocks Loc Xuan once', async (t) =
   assert.deepEqual([state.days, state.needDays, state.effectOwned], [7, 7, true]);
   assert.equal((await playDay(10)).newlyUnlocked, false);
 });
+
+test('the ping says when the golden goat is waiting', async (t) => {
+  const { doc } = fakeUser(t);
+  assert.equal((await pingLuckyRain('u1', at(0))).goatReady, true);
+  doc.ownedCursorEffects.push('de-vang');
+  assert.equal((await pingLuckyRain('u1', at(60))).goatReady, false);
+});

@@ -94,6 +94,12 @@ const cursorEffectService = {
    */
   claimLuckyRain: (caught) =>
     apiRequest(`/cursor-effects/lucky-rain/claim`, { method: "POST", data: { caught }, requiresAuth: true }),
+
+  /**
+   * Nhận Dê Vàng (mùng 1 đến mùng 7 Tết Đinh Mùi 2027)
+   * @returns {Promise<Object>}
+   */
+  claimGoat: () => apiRequest(`/cursor-effects/lucky-rain/goat`, { method: "POST", requiresAuth: true }),
 };
 
 export default cursorEffectService;

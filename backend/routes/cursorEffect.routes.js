@@ -4,6 +4,7 @@ const cursorEffectService = require('../services/cursorEffect.service');
 const halloweenFortuneService = require('../services/halloweenFortune.service');
 const christmasAdventService = require('../services/christmasAdvent.service');
 const luckyRainService = require('../services/luckyRain.service');
+const { claimGoat } = require('../services/goatGift.service');
 const authMiddleware = require('../middleware/auth.middleware');
 
 const getUserId = (req) => {
@@ -105,5 +106,7 @@ const luckyRainRoute = (path, run) =>
 luckyRainRoute('ping', (userId) => luckyRainService.pingLuckyRain(userId));
 luckyRainRoute('start', (userId) => luckyRainService.startLuckyRain(userId));
 luckyRainRoute('claim', (userId, body) => luckyRainService.claimLuckyRain(userId, body?.caught));
+// Quà Dê Vàng: mùng 1 đến mùng 7 Tết Đinh Mùi 2027
+luckyRainRoute('goat', (userId) => claimGoat(userId));
 
 module.exports = router;

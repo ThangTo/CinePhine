@@ -23,16 +23,25 @@ const getAllEffects = async () => {
   return CursorEffect.find({ isActive: true }).sort({ sortOrder: 1 }).lean();
 };
 
+// Production adds new effects to the list when it starts. A local run must not write to the shared
+// database, so there they are only shown, not stored.
+const withUnreleased = (stored) => {
+  if (process.env.NODE_ENV === 'production') return stored;
+  const known = new Set(stored.map(({ effectId }) => effectId));
+  return [...stored, ...SEED_EFFECTS.filter(({ effectId }) => !known.has(effectId))];
+};
+
 /**
  * Lấy danh sách hiệu ứng kèm trạng thái owned của user
  * @param {string} userId
  * @returns {Promise<Array>}
  */
 const getEffectsWithOwnership = async (userId) => {
-  const [effects, user] = await Promise.all([
+  const [stored, user] = await Promise.all([
     CursorEffect.find({ isActive: true }).sort({ sortOrder: 1 }).lean(),
     userId ? User.findById(userId) : null,
   ]);
+  const effects = withUnreleased(stored);
 
   await syncUserCursorEffectAccess(user, { effects });
 
@@ -251,123 +260,136 @@ const claimHalloweenHunt = async (userId, spots) => {
   };
 };
 
+const SEED_EFFECTS = [
+  {
+    effectId: 'none',
+    name: 'No Effect',
+    nameVi: 'Không hiệu ứng',
+    description: 'Tắt hoàn toàn hiệu ứng con trỏ chuột',
+    descriptionVi: 'Tắt hoàn toàn hiệu ứng con trỏ chuột',
+    price: 0,
+    requiredRole: 'user',
+    unlockType: 'shop',
+    sortOrder: 0,
+  },
+  {
+    effectId: 'glitter',
+    name: 'Glitter Trail',
+    nameVi: 'Kim Tuyến Lấp Lánh',
+    description: 'Hạt cát vàng/cam lấp lánh theo con trỏ chuột',
+    descriptionVi: 'Hạt cát vàng/cam lấp lánh theo con trỏ chuột. Hiệu ứng độc quyền dành cho Premium.',
+    price: 0,
+    requiredRole: 'premium',
+    unlockType: 'premium',
+    sortOrder: 1,
+  },
+  {
+    effectId: 'galaxy',
+    name: 'Galaxy Trail',
+    nameVi: 'Dải Ngân Hà',
+    description: 'Hạt tím/xanh hồng với đuôi sao băng dài',
+    descriptionVi: 'Hạt tím xanh dương pha chút hồng, vẽ ra những vệt sáng dài như đuôi sao băng vũ trụ.',
+    price: 500,
+    requiredRole: 'user',
+    unlockType: 'shop',
+    sortOrder: 10,
+  },
+  {
+    effectId: 'firefly',
+    name: 'Firefly Trail',
+    nameVi: 'Đom Đóm Bay',
+    description: 'Chấm xanh vàng nhỏ bay lên cao rồi tắt từ từ',
+    descriptionVi: 'Những chấm xanh vàng nhỏ như đom đóm, bay nhẹ nhàng lên cao rồi tắt dần.',
+    price: 300,
+    requiredRole: 'user',
+    unlockType: 'shop',
+    sortOrder: 11,
+  },
+  {
+    effectId: 'crystal',
+    name: 'Snowflake',
+    nameVi: 'Bông Tuyết',
+    description: 'Bông tuyết 6 cánh với nhánh phụ phức tạp, phát sáng lạnh lung linh',
+    descriptionVi: 'Bông tuyết 6 cánh chân thật với nhánh phụ tỏa sáng, xoay nhẹ nhàng theo con trỏ chuột.',
+    price: 400,
+    requiredRole: 'user',
+    unlockType: 'shop',
+    sortOrder: 12,
+  },
+  {
+    effectId: 'sakura',
+    name: 'Sakura Petals',
+    nameVi: 'Cánh Hoa Anh Đào',
+    description: 'Cánh hoa hồng rơi chậm lệch hướng',
+    descriptionVi: 'Những cánh hoa anh đào hồng nhạt rơi chậm rãi theo con trỏ chuột.',
+    price: 450,
+    requiredRole: 'user',
+    unlockType: 'shop',
+    sortOrder: 13,
+  },
+  {
+    effectId: HALLOWEEN_EFFECT_ID,
+    name: 'Pumpkin Night',
+    nameVi: 'Đêm Hội Bí Ngô',
+    description: 'Tàn lửa cam tím, bí ngô phát sáng và dơi nhỏ theo con trỏ chuột',
+    descriptionVi: 'Tàn lửa cam tím bay lên, bí ngô phát sáng nảy ra và những chú dơi nhỏ vỗ cánh theo con trỏ chuột.',
+    price: 0,
+    requiredRole: 'user',
+    unlockType: 'event',
+    unlockCondition: 'Find all 5 hidden pumpkins in the Halloween event',
+    unlockConditionVi: 'Tìm đủ 5 bí ngô ẩn mùa Halloween',
+    sortOrder: 20,
+  },
+  {
+    effectId: 'christmas',
+    name: 'Twinkling Snow',
+    nameVi: 'Tuyết Lấp Lánh',
+    description: 'Crystal snowflakes, golden twinkles and tiny gifts follow the cursor',
+    descriptionVi: 'Bông tuyết pha lê, sao vàng lấp lánh và những hộp quà nhỏ bật ra theo từng cú lướt chuột.',
+    price: 0,
+    requiredRole: 'user',
+    unlockType: 'event',
+    unlockCondition: 'Open 7 doors of the Christmas Advent calendar',
+    unlockConditionVi: 'Mở 7 ô Lịch Mùa Vọng mùa Giáng Sinh',
+    sortOrder: 21,
+  },
+  {
+    effectId: 'loc-xuan',
+    name: 'Spring Fortune',
+    nameVi: 'Lộc Xuân',
+    description: 'Golden apricot petals, lucky coins and red envelopes follow the cursor; a click sets off fireworks',
+    descriptionVi: 'Cánh mai vàng bay theo chuột, thỉnh thoảng rơi ra đồng xu và bao lì xì. Mỗi cú bấm nổ một chùm pháo hoa nhỏ.',
+    price: 0,
+    requiredRole: 'user',
+    unlockType: 'event',
+    unlockCondition: 'Catch the Tet lucky rain on 7 days',
+    unlockConditionVi: 'Hứng mưa lì xì đủ 7 ngày mùa Tết',
+    sortOrder: 22,
+  },
+  {
+    effectId: 'de-vang',
+    name: 'Golden Goat',
+    nameVi: 'Dê Vàng Đinh Mùi',
+    description: 'A little golden goat trots after the cursor, leaves golden hoofprints and naps when left alone',
+    descriptionVi: 'Chú dê vàng lon ton chạy theo chuột, để lại dấu chân vàng. Bấm chuột thì dê nhảy lên rơi xu, để yên thì gặm cỏ rồi ngủ.',
+    price: 0,
+    requiredRole: 'user',
+    unlockType: 'event',
+    unlockCondition: 'Keepsake of Tet 2027, the Year of the Goat',
+    unlockConditionVi: 'Kỷ niệm Tết Đinh Mùi 2027',
+    sortOrder: 23,
+  },
+];
+
 /**
  * Tạo seed data cho cursor effects
  * @returns {Promise<void>}
  */
 const seedEffects = async () => {
-  const effects = [
-    {
-      effectId: 'none',
-      name: 'No Effect',
-      nameVi: 'Không hiệu ứng',
-      description: 'Tắt hoàn toàn hiệu ứng con trỏ chuột',
-      descriptionVi: 'Tắt hoàn toàn hiệu ứng con trỏ chuột',
-      price: 0,
-      requiredRole: 'user',
-      unlockType: 'shop',
-      sortOrder: 0,
-    },
-    {
-      effectId: 'glitter',
-      name: 'Glitter Trail',
-      nameVi: 'Kim Tuyến Lấp Lánh',
-      description: 'Hạt cát vàng/cam lấp lánh theo con trỏ chuột',
-      descriptionVi: 'Hạt cát vàng/cam lấp lánh theo con trỏ chuột. Hiệu ứng độc quyền dành cho Premium.',
-      price: 0,
-      requiredRole: 'premium',
-      unlockType: 'premium',
-      sortOrder: 1,
-    },
-    {
-      effectId: 'galaxy',
-      name: 'Galaxy Trail',
-      nameVi: 'Dải Ngân Hà',
-      description: 'Hạt tím/xanh hồng với đuôi sao băng dài',
-      descriptionVi: 'Hạt tím xanh dương pha chút hồng, vẽ ra những vệt sáng dài như đuôi sao băng vũ trụ.',
-      price: 500,
-      requiredRole: 'user',
-      unlockType: 'shop',
-      sortOrder: 10,
-    },
-    {
-      effectId: 'firefly',
-      name: 'Firefly Trail',
-      nameVi: 'Đom Đóm Bay',
-      description: 'Chấm xanh vàng nhỏ bay lên cao rồi tắt từ từ',
-      descriptionVi: 'Những chấm xanh vàng nhỏ như đom đóm, bay nhẹ nhàng lên cao rồi tắt dần.',
-      price: 300,
-      requiredRole: 'user',
-      unlockType: 'shop',
-      sortOrder: 11,
-    },
-    {
-      effectId: 'crystal',
-      name: 'Snowflake',
-      nameVi: 'Bông Tuyết',
-      description: 'Bông tuyết 6 cánh với nhánh phụ phức tạp, phát sáng lạnh lung linh',
-      descriptionVi: 'Bông tuyết 6 cánh chân thật với nhánh phụ tỏa sáng, xoay nhẹ nhàng theo con trỏ chuột.',
-      price: 400,
-      requiredRole: 'user',
-      unlockType: 'shop',
-      sortOrder: 12,
-    },
-    {
-      effectId: 'sakura',
-      name: 'Sakura Petals',
-      nameVi: 'Cánh Hoa Anh Đào',
-      description: 'Cánh hoa hồng rơi chậm lệch hướng',
-      descriptionVi: 'Những cánh hoa anh đào hồng nhạt rơi chậm rãi theo con trỏ chuột.',
-      price: 450,
-      requiredRole: 'user',
-      unlockType: 'shop',
-      sortOrder: 13,
-    },
-    {
-      effectId: HALLOWEEN_EFFECT_ID,
-      name: 'Pumpkin Night',
-      nameVi: 'Đêm Hội Bí Ngô',
-      description: 'Tàn lửa cam tím, bí ngô phát sáng và dơi nhỏ theo con trỏ chuột',
-      descriptionVi: 'Tàn lửa cam tím bay lên, bí ngô phát sáng nảy ra và những chú dơi nhỏ vỗ cánh theo con trỏ chuột.',
-      price: 0,
-      requiredRole: 'user',
-      unlockType: 'event',
-      unlockCondition: 'Find all 5 hidden pumpkins in the Halloween event',
-      unlockConditionVi: 'Tìm đủ 5 bí ngô ẩn mùa Halloween',
-      sortOrder: 20,
-    },
-    {
-      effectId: 'christmas',
-      name: 'Twinkling Snow',
-      nameVi: 'Tuyết Lấp Lánh',
-      description: 'Crystal snowflakes, golden twinkles and tiny gifts follow the cursor',
-      descriptionVi: 'Bông tuyết pha lê, sao vàng lấp lánh và những hộp quà nhỏ bật ra theo từng cú lướt chuột.',
-      price: 0,
-      requiredRole: 'user',
-      unlockType: 'event',
-      unlockCondition: 'Open 7 doors of the Christmas Advent calendar',
-      unlockConditionVi: 'Mở 7 ô Lịch Mùa Vọng mùa Giáng Sinh',
-      sortOrder: 21,
-    },
-    {
-      effectId: 'loc-xuan',
-      name: 'Spring Fortune',
-      nameVi: 'Lộc Xuân',
-      description: 'Golden apricot petals, lucky coins and red envelopes follow the cursor; a click sets off fireworks',
-      descriptionVi: 'Cánh mai vàng bay theo chuột, thỉnh thoảng rơi ra đồng xu và bao lì xì. Mỗi cú bấm nổ một chùm pháo hoa nhỏ.',
-      price: 0,
-      requiredRole: 'user',
-      unlockType: 'event',
-      unlockCondition: 'Catch the Tet lucky rain on 7 days',
-      unlockConditionVi: 'Hứng mưa lì xì đủ 7 ngày mùa Tết',
-      sortOrder: 22,
-    },
-  ];
-
   // Local runs may share the live database, so a new effect is only added there by production (or to an empty list).
   const upsert = process.env.NODE_ENV === 'production' || !(await CursorEffect.exists({}));
   await Promise.all(
-    effects.map((e) =>
+    SEED_EFFECTS.map((e) =>
       CursorEffect.updateOne({ effectId: e.effectId }, { $set: e }, { upsert })
     )
   );

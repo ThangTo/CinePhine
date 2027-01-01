@@ -13,7 +13,7 @@ jest.mock("react-router-dom", () => ({ useNavigate: () => mockNavigate, useLocat
 jest.mock("services/movie.service", () => ({ __esModule: true, default: { getByGenre: jest.fn() } }));
 jest.mock("services/cursorEffect.service", () => ({
   __esModule: true,
-  default: { pingLuckyRain: jest.fn(), startLuckyRain: jest.fn(), claimLuckyRain: jest.fn(), equip: jest.fn() },
+  default: { pingLuckyRain: jest.fn(), startLuckyRain: jest.fn(), claimLuckyRain: jest.fn(), claimGoat: jest.fn(), equip: jest.fn() },
 }));
 
 const flush = () => act(async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); });
@@ -29,6 +29,7 @@ const bags = ["do", "chuc", "vang"];
 
 beforeEach(() => {
   jest.useFakeTimers();
+  jest.setSystemTime(new Date("2027-01-10T12:00:00+07:00"));
   jest.clearAllMocks();
   localStorage.clear();
   movieService.getByGenre.mockResolvedValue({ data: [{ id: "m1", title: "Táo Quân" }] });
@@ -212,4 +213,51 @@ test("before that, the summary counts the days", async () => {
   await play();
   expect(screen.getByText(/3\/7 ngày nhận/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Trang bị ngay" })).toBeNull();
+});
+
+describe("Dê Vàng, from the first to the seventh day", () => {
+  beforeEach(() => {
+    mockPath = "/";
+    cursorEffectService.pingLuckyRain.mockResolvedValue({ enabled: true, ready: true, goatReady: true });
+  });
+
+  test("the envelope gives the goat first, one tap equips it, then the rain is offered", async () => {
+    cursorEffectService.claimGoat.mockResolvedValue({ newlyUnlocked: true });
+    cursorEffectService.equip.mockResolvedValue({ cursorEffectId: "de-vang" });
+    render(<LuckyRain />);
+    await tick(0);
+    fireEvent.click(screen.getByRole("button", { name: /Dê Vàng tới chơi/ }));
+    await tick(0);
+    expect(cursorEffectService.startLuckyRain).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Trang bị ngay" }));
+    await tick(0);
+    expect(cursorEffectService.equip).toHaveBeenCalledWith("de-vang");
+    expect(mockUpdateUser).toHaveBeenLastCalledWith(expect.objectContaining({ cursorEffectId: "de-vang" }));
+    fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+    expect(screen.getByRole("button", { name: /Lộc tới rồi/ })).toBeTruthy();
+  });
+
+  test("a failed gift can be asked for again", async () => {
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+    cursorEffectService.claimGoat.mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ newlyUnlocked: true });
+    render(<LuckyRain />);
+    await tick(0);
+    fireEvent.click(screen.getByRole("button", { name: /Dê Vàng tới chơi/ }));
+    await tick(0);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /bấm lại nhé/ }));
+    await tick(0);
+    expect(screen.getByRole("dialog", { name: "Quà Dê Vàng" })).toBeTruthy();
+  });
+
+  test("guests are told to log in for it only on those days", () => {
+    mockUser = null;
+    jest.setSystemTime(new Date("2027-02-12T23:00:00+07:00"));
+    const last = render(<LuckyRain />);
+    expect(screen.getByRole("button", { name: /Đăng nhập nhận Dê Vàng/ })).toBeTruthy();
+    last.unmount();
+    jest.setSystemTime(new Date("2027-02-13T01:00:00+07:00"));
+    render(<LuckyRain />);
+    expect(screen.getByRole("button", { name: /Đăng nhập săn lì xì/ })).toBeTruthy();
+  });
 });

@@ -54,8 +54,13 @@ const headline = (leaf) => {
   return leaf.day <= 10 ? `Mùng ${leaf.day} Tết` : "Tháng Giêng an lành";
 };
 
+// The golden goat is given in this year's first seven days only; the server checks the days again.
+const GOAT_YEAR = "Đinh Mùi 2027";
+const isGoatWeek = (leaf) => leaf?.name === GOAT_YEAR && leaf.day >= 1 && leaf.day <= 7;
+
 /** What the envelope promises right now: [bubble line, sentence in the panel]. */
-const promise = ({ guest, state }) => {
+const promise = ({ guest, state, leaf }) => {
+  if (guest && isGoatWeek(leaf)) return ["Đăng nhập nhận Dê Vàng", "Đăng nhập để rước chú Dê Vàng kỷ niệm đặc biệt về nhà, chỉ tặng từ mùng 1 đến mùng 7 Tết."];
   if (guest) return ["Đăng nhập săn lì xì", "Đăng nhập để mỗi ngày được hứng một trận mưa lì xì, có xu và quà."];
   if (state?.claimed) return ["Mai lại có lộc", "Hôm nay bạn đã nhận lộc rồi. Mai quay lại hứng tiếp nhé!"];
   if (!state?.need) return ["Lì xì mỗi ngày", "Mỗi ngày trong mùa Tết có một trận mưa lì xì dành cho bạn."];
@@ -63,11 +68,16 @@ const promise = ({ guest, state }) => {
   return [`Lì xì sau ${minutes} phút`, `Ở lại thêm ${minutes} phút nữa là có mưa lì xì. Đang xem phim cũng được tính.`];
 };
 
+const readyTip = ({ goatReady, failed }) => {
+  if (goatReady) return ["Dê Vàng tới chơi!", failed ? "Chưa rước được, bấm lại nhé" : "Bấm để rước dê về"];
+  return ["Lộc tới rồi!", failed ? "Chưa mở được, bấm lại nhé" : "Bấm để hứng lì xì"];
+};
+
 /**
  * Tết's launcher in the bottom left corner, where the other seasons keep theirs.
- * One tap starts the rain when it is ready; before that it opens a small panel.
+ * One tap takes the goat or starts the rain when either is ready; before that it opens a small panel.
  */
-export default function LuckyFab({ guest, state, ready, loading, failed, onStart, onLogin }) {
+export default function LuckyFab({ guest, state, ready, goatReady, loading, failed, onStart, onLogin }) {
   const [open, setOpen] = useState(false);
   const root = useRef(null);
   useEffect(() => {
@@ -83,7 +93,8 @@ export default function LuckyFab({ guest, state, ready, loading, failed, onStart
   }, [open]);
 
   const leaf = tetLeaf(Date.now());
-  const [line, sentence] = promise({ guest, state });
+  const [line, sentence] = promise({ guest, state, leaf });
+  const [tip, hint] = ready ? readyTip({ goatReady, failed }) : [headline(leaf), line];
   const showPanel = open && !ready;
 
   return (
@@ -104,6 +115,7 @@ export default function LuckyFab({ guest, state, ready, loading, failed, onStart
             <span className="lucky-progress" aria-hidden="true"><i style={{ transform: `scaleX(${Math.min(1, state.seconds / state.need)})` }} /></span>
           )}
           {!guest && state?.needDays > 0 && !state.effectOwned && <LuckyDays days={state.days} needDays={state.needDays} />}
+          {leaf?.name === GOAT_YEAR && leaf.daysLeft > 0 && <p className="lucky-soon">Mùng 1 đến mùng 7 nhớ ghé đây rước chú Dê Vàng kỷ niệm đặc biệt về nhà nhé.</p>}
           {guest && <button type="button" onClick={onLogin}>Đăng nhập</button>}
         </div>
       )}
@@ -116,8 +128,8 @@ export default function LuckyFab({ guest, state, ready, loading, failed, onStart
       >
         <Art />
         <span className="lucky-fab-tip">
-          {ready ? "Lộc tới rồi!" : headline(leaf)}
-          <small>{ready ? (failed ? "Chưa mở được, bấm lại nhé" : "Bấm để hứng lì xì") : line}</small>
+          {tip}
+          <small>{hint}</small>
         </span>
       </button>
     </div>

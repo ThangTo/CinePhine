@@ -6,6 +6,7 @@ import useOverlayRoot from "hooks/useOverlayRoot";
 import cursorEffectService from "services/cursorEffect.service";
 import movieService from "services/movie.service";
 import { TET_EFFECT_ID, TetEffectFactory } from "effects/tet";
+import { GOAT_EFFECT_ID, GoatEffectFactory } from "effects/goat";
 import EffectPreview from "./EffectPreview";
 import LuckyFab, { LuckyDays } from "./LuckyFab";
 
@@ -48,9 +49,9 @@ const WISHES = [
 
 // Dev only: ?luckyRain=preview plays the rain without an account, the 10 minutes or any coins.
 // Each play there counts as the seventh day, so the effect unlocks for this page view only.
-const isPreview = () =>
-  process.env.NODE_ENV === "development" &&
-  new URLSearchParams(window.location.search).get("luckyRain") === "preview";
+// ?luckyRain=goat puts the golden goat in the envelope, as from the first to the seventh day.
+const previewMode = () =>
+  process.env.NODE_ENV === "development" && new URLSearchParams(window.location.search).get("luckyRain");
 const PREVIEW_MIX = ["do", "chuc", "do", "vien", "chuc", "do", "vang", "chuc", "do", "rong", "chuc", "premium"];
 const PREVIEW_COINS = { do: 1, vien: 2, vang: 5, rong: 10 };
 const previewBags = [...PREVIEW_MIX, ...PREVIEW_MIX];
@@ -66,6 +67,14 @@ const previewService = {
     newlyUnlocked: true,
     gift: caught.some((i) => previewBags[i] === "premium") ? "premium" : null,
   }),
+};
+const SERVICES = {
+  preview: previewService,
+  goat: {
+    ...previewService,
+    pingLuckyRain: async () => ({ enabled: true, ready: false, seconds: 240, need: 600, days: 3, needDays: 7, goatReady: true }),
+    claimGoat: async () => ({ newlyUnlocked: true }),
+  },
 };
 
 function Envelope({ look = "do" }) {
@@ -164,8 +173,8 @@ function GuestInvite({ onLogin }) {
   );
 }
 
-/** The seventh day's prize: shows the effect at work and puts it on with one tap. */
-function Unlocked({ onEquip }) {
+/** A cursor effect just won: shows it at work and puts it on with one tap. */
+function Unlocked({ factory, onEquip, children }) {
   const [status, setStatus] = useState("idle"); // idle, busy, done, failed
   const equip = async () => {
     setStatus("busy");
@@ -173,14 +182,14 @@ function Unlocked({ onEquip }) {
       await onEquip();
       setStatus("done");
     } catch (error) {
-      console.warn("Lộc Xuân equip failed:", error);
+      console.warn("Effect equip failed:", error);
       setStatus("failed");
     }
   };
   return (
     <div className="lucky-unlock">
-      <p>Đủ 7 ngày hứng lộc! Hiệu ứng chuột <b>Lộc Xuân</b> đã là của bạn.</p>
-      <EffectPreview factory={TetEffectFactory} className="lucky-preview" />
+      <p>{children}</p>
+      <EffectPreview factory={factory} className="lucky-preview" />
       <button type="button" disabled={status === "busy" || status === "done"} onClick={equip}>
         {{ idle: "Trang bị ngay", busy: "Đang trang bị...", done: "Đã trang bị", failed: "Chưa được, thử lại nhé" }[status]}
       </button>
@@ -208,7 +217,7 @@ function Summary({ result, failed, onRetry, onClose, onWatch, onEquip }) {
       {GIFTS[result.gift] && <p className="lucky-card-gift">{GIFTS[result.gift]}</p>}
       {!result.newlyUnlocked && <p>{WISHES[result.caught % WISHES.length]}</p>}
       {result.newlyUnlocked
-        ? <Unlocked onEquip={onEquip} />
+        ? <Unlocked factory={TetEffectFactory} onEquip={onEquip}>Đủ 7 ngày hứng lộc! Hiệu ứng chuột <b>Lộc Xuân</b> đã là của bạn.</Unlocked>
         : <>{result.days < result.needDays && <LuckyDays days={result.days} needDays={result.needDays} />}<LuckyFilm onWatch={onWatch} /></>}
       <button type="button" className={result.newlyUnlocked ? "is-quiet" : undefined} autoFocus onClick={onClose}>{result.newlyUnlocked ? "Đóng" : "Nhận lộc"}</button>
     </div>
@@ -225,9 +234,9 @@ export default function LuckyRain() {
   const { pathname } = useLocation();
   const root = useOverlayRoot();
   const overlay = useRef(null);
-  const [preview] = useState(isPreview);
-  const service = preview ? previewService : cursorEffectService;
-  const enabled = preview || Boolean(user);
+  const [preview] = useState(() => SERVICES[previewMode()]);
+  const service = preview || cursorEffectService;
+  const enabled = Boolean(preview) || Boolean(user);
   const [phase, setPhase] = useState("wait"); // wait, offer, loading, count, rain, done
   const [state, setState] = useState(null); // the server's last answer: seconds, need, claimed
   const [count, setCount] = useState(COUNTDOWN);
@@ -235,6 +244,7 @@ export default function LuckyRain() {
   const [caught, setCaught] = useState([]);
   const [result, setResult] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [goat, setGoat] = useState("idle"); // idle, busy, failed, open
   const pausedVideos = useRef([]);
 
   useEffect(() => {
@@ -321,8 +331,19 @@ export default function LuckyRain() {
     setFailed(false);
     resumeVideos();
   };
-  const equip = async () => {
-    const { cursorEffectId } = await service.equip(TET_EFFECT_ID);
+  const takeGoat = async () => {
+    setGoat("busy");
+    try {
+      await service.claimGoat();
+      setState((latest) => ({ ...latest, goatReady: false }));
+      setGoat("open");
+    } catch (error) {
+      console.warn("Golden goat claim failed:", error);
+      setGoat("failed");
+    }
+  };
+  const equip = async (effectId) => {
+    const { cursorEffectId } = await service.equip(effectId);
     if (user) updateUser({ ...user, cursorEffectId });
   };
   const watch = (movieId) => {
@@ -339,15 +360,32 @@ export default function LuckyRain() {
   const onCatch = (index) => setCaught((list) => (list.includes(index) ? list : [...list, index]));
 
   const playing = ["count", "rain", "done"].includes(phase);
+  if (goat === "open") {
+    const closeGoat = () => setGoat("idle");
+    return createPortal(
+      <div className="lucky-rain" role="dialog" aria-modal="true" aria-label="Quà Dê Vàng" onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape") closeGoat(); }}>
+        <div className="lucky-card">
+          <h2>Dê Vàng về với bạn rồi!</h2>
+          <Unlocked factory={GoatEffectFactory} onEquip={() => equip(GOAT_EFFECT_ID)}>
+            Quà kỷ niệm <b>Tết Đinh Mùi 2027</b>, giữ mãi trong tài khoản. Mở CinePhine trên máy tính là dê chạy theo chuột.
+          </Unlocked>
+          <button type="button" className="is-quiet" autoFocus onClick={closeGoat}>Đóng</button>
+        </div>
+      </div>,
+      root,
+    );
+  }
   if (!playing && !NO_CORNER.test(pathname)) {
+    const goatReady = enabled && Boolean(state?.goatReady);
     return (
       <LuckyFab
         guest={!enabled}
         state={state}
-        ready={phase === "offer" || phase === "loading"}
-        loading={phase === "loading"}
-        failed={failed}
-        onStart={start}
+        ready={goatReady || phase === "offer" || phase === "loading"}
+        goatReady={goatReady}
+        loading={phase === "loading" || goat === "busy"}
+        failed={goatReady ? goat === "failed" : failed}
+        onStart={goatReady ? takeGoat : start}
         onLogin={() => openAuthModal("login")}
       />
     );
@@ -383,7 +421,7 @@ export default function LuckyRain() {
           ))}
         </>
       )}
-      {phase === "done" && <Summary result={result} failed={failed} onRetry={claim} onClose={close} onWatch={watch} onEquip={equip} />}
+      {phase === "done" && <Summary result={result} failed={failed} onRetry={claim} onClose={close} onWatch={watch} onEquip={() => equip(TET_EFFECT_ID)} />}
     </div>,
     root,
   );

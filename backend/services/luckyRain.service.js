@@ -3,6 +3,7 @@ const User = require('../models/user.model');
 const adminService = require('./admin.service');
 const coinLedgerService = require('./coinLedger.service');
 const premiumService = require('./premium.service');
+const { isGoatReady } = require('./goatGift.service');
 
 const RAIN_TIMEZONE = 'Asia/Ho_Chi_Minh';
 const NEED_SECONDS = 10 * 60;
@@ -64,7 +65,7 @@ const readUser = async (userId) => {
 
 const toProgress = (user) => ({ days: Math.min(user.luckyRainDays || 0, EFFECT_DAYS), needDays: EFFECT_DAYS });
 
-const toState = (rain, user) => ({
+const toState = (rain, user, now) => ({
   success: true,
   enabled: true,
   seconds: rain.seconds,
@@ -73,6 +74,7 @@ const toState = (rain, user) => ({
   claimed: Boolean(rain.claimedAt),
   ...toProgress(user),
   effectOwned: (user.ownedCursorEffects || []).includes(TET_EFFECT_ID),
+  goatReady: isGoatReady(user, now),
 });
 
 /**
@@ -91,19 +93,19 @@ const pingLuckyRain = async (userId, now = new Date()) => {
   if (rain?.dateKey !== today) {
     const fresh = { dateKey: today, seconds: 0, lastPing: now, bags: [], startedAt: null, claimedAt: null, coins: 0, caught: 0, gift: null };
     await User.findOneAndUpdate({ _id: userId, 'luckyRain.dateKey': { $ne: today } }, { $set: { luckyRain: fresh } });
-    return toState(fresh, user);
+    return toState(fresh, user, now);
   }
-  if (rain.claimedAt || rain.seconds >= needSeconds()) return toState(rain, user);
+  if (rain.claimedAt || rain.seconds >= needSeconds()) return toState(rain, user, now);
 
   const gap = Math.floor((now - new Date(rain.lastPing)) / 1000);
-  if (gap <= 0) return toState(rain, user);
+  if (gap <= 0) return toState(rain, user, now);
   const add = gap <= MAX_PING_GAP_SECONDS ? gap : 0;
   await User.findOneAndUpdate(
     { _id: userId, 'luckyRain.dateKey': today, 'luckyRain.lastPing': rain.lastPing },
     { $set: { 'luckyRain.lastPing': now }, $inc: { 'luckyRain.seconds': add } },
   );
   const latest = await readUser(userId);
-  return toState(latest.luckyRain, latest);
+  return toState(latest.luckyRain, latest, now);
 };
 
 /**
