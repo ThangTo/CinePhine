@@ -10,6 +10,7 @@ const MovieModel = require('../models/movie.model');
 const TrendingMovieModel = require('../models/trending_movie.model');
 const crawlerService = require('./crawler.service');
 const { slugify } = require('../utils/movieAdminUtils');
+const { stripHtml } = require('../utils/html.util');
 const { complete } = require('./llm');
 
 const execAsync = promisify(exec);
@@ -277,7 +278,7 @@ function createAggregatedCandidate(localMovie, tmdbCandidate = null) {
     slug: localMovie.slug,
     poster_url: localMovie.poster_url || tmdbCandidate?.poster_url || '',
     thumb_url: localMovie.thumb_url || tmdbCandidate?.thumb_url || '',
-    overview: localMovie.content || tmdbCandidate?.overview || '',
+    overview: stripHtml(localMovie.content || '') || tmdbCandidate?.overview || '',
     popularity: toNumber(tmdbCandidate?.popularity, 0),
     vote_average: toNumber(tmdbCandidate?.vote_average, localMovie.tmdb?.vote_average || 0),
     viewCount: toNumber(localMovie.viewCount, 0),

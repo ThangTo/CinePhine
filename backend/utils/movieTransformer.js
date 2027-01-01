@@ -1,3 +1,5 @@
+const { stripHtml } = require('./html.util');
+
 /**
  * Transform a single movie document to frontend format
  * @param {Object} movieDoc - Mongoose document or plain object
@@ -64,6 +66,11 @@ const transformMovie = (movieDoc) => {
       transformed[frontendField] = '';
     }
   });
+
+  // Movie sources wrap the text in <p> and other tags; the pages show it as plain text
+  if (typeof transformed.description === 'string') {
+    transformed.description = stripHtml(transformed.description);
+  }
 
   // Extract images for frontend convenience
   if (transformed.images) {

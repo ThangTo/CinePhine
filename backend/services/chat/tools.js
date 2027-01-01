@@ -2,6 +2,8 @@
 // executeTool returns { result, movies, action }: `result` goes back to the LLM,
 // `movies` / `action` go straight to the UI.
 
+const { stripHtml } = require('../../utils/html.util');
+
 const MAX_RESULTS = 6;
 const POOL_SIZE = 40; // discovery over-fetch: runtime and already-seen filters run after the query
 const PERSON_POOL = 100; // a person's whole filmography, ranked by popularity afterwards
@@ -110,7 +112,6 @@ function matchSlug(options = [], text) {
   return (exact || partial)?.slug;
 }
 
-const stripHtml = (s = '') => String(s).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 // Fields may be an array of strings/{name}, a single string (country: "Âu Mỹ") or null.
 const names = (list) => [].concat(list ?? []).map((x) => (typeof x === 'string' ? x : x?.name)).filter(Boolean);
 
