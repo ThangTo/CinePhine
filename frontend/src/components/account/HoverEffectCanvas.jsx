@@ -5,6 +5,7 @@
 import React, { useRef, useCallback, useEffect } from "react";
 import { HalloweenEffectFactory } from "effects/halloween";
 import { ChristmasEffectFactory } from "effects/christmas";
+import { GOAT_EFFECT_ID, GoatEffectFactory } from "effects/goat";
 import { TET_EFFECT_ID, TetEffectFactory } from "effects/tet";
 
 // ─── Glitter factory (preview) ─────────────────────────────────────────────────
@@ -484,6 +485,7 @@ const PREVIEW_FACTORIES = {
   halloween: () => HalloweenEffectFactory,
   christmas: () => ChristmasEffectFactory,
   [TET_EFFECT_ID]: () => TetEffectFactory,
+  [GOAT_EFFECT_ID]: () => GoatEffectFactory,
 };
 
 // ─── Component ────────────────────────────────────────────────────────────────

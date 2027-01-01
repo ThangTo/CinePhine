@@ -65,7 +65,7 @@ const blossomSprite = () =>
     g.fill();
   });
 
-const coinSprite = () =>
+export const coinSprite = () =>
   sprite("tet-coin", 64, (g, r) => {
     const disc = (radius, color) => {
       g.fillStyle = color;
