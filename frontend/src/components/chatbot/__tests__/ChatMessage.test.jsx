@@ -5,6 +5,7 @@ import { FormattedText, parseMessageBlocks } from "components/chatbot/ChatMessag
 import { readEventStream } from "hooks/useChatStream";
 import useDragScroll from "hooks/useDragScroll";
 
+jest.mock("services/utils/apiRequest", () => ({ __esModule: true, default: jest.fn() }));
 jest.mock("components/common/LazySection", () => ({ useSectionVisible: () => true }));
 jest.mock("hooks/useAuth", () => () => ({ isAuthenticated: false }));
 jest.mock("services/user.service", () => ({}));

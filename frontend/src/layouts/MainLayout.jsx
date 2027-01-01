@@ -1,11 +1,14 @@
 import { Suspense, lazy, useEffect, useState } from "react";
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import { useTheme } from "contexts/ThemeContext";
 import { useAuth } from "contexts/AuthContext";
 import Header from "components/general/Header";
 import SiteFooter from "components/general/SiteFooter";
 // import GuestNotification from "components/general/GuestNotification";
 import { hexToRgbChannels } from "utils/colorUtils";
+
+// Pages that open on a full-width banner; seasonal decorations may hang over it.
+const HAS_BANNER = /^\/($|movie\/)/;
 
 const Chatbot = lazy(() => import("components/chatbot/Chatbot"));
 const ThemeDecorations = lazy(() => import("components/common/ThemeDecorations"));
@@ -60,6 +63,7 @@ function DeferredLayoutWidgets({ theme, currentTheme }) {
 
 const MainLayout = () => {
   const { theme, currentTheme } = useTheme();
+  const { pathname } = useLocation();
   const primaryRgb = hexToRgbChannels(theme.colors.primary);
   const accentRgb = hexToRgbChannels(theme.colors.accent);
   const surfaceRgb = hexToRgbChannels(theme.colors.surface, "17, 24, 39");
@@ -89,7 +93,7 @@ const MainLayout = () => {
       }}
     >
       <Header />
-      <main className="flex-grow">
+      <main className={`flex-grow ${HAS_BANNER.test(pathname) ? "" : "site-plain-page"}`}>
         <Outlet />
       </main>
       <SiteFooter />

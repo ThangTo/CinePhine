@@ -1,5 +1,22 @@
 import React, { useEffect, useRef } from "react";
 
+// A branch with five-petal blossoms; yellow mai on the left, pink đào on the right.
+const BLOSSOMS = [[28, 30, 13], [62, 20, 10], [88, 44, 14], [122, 30, 11], [150, 58, 13], [186, 46, 9], [112, 70, 8], [52, 52, 8]];
+const branchSvg = (petal, heart) => `<svg viewBox="0 0 220 100" fill="none">
+  <path d="M-4 14Q60 22 98 40T206 52M70 27Q84 46 112 70M120 42Q140 34 158 20M28 18Q38 36 52 52" stroke="#5b3a29" stroke-width="5" stroke-linecap="round"/>
+  ${BLOSSOMS.map(([x, y, r]) => `<g transform="translate(${x} ${y})">${[0, 72, 144, 216, 288]
+    .map((turn) => `<ellipse cy="${-r * 0.55}" rx="${r * 0.4}" ry="${r * 0.55}" fill="${petal}" transform="rotate(${turn})"/>`)
+    .join("")}<circle r="${r * 0.22}" fill="${heart}"/></g>`).join("")}
+  <path d="M158 20q9-9 15-5q-5 8-15 5ZM206 52q9-7 15-1q-8 6-15 1Z" fill="#7fa650"/></svg>`;
+
+const LANTERN_SVG = `<svg viewBox="0 0 40 62" width="34" height="53" fill="none">
+  <rect x="13" y="2" width="14" height="5" rx="2" fill="#f5c24b"/>
+  <ellipse cx="20" cy="23" rx="18" ry="17" fill="#d3202e"/>
+  <ellipse cx="20" cy="23" rx="11" ry="17" fill="#ee4a3a"/>
+  <ellipse cx="20" cy="23" rx="4.5" ry="17" fill="#ffb054"/>
+  <rect x="13" y="39" width="14" height="5" rx="2" fill="#f5c24b"/>
+  <path d="M16 44v13M20 44v17M24 44v13" stroke="#f5c24b" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+
 /**
  * ThemeDecorations - Hiển thị các decorations theo theme
  */
@@ -31,18 +48,19 @@ const ThemeDecorations = ({ theme }) => {
     };
     cleanup();
 
-    if (isMobile && theme === "tet") return;
-
     try {
       if (theme === "tet") {
         // --- A. Cành cây (Giữ nguyên) ---
         const createBranches = () => {
           const leftBranch = document.createElement("div");
           leftBranch.className = "tet-branch branch-left";
+          leftBranch.innerHTML = branchSvg("#ffcf3f", "#d9741c");
           container.appendChild(leftBranch);
+          if (isMobile) return;
 
           const rightBranch = document.createElement("div");
           rightBranch.className = "tet-branch branch-right";
+          rightBranch.innerHTML = branchSvg("#ff9db0", "#ffe08a");
           container.appendChild(rightBranch);
         };
         createBranches();
@@ -140,11 +158,11 @@ const ThemeDecorations = ({ theme }) => {
             const isLeft = i < 3;
             const indexInSide = i % 3;
             const sideGap = 4 + indexInSide * 7; // Vị trí cũ: 4, 11, 18
-            const initialHeight = isLeft ? [80, 60, 90][indexInSide] : [80, 60, 90][indexInSide];
+            const initialHeight = [84, 66, 98][indexInSide];
 
             const anchor = document.createElement("div");
             anchor.className = "tet-lantern-anchor";
-            anchor.style.cssText = `position: fixed; top: 0; ${
+            anchor.style.cssText = `position: fixed; ${
               isLeft ? "left" : "right"
             }: ${sideGap}%; z-index: 100001;`;
 
@@ -155,15 +173,13 @@ const ThemeDecorations = ({ theme }) => {
 
             const lantern = document.createElement("div");
             lantern.className = "tet-lantern-body";
-            lantern.textContent = "🏮";
-            lantern.style.fontSize = `${30 + Math.random() * 5}px`;
+            lantern.innerHTML = LANTERN_SVG;
 
             const currentHeight = parseFloat(rope.style.height);
             attachDragEvent(lantern, rope, anchor, currentHeight);
 
             rope.appendChild(lantern);
             anchor.appendChild(rope);
-            if (isMobile) anchor.style.display = "none";
             container.appendChild(anchor);
           }
         };
@@ -175,7 +191,7 @@ const ThemeDecorations = ({ theme }) => {
             positions.forEach((pos) => {
               const anchor = document.createElement("div");
               anchor.className = "tet-lantern-anchor";
-              anchor.style.cssText = `position: fixed; top: 0; ${side}: ${pos}%; z-index: 100001;`;
+              anchor.style.cssText = `position: fixed; ${side}: ${pos}%; z-index: 100001;`;
 
               const rope = document.createElement("div");
               rope.className = "tet-lantern-rope";
@@ -191,8 +207,7 @@ const ThemeDecorations = ({ theme }) => {
 
               rope.appendChild(envelope);
               anchor.appendChild(rope);
-              if (isMobile) anchor.style.display = "none";
-              container.appendChild(anchor);
+                container.appendChild(anchor);
             });
           });
         };
@@ -208,12 +223,11 @@ const ThemeDecorations = ({ theme }) => {
           configs.forEach(({ side, pos }) => {
             const anchor = document.createElement("div");
             anchor.className = "tet-lantern-anchor";
-            // Top 70px để nằm dưới cành cây, không bị khuất
-            anchor.style.cssText = `position: fixed; top: 40px; ${side}: ${pos}%; z-index: 100002;`;
+            anchor.style.cssText = `position: fixed; ${side}: ${pos}%; z-index: 100002;`;
 
             const rope = document.createElement("div");
             rope.className = "tet-lantern-rope firecracker-rope"; // Style riêng cho dây
-            const initialHeight = 240 + Math.random() * 40;
+            const initialHeight = 215 + Math.random() * 20;
             rope.style.height = `${initialHeight}px`;
 
             // Body Pháo
@@ -259,7 +273,6 @@ const ThemeDecorations = ({ theme }) => {
 
             rope.appendChild(body);
             anchor.appendChild(rope);
-            if (isMobile) anchor.style.display = "none";
             container.appendChild(anchor);
           });
         };
@@ -294,23 +307,6 @@ const ThemeDecorations = ({ theme }) => {
           }
           container.appendChild(containerDiv);
           setTimeout(() => containerDiv.remove(), 1000);
-        };
-
-        // --- D. Hoa Tĩnh (CODE CŨ) ---
-        const createStaticFlowers = () => {
-          for (let i = 0; i < 7; i++) {
-            const flower = document.createElement("div");
-            flower.className = "tet-flower";
-            flower.textContent = "🌸";
-            flower.style.cssText = `position: fixed; font-size: ${
-              20 + Math.random() * 20
-            }px; left: ${Math.random() * 100}%; top: ${Math.random() * 80}%; opacity: ${
-              0.3 + Math.random() * 0.4
-            }; pointer-events: none; z-index: -1; animation: float-peach ${
-              4 + Math.random() * 4
-            }s ease-in-out infinite; animation-delay: ${Math.random() * 2}s;`;
-            container.appendChild(flower);
-          }
         };
 
         // --- E. Hoa Rơi (CODE CŨ) ---
@@ -410,15 +406,16 @@ const ThemeDecorations = ({ theme }) => {
         };
 
         // --- INIT TET ---
-        createFirecrackers(); // Pháo mới
-        createLanterns();
-        createRedEnvelopes();
-        createStaticFlowers();
+        if (!isMobile) {
+          createFirecrackers(); // Pháo mới
+          createLanterns();
+          createRedEnvelopes();
 
-        createFirework();
-        intervalRef.current = setInterval(() => {
           createFirework();
-        }, 2000 + Math.random() * 2000);
+          intervalRef.current = setInterval(() => {
+            createFirework();
+          }, 2000 + Math.random() * 2000);
+        }
         fallingFlowerRef.current = setInterval(() => {
           createFallingFlower();
         }, 2500 + Math.random() * 1000);
@@ -479,7 +476,7 @@ const ThemeDecorations = ({ theme }) => {
         width: "100%",
         height: "100%",
         pointerEvents: "none",
-        zIndex: 100001,
+        zIndex: theme === "tet" ? 40 : 100001, // Tết hangs below the header, under menus and dialogs
         overflow: "hidden",
       }}
     />

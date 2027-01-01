@@ -34,17 +34,18 @@ export const themes = {
   tet: {
     name: "tet",
     displayName: "Tết Nguyên Đán",
+    loader: "envelope",
     colors: {
-      primary: "#dc2626", // Red - màu đỏ may mắn
-      primaryHover: "#b91c1c",
-      primaryText: "#fca5a5",
+      primary: "#c81e2c", // Lucky red, kept for main buttons
+      primaryHover: "#e0303c",
+      primaryText: "#f5c861", // Gold for text accents
       onPrimary: "#ffffff",
-      background: "#0a0a0a", // Dark background với hint đỏ
-      surface: "#1a0a0a", // Surface với hint đỏ
-      text: "#ffffff",
-      textSecondary: "#fca5a5", // Light red cho text phụ
-      border: "#7f1d1d", // Dark red border
-      accent: "#fbbf24", // Gold - màu vàng may mắn
+      background: "#190b0e", // Lacquer red, almost black
+      surface: "#241013",
+      text: "#fff6ec",
+      textSecondary: "#dcc0ae",
+      border: "#55242a",
+      accent: "#f5c24b",
     },
     decorations: {
       enabled: true,

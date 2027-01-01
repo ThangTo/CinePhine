@@ -11,6 +11,8 @@ const SiteFooter = () => {
       <div className="halloween-nightscape" aria-hidden="true" />
       {/* Christmas paints its sleigh-over-the-moon panorama here (in flow, above the footer content) */}
       <div className="christmas-nightscape" aria-hidden="true" />
+      {/* Tết paints its old-town street here (in flow, like Christmas) */}
+      <div className="tet-nightscape" aria-hidden="true" />
       <div className="w-full px-4 py-10 mx-auto">
         {/* Footer Element - Main Content */}
         <div className="footer-element flex flex-col lg:flex-row items-center justify-center gap-8 mx-auto">

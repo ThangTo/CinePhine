@@ -1,0 +1,98 @@
+/**
+ * Tết theme: lacquer red surfaces, gold for accents, bright red only on main buttons.
+ * Perf rules: see THEME_PERF.md (animate transform/opacity only).
+ */
+html[data-site-theme="tet"] .bg-bgColor { background-color: #190b0e; }
+html[data-site-theme="tet"] .bg-bgColor2 { background-color: #2d1419; }
+html[data-site-theme="tet"] .bg-bgColor4 { background-color: #231014; }
+html[data-site-theme="tet"] .bg-bgColor2\/80 { background-color: rgb(45 20 25 / 80%); }
+html[data-site-theme="tet"] .bg-bgColor\/50 { background-color: rgb(25 11 14 / 50%); }
+/* Banners fade into the page; the solid part reaches 2% up so no seam shows at the edge. */
+html[data-site-theme="tet"] .from-bgColor { --tw-gradient-from: #190b0e 2%; }
+html[data-site-theme="tet"] .from-bgColor\/90 { --tw-gradient-from: rgb(25 11 14 / 90%) 0%; }
+html[data-site-theme="tet"] .from-bgColor\/70 { --tw-gradient-from: rgb(25 11 14 / 70%) 0%; }
+html[data-site-theme="tet"] .via-bgColor\/10 { --tw-gradient-stops: var(--tw-gradient-from), rgb(25 11 14 / 10%) 50%, var(--tw-gradient-to); }
+html[data-site-theme="tet"] .via-bgColor\/50 { --tw-gradient-stops: var(--tw-gradient-from), rgb(25 11 14 / 50%) 50%, var(--tw-gradient-to); }
+html[data-site-theme="tet"] .from-gray-800.to-gray-900 { background-image: linear-gradient(135deg, #3a1a20, #220f13); } /* image placeholders */
+html[data-site-theme="tet"] .site-hover-card { background-color: #2d1419; box-shadow: 0 0 0 1.5px rgb(245 194 75 / 60%), 0 20px 45px rgb(0 0 0 / 55%); }
+html[data-site-theme="tet"] .site-hover-card .bg-gradient-to-t { background-image: linear-gradient(to top, #2d1419, rgb(45 20 25 / 15%) 55%, transparent); }
+html[data-site-theme="tet"] .bg-account-bg-primary { background-color: #190b0e; }
+html[data-site-theme="tet"] .bg-account-bg-secondary { background-color: #2d1419; }
+html[data-site-theme="tet"] .bg-account-bg-tertiary { background-color: #3a1a20; }
+html[data-site-theme="tet"] .site-brand-accent { color: rgb(var(--ui-primary-text)); }
+/* View counts step back to gold so the red stays with the buttons. */
+html[data-site-theme="tet"] .bg-primaryColor:has(> span > .fa-eye) { background-color: #f5c861; color: #3a1206; }
+html[data-site-theme="tet"] .bg-primaryColor:has(> span > .fa-eye) * { color: #3a1206; }
+html[data-site-theme="tet"] .site-leaderboard-card.from-\[\#2f260d\] { background-image: linear-gradient(135deg, #5a1620, #32121a 55%, #43290f); }
+html[data-site-theme="tet"] .site-leaderboard { background-color: #1d0c10; }
+html[data-site-theme="tet"] .site-leaderboard-glow { background-color: rgb(245 194 75 / 12%); }
+
+/* ---------- Hanging decorations: start at the header's lower edge ---------- */
+.tet-branch, .tet-lantern-anchor { top: var(--app-header-total-height, 80px); }
+.tet-branch { position: fixed; width: 210px; pointer-events: none; }
+.tet-branch svg { display: block; width: 100%; }
+.branch-left { left: 0; }
+.branch-right { right: 0; transform: scaleX(-1); }
+.tet-lantern-body svg { display: block; }
+/* Pages without a banner start below the lanterns; wide screens also keep clear of the firecrackers. */
+@media (min-width: 769px) { html[data-site-theme="tet"] .site-plain-page { padding-top: 96px; } }
+@media (min-width: 1280px) { html[data-site-theme="tet"] .site-plain-page { padding-inline: 64px; } }
+html[data-site-theme="tet"] .bg-\[\#111\] { background-color: #190b0e; }
+@media (max-width: 768px) { .tet-branch { width: 120px; opacity: .9; } }
+
+/* ---------- Chatbot ---------- */
+.chatbot-goat-toggle { width: 80px; height: 80px; background: transparent; box-shadow: none; }
+.chatbot-goat-toggle:hover { box-shadow: none; }
+.chatbot-goat-toggle .tet-goat { width: 84px; height: 84px; filter: drop-shadow(0 4px 8px rgb(0 0 0 / 35%)); }
+.tet-goat { display: block; width: 100%; height: 100%; }
+.tet-goat-eyes { transform-box: fill-box; transform-origin: center; animation: tet-blink 5s linear infinite; }
+.tet-goat-gift { transition: transform .35s cubic-bezier(.3, 1.6, .5, 1); transform-origin: 62px 90px; }
+.chatbot-goat-toggle:hover .tet-goat-gift, .chatbot-goat-toggle:focus-visible .tet-goat-gift { transform: translate(3px, -14px) rotate(12deg) scale(1.15); }
+.chatbot-goat-toggle:hover .tet-goat { animation: tet-hop .5s ease; }
+html[data-site-theme="tet"] .chatbot-face { padding: 1px; overflow: hidden; border-color: rgb(245 194 75 / 55%); background: #5a1620; }
+html[data-site-theme="tet"] .chatbot-popup-container { background-color: rgb(36 15 19 / 96%); border-color: rgb(245 194 75 / 35%); }
+html[data-site-theme="tet"] .chatbot-popup-container > header {
+  border-bottom: 2px solid #f5c24b;
+  background:
+    url("../assets/images/tet-mai.svg") right 76px top -6px / 150px no-repeat,
+    linear-gradient(100deg, #a31826, #6f111d);
+}
+html[data-site-theme="tet"] .chatbot-popup-container > header :is(span, button) { color: #ffe3b8; }
+@keyframes tet-blink { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(.1); } }
+@keyframes tet-hop { 40% { transform: translateY(-7px) rotate(-4deg); } }
+
+/* ---------- Loader ---------- */
+.tet-loader { width: 124px; height: 134px; }
+.tet-loader-body { animation: tet-bob 1.5s ease-in-out infinite; }
+.tet-loader-coin { animation: tet-coin 1.5s ease-in-out infinite; }
+@keyframes tet-bob { 50% { transform: translateY(-4px); } }
+@keyframes tet-coin { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-46px); } }
+
+/* ---------- Hover card: a mai sprig grows from the corner ---------- */
+html[data-site-theme="tet"] .site-hover-card::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  z-index: 6;
+  width: 46%;
+  aspect-ratio: 220 / 100;
+  pointer-events: none;
+  background: url("../assets/images/tet-mai.svg") center / contain no-repeat;
+  transform-origin: 100% 15%;
+  animation: tet-sprig .6s .1s cubic-bezier(.3, 1.5, .5, 1) backwards;
+}
+@keyframes tet-sprig { from { transform: scale(.2) rotate(18deg); opacity: 0; } }
+
+/* ---------- Footer street ---------- */
+html[data-site-theme="tet"] footer.bg-bgColor4 { background: #12070a; }
+html[data-site-theme="tet"] .tet-nightscape {
+  height: clamp(170px, 21vw, 340px);
+  background: url("../assets/images/tet-street.svg") center bottom / cover no-repeat;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tet-goat-eyes, .tet-loader-body, .tet-loader-coin, .chatbot-goat-toggle:hover .tet-goat, .tet-lantern-rope, .site-hover-card::after { animation: none; }
+  .tet-goat-gift { transition: none; }
+  .tet-falling-flower, .tet-firework { display: none; }
+}

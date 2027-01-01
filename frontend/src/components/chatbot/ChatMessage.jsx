@@ -1,4 +1,6 @@
-import React from "react";
+import React, { useContext } from "react";
+import ThemeContext from "contexts/ThemeContext";
+import TetGoat from "components/common/TetGoat";
 import useDragScroll from "hooks/useDragScroll";
 import ChatMovieCard from "./ChatMovieCard";
 
@@ -10,6 +12,10 @@ export const RobotIcon = ({ className = "" }) => (
     <path d={ROBOT_PATH} />
   </svg>
 );
+
+/** The assistant's face: the season's mascot when there is one, else the robot. */
+export const BotFace = () =>
+  useContext(ThemeContext)?.currentTheme === "tet" ? <TetGoat /> : <RobotIcon className="h-full w-full fill-current drop-shadow-md" />;
 
 const LIST_ITEM = /^(?:[-*•]|(\d+)[.)])\s+(.*)$/;
 
@@ -93,8 +99,8 @@ const ChatMessage = ({ message, onNavigate }) => {
     <div className={`mb-5 flex w-full animate-[fadeIn_0.3s_ease-out] flex-col ${isUser ? "items-end" : "items-start"}`}>
       <div className={`flex w-full items-end gap-3 ${isUser ? "flex-row-reverse" : ""}`}>
         {!isUser && (
-          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border border-primaryColor/30 bg-primaryColor/15 p-1.5 text-primaryColor shadow-sm">
-            <RobotIcon className="h-full w-full fill-current drop-shadow-md" />
+          <div className="chatbot-face flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border border-primaryColor/30 bg-primaryColor/15 p-1.5 text-primaryColor shadow-sm">
+            <BotFace />
           </div>
         )}
 

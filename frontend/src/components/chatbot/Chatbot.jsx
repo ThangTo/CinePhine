@@ -3,9 +3,10 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "contexts/ThemeContext";
 import SnowmanLoader from "components/common/SnowmanLoader";
 import HalloweenCat from "components/common/HalloweenCat";
+import TetGoat from "components/common/TetGoat";
 import useChatStream from "hooks/useChatStream";
 import useDragScroll from "hooks/useDragScroll";
-import ChatMessage, { RobotIcon } from "./ChatMessage";
+import ChatMessage, { BotFace, RobotIcon } from "./ChatMessage";
 
 const EMOJI_MART_SCRIPT_URL = "https://cdn.jsdelivr.net/npm/emoji-mart@latest/dist/browser.js";
 const MAX_IMAGE_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -16,6 +17,10 @@ const SAFE_ACTION_PATH = /^\/(movie|watch)\/[\w-]+$/;
 
 const MOVIE_PAGE_CHIPS = ["Phim này nói về gì?", "Gợi ý phim tương tự", "Thêm phim này vào xem sau"];
 const DEFAULT_CHIPS = ["Chọn giúp tôi 1 phim", "Gợi ý phim hợp gu tôi", "Phim đang hot", "Phim tôi đang xem dở"];
+
+const TET_CHIPS = ["Phim Tết sum vầy", "Hài Tết cả nhà", ...DEFAULT_CHIPS];
+const TET_WELCOME =
+  "Chúc mừng năm mới! 🧧 Mình là bé Dê, trợ lý AI của CinePhine.\nMình tìm phim, gợi ý theo gu của bạn, mở phim hoặc thêm vào danh sách xem sau.\n\nĐầu xuân bạn muốn xem gì?";
 
 let emojiMartLoadPromise = null;
 
@@ -66,6 +71,7 @@ const Chatbot = () => {
   const { currentTheme } = useTheme();
   const isChristmas = currentTheme === "christmas";
   const isHalloween = currentTheme === "halloween";
+  const isTet = currentTheme === "tet";
 
   const [showChatbot, setShowChatbot] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
@@ -95,7 +101,7 @@ const Chatbot = () => {
   const movieId = pathname.match(MOVIE_PAGE)?.[2];
   // Quick replies the bot attached to its latest answer win over the static chips.
   const botSuggestions = messages[messages.length - 1]?.suggestions;
-  const chips = botSuggestions?.length ? botSuggestions : movieId ? MOVIE_PAGE_CHIPS : DEFAULT_CHIPS;
+  const chips = botSuggestions?.length ? botSuggestions : movieId ? MOVIE_PAGE_CHIPS : isTet ? TET_CHIPS : DEFAULT_CHIPS;
   const chipsDrag = useDragScroll();
   const metadata = useMemo(() => ({ page: pathname, ...(movieId ? { movieId } : {}) }), [pathname, movieId]);
 
@@ -207,7 +213,9 @@ const Chatbot = () => {
       ? "chatbot-snowman-toggle"
       : isHalloween
         ? "chatbot-cat-toggle"
-        : "bg-primaryColor";
+        : isTet
+          ? "chatbot-goat-toggle"
+          : "bg-primaryColor";
 
   return (
     <>
@@ -227,6 +235,8 @@ const Chatbot = () => {
             </span>
           ) : isHalloween ? (
             <HalloweenCat />
+          ) : isTet ? (
+            <TetGoat />
           ) : (
             <RobotIcon className="h-7 w-7 fill-gray-900 drop-shadow-md" />
           )}
@@ -255,8 +265,8 @@ const Chatbot = () => {
         <header className="relative flex shrink-0 items-center justify-between overflow-hidden border-b border-white/10 bg-primaryColor/10 px-5 py-4 pt-[calc(1rem+env(safe-area-inset-top))] sm:pt-4">
           <div className="pointer-events-none absolute -left-10 -top-10 h-32 w-32 rounded-full bg-primaryColor/20 blur-3xl" />
           <div className="relative flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full border border-primaryColor/30 bg-primaryColor/20 p-2 shadow-inner">
-              <RobotIcon className="h-full w-full fill-primaryColor drop-shadow-md" />
+            <div className="chatbot-face flex h-10 w-10 items-center justify-center rounded-full border border-primaryColor/30 bg-primaryColor/20 p-2 text-primaryColor shadow-inner">
+              <BotFace />
             </div>
             <div>
               <h2 className="m-0 flex items-center gap-2 text-base font-bold text-gray-100">CinePhine AI</h2>
@@ -288,7 +298,7 @@ const Chatbot = () => {
           className="flex flex-1 flex-col overflow-y-auto overscroll-contain bg-transparent p-5 [scrollbar-color:rgb(255_255_255/0.12)_transparent]"
         >
           {messages.map((message) => (
-            <ChatMessage key={message.id} message={message} onNavigate={closeOnMobile} />
+            <ChatMessage key={message.id} message={isTet && message.id === "welcome" ? { ...message, content: TET_WELCOME } : message} onNavigate={closeOnMobile} />
           ))}
         </div>
 

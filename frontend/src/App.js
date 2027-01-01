@@ -9,6 +9,7 @@ import LoadingState from "components/common/LoadingState";
 import { initUserInteractionListener } from "utils/userInteraction";
 import "styles/themes.css";
 import "styles/christmas.css";
+import "styles/tet.css";
 import ProtectedRoute from "./components/general/ProtectedRoute";
 import ScrollToTop from "components/common/ScrollToTop";
 

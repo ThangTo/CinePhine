@@ -16,6 +16,11 @@ const SEASON_SPARK_COLORS = {
 
 // Seasonal titles for the top 3 (label + icon override PODIUM_STYLES).
 const SEASON_PODIUM = {
+  tet: {
+    1: { label: "Trạng Nguyên", icon: "fa-crown" },
+    2: { label: "Bảng Nhãn", icon: "fa-scroll" },
+    3: { label: "Thám Hoa", icon: "fa-feather-pointed" },
+  },
   halloween: {
     1: { label: "Vua Bí Ngô", icon: "fa-hat-wizard" },
     2: { label: "Hồn Ma Lang Thang", icon: "fa-ghost" },
@@ -290,7 +295,9 @@ const UserAvatar = ({
 };
 
 const PrestigeBadges = ({ user, rank, compact = false, className = "" }) => {
+  const { currentTheme } = useTheme();
   const prestige = getUserPrestige(user, rank);
+  const season = currentTheme === "tet" ? SEASON_PODIUM.tet[rank] : null;
 
   if (!prestige.hasPrestige) {
     return null;
@@ -302,8 +309,8 @@ const PrestigeBadges = ({ user, rank, compact = false, className = "" }) => {
         <span
           className={`inline-flex items-center gap-1 rounded-full px-2 py-1 font-bold ${compact ? "text-[10px]" : "text-[11px]"} ${prestige.topRankTier.badgeClassName}`}
         >
-          <i className={`fa-solid ${prestige.topRankTier.icon}`} />
-          {prestige.topRankTier.shortTitle}
+          <i className={`fa-solid ${season?.icon || prestige.topRankTier.icon}`} />
+          {season?.label || prestige.topRankTier.shortTitle}
         </span>
       )}
       {prestige.isPremium && (
