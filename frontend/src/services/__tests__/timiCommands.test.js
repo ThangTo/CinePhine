@@ -37,13 +37,13 @@ test("run controls in sequence and stop after a failed action", async () => {
   const sequence = [];
   const describe = e => Object.assign(e.detail, {
     video: { readyState: 4, paused: true, pause: () => sequence.push("pause") },
-    context: { movie_id:"a",current_episode:1 }, adjust: { MUTE: () => sequence.push("mute") },
+    context: { movie_id:"a",current_episode:1,is_fullscreen:true }, adjust: { MUTE: () => sequence.push("mute") },
     toggleFullscreen: async () => false,
   });
   window.addEventListener("TIMI_PLAYER",describe);
   try {
     const signal = new AbortController().signal;
-    await expect(runCommand("Dừng phim rồi mở toàn màn hình và tắt tiếng", {}, jest.fn(), signal)).rejects.toThrow(/toàn màn hình/);
+    await expect(runCommand("Dừng phim rồi thoát toàn màn hình và tắt tiếng", {}, jest.fn(), signal)).rejects.toThrow(/toàn màn hình/);
     expect(sequence).toEqual(["pause"]);
     await runCommand("Dừng phim rồi tắt tiếng", {}, jest.fn(), signal);
     expect(sequence).toEqual(["pause","pause","mute"]);

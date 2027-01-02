@@ -34,6 +34,25 @@ describe("leaving fullscreen by voice", () => {
     await expect(run(true, {}, false)).rejects.toThrow(/thoát/);
   });
 
+  // Browsers only allow real fullscreen right after a click or a key press, and speech is neither.
+  test("fills the window when the browser refuses fullscreen, and leaves it again", async () => {
+    const fillWindow = jest.fn();
+    const toggleFullscreen = jest.fn(async () => false);
+    const context = { movie_id: "a", current_episode: 1 };
+    const describePlayer = e => Object.assign(e.detail, { video: {}, adjust: {}, toggleFullscreen, fillWindow, context });
+    window.addEventListener("TIMI_PLAYER", describePlayer);
+    try {
+      const { signal } = new AbortController();
+      expect(await control("FULLSCREEN", {}, signal)).toMatch(/kín cửa sổ/);
+      expect(fillWindow).toHaveBeenLastCalledWith(true);
+      Object.assign(context, { is_fullscreen: true, is_filled: true });
+      toggleFullscreen.mockClear();
+      await control("EXIT_FULLSCREEN", {}, signal);
+      expect(fillWindow).toHaveBeenLastCalledWith(false);
+      expect(toggleFullscreen).not.toHaveBeenCalled();
+    } finally { window.removeEventListener("TIMI_PLAYER", describePlayer); }
+  });
+
   test("uses the native exit for the iOS video player", async () => {
     const video = { webkitDisplayingFullscreen: true, webkitExitFullscreen: jest.fn() };
     const { toggleFullscreen } = await run(true, video);

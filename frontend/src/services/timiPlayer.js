@@ -133,10 +133,15 @@ export async function control(name, payload, signal) {
     video.currentTime = Math.max(0, Math.min(video.duration, time));
   } else if (name === "FULLSCREEN") {
     if (c.is_fullscreen) return "Phim đang ở chế độ toàn màn hình.";
-    if (!await p.toggleFullscreen()) throw Error("Trình duyệt yêu cầu bạn bấm nút toàn màn hình.");
+    if (!await p.toggleFullscreen()) {
+      // The browser wants a click or a key press for real fullscreen.
+      p.fillWindow(true);
+      return "Em mở phim kín cửa sổ rồi. Muốn ẩn cả thanh trình duyệt thì bạn bấm nút toàn màn hình nhé.";
+    }
   } else if (name === "EXIT_FULLSCREEN") {
     // iOS plays fullscreen in the native video player, which the container toggle cannot close.
     if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen();
+    else if (c.is_filled) p.fillWindow(false);
     else if (!c.is_fullscreen) return "Phim không ở chế độ toàn màn hình.";
     else if (!await p.toggleFullscreen()) throw Error("Em chưa thoát được toàn màn hình.");
   } else if (name === "SET_QUALITY") {

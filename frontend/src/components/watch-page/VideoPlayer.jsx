@@ -127,6 +127,8 @@ const VideoPlayer = ({
   const [showControls, setShowControls] = useState(true);
   const [isDraggingProgress, setIsDraggingProgress] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  // Covers the browser window; what a voice command can do without the click that real fullscreen needs.
+  const [isFilled, setIsFilled] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
   const [showQualityMenu, setShowQualityMenu] = useState(false);
@@ -371,6 +373,7 @@ const VideoPlayer = ({
 
   const exitFullscreenUiState = useCallback(() => {
     setIsFullscreen(false);
+    setIsFilled(false);
     setShowControls(true);
     setShowMoreMenu(false);
     setShowSpeedMenu(false);
@@ -2406,7 +2409,7 @@ const VideoPlayer = ({
       const variants = (episodes || []).filter(ep => (Number(ep.episode ?? ep.episodeId) || 1) === number);
       Object.assign(detail, {
         ...settingsRef.current, video, episodes, change: onEpisodeChange, play: requestNativePlayback,
-        toggleFullscreen, maxVolume: MAX_VOLUME,
+        toggleFullscreen, fillWindow: setIsFilled, maxVolume: MAX_VOLUME,
         adjust: { VOLUME_UP: onVolumeUp, VOLUME_DOWN: onVolumeDown, MAX_VOLUME: onMaxVolume,
           MUTE: onMute, UNMUTE: onUnmute },
         context: {
@@ -2414,7 +2417,7 @@ const VideoPlayer = ({
           current_episode: number, total_episodes: totalEpisodes,
           audio_type: episode?.audioType || audioType, available_audio: variants.map(ep => ep.audioType).filter(Boolean),
           is_video_playing: !!video && !video.paused && !video.ended, has_video: !!video,
-          is_buffering: isBuffering, is_fullscreen: isFullscreen,
+          is_buffering: isBuffering, is_fullscreen: isFullscreen || isFilled, is_filled: isFilled && !isFullscreen,
           current_time: Math.floor(video?.currentTime || 0), video_duration: Math.floor(video?.duration) || null,
           volume: preDuckVolumeRef.current ?? volumeRef.current, is_muted: isMutedRef.current,
         },
@@ -2429,7 +2432,7 @@ const VideoPlayer = ({
       window.removeEventListener("VOICE_CMD_RESTORE_AUDIO", onRestoreAudio);
     };
   }, [
-    movie, episode, episodes, audioType, totalEpisodes, onEpisodeChange, isBuffering, isFullscreen,
+    movie, episode, episodes, audioType, totalEpisodes, onEpisodeChange, isBuffering, isFullscreen, isFilled,
     applyLogicalVolumeToVideo, clearDuckRestoreTimeout, ensureAudioBoost,
     requestNativePlayback, restoreDuckedAudio, toggleFullscreen,
   ]);
@@ -2664,6 +2667,18 @@ const VideoPlayer = ({
   }, [exitFullscreenUiState, hasNativePlayer]);
 
   useEffect(() => {
+    if (!isFilled) return undefined;
+    const { overflow } = document.body.style;
+    const leave = (e) => e.key === "Escape" && setIsFilled(false);
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", leave);
+    return () => {
+      document.body.style.overflow = overflow;
+      document.removeEventListener("keydown", leave);
+    };
+  }, [isFilled]);
+
+  useEffect(() => {
     const handleKeyDown = (e) => {
       const video = videoRef.current;
       if (!video) return;
@@ -2726,8 +2741,12 @@ const VideoPlayer = ({
   return (
     <div
       ref={containerRef}
-      className="relative w-full bg-black rounded-lg aspect-[16/9] max-w-full touch-pan-y"
-      style={{ cursor: isFullscreen && !showControls ? "none" : "default" }}
+      className={`watch-player bg-black touch-pan-y ${
+        isFilled
+          ? "fixed inset-0 z-[1000000]"
+          : "relative w-full rounded-lg aspect-[16/9] max-w-full"
+      }`}
+      style={{ cursor: (isFullscreen || isFilled) && !showControls ? "none" : "default" }}
       onMouseMove={handleMouseMove}
       onMouseLeave={() => {
         if (isPlaying && !isBuffering) setShowControls(false);
@@ -2759,7 +2778,7 @@ const VideoPlayer = ({
             width: "100%",
             height: "100%",
             objectFit: "contain",
-            cursor: isFullscreen && !showControls ? "none" : "pointer",
+            cursor: (isFullscreen || isFilled) && !showControls ? "none" : "pointer",
             filter: blurAmount > 0 ? `blur(${blurAmount}px)` : "none",
             transition: "filter 0.3s ease-in-out",
             WebkitTouchCallout: "none",
