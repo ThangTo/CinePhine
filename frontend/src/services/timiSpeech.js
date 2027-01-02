@@ -9,6 +9,7 @@ const key = "timi_stt_engine";
 // In 16 kHz samples: a sentence ends after 700 ms of silence. Words are written down every 800 ms
 // while the user speaks, and once more 240 ms into a pause so they are ready when the sentence ends.
 const END = 11200, STEP = 12800, PAUSE = 3840, TAIL = 3200;
+const QUIET = 300; // ms without new words from the browser's own engine, which tells nothing about pauses
 const NAME_TAIL = 350; // ms, the wake model can fire just before the name ends
 const NAME_SAMPLES = 37600; // 2 s before the wake model fired plus the tail, at 16 kHz
 export const serviceFailure = code =>
@@ -20,7 +21,7 @@ export function webSpeech(Recognition, signal, preview, timeout) {
     rec.lang = "vi-VN";
     rec.interimResults = true;
     rec.continuous = false;
-    let final = "", heard = false;
+    let final = "", heard = false, quiet;
     const abort = () => finish("aborted");
     const timer = setTimeout(() => {
       try { rec.stop(); } catch { finish("aborted"); }
@@ -29,6 +30,7 @@ export function webSpeech(Recognition, signal, preview, timeout) {
     function finish(code) {
       clearTimeout(timer);
       clearTimeout(limit);
+      clearTimeout(quiet);
       signal.removeEventListener("abort", abort);
       rec.onresult = rec.onerror = rec.onend = null;
       if (code) {
@@ -41,7 +43,10 @@ export function webSpeech(Recognition, signal, preview, timeout) {
       const join = rows => rows.map(row => row[0].transcript).join(" ").trim();
       final = join(results.filter(row => row.isFinal));
       heard ||= !!join(results);
-      preview(join(results));
+      const text = join(results);
+      preview(text);
+      clearTimeout(quiet);
+      if (text) quiet = setTimeout(() => preview(text, true), QUIET);
     };
     rec.onerror = e => finish(e.error);
     rec.onend = () => finish(final.trim() ? null : heard ? "unclear" : "no-speech");
@@ -82,7 +87,8 @@ async function hear(ctx, signal, timeout, transcribe, preview, accept) {
         pending = transcribe(samples.slice(from, to)).then(text => {
           pending = null;
           words = text;
-          if (words) preview(words);
+          // The second value: the user has been silent since these words, so they may be all there is.
+          if (words) preview(words, to - lastVoice >= PAUSE);
         });
         pending.catch(e => { close(); reject(e); });
         return pending;

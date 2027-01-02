@@ -21,17 +21,17 @@ const HomePage = () => {
         <CategoryChips />
 
         {/* Continue Watching Section - Only shows when user is authenticated */}
-        <LazySection rootMargin="150px">
+        <LazySection rootMargin="150px" name="Xem tiếp của bạn">
           <ContinueWatching />
         </LazySection>
 
         {/* Top Users Leaderboard */}
-        <LazySection rootMargin="200px">
+        <LazySection rootMargin="200px" name="Top 10 người xem hàng đầu">
           <TopUsersSection />
         </LazySection>
 
         {/* AI Trending Social - TMDB + Google Trends + LLM curated */}
-        <LazySection rootMargin="200px">
+        <LazySection rootMargin="200px" name="Phim Đang Viral">
           <TrendingCarousel />
         </LazySection>
 

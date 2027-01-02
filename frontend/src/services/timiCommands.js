@@ -3,6 +3,7 @@ import http from "../lib/axios";
 import { getEpisodeNumber } from "utils/episodeSelection";
 import { control, playerSetting, playerState, waitForPlayer } from "./timiPlayer";
 import { pageCommand, placeUrl, scrollPage, turnPage } from "./timiPage";
+import { readScreen, pressSteps } from "./timiScreen";
 import replies from "./timiReplies.json";
 
 export const fold = text => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -119,8 +120,14 @@ async function execute({ action, payload = {} }, session, navigate, signal) {
     await scrollPage(payload, signal);
   } else if (name === "PAGE") {
     turnPage(payload);
+  } else if (name === "USE_PAGE") {
+    return followPlan(payload, session, navigate, signal);
+  } else if (name === "ACCOUNT") {
+    showAccount(payload, session);
+  } else if (name === "CONFIRM" && payload.kind === "BUY_EFFECT") {
+    askFirst(session, payload.question, () => buyEffect(payload.effectId, session, signal));
   } else if (name === "DRAFT" || name === "CHOOSE") {
-    session.pending = { ...payload, userId: session.userId, episode: playerState().context?.current_episode, path: window.location.href, until: Date.now() + 45000 };
+    session.pending = { ...payload, ...(name === "DRAFT" && { question: "Em đăng bình luận này nhé?" }), userId: session.userId, episode: playerState().context?.current_episode, path: window.location.href, until: Date.now() + 45000 };
   } else {
     if (session.sequence && ["SEEK", "SEEK_TO", "PLAY"].includes(name)) {
       const before = playerState().context;
@@ -130,6 +137,45 @@ async function execute({ action, payload = {} }, session, navigate, signal) {
     }
     return control(name, payload, signal);
   }
+}
+
+// Waits for the user's yes before run() does something that cannot be taken back.
+function askFirst(session, question, run) {
+  session.pending = { run, question, userId: session.userId, path: window.location.href, until: Date.now() + 45000 };
+}
+
+// The account changed on the server, so what the page shows must follow.
+function showAccount(fields, session) {
+  if (Object.keys(fields).length) session.onAccount?.(fields);
+  window.dispatchEvent(new CustomEvent("VOICE_CMD_REFRESH_DATA"));
+}
+
+async function buyEffect(effectId, session, signal) {
+  const { default: service } = await import("./cursorEffect.service");
+  checkActive(signal);
+  const { remainingCoins } = await service.purchase(effectId);
+  const { cursorEffectId } = await service.equip(effectId);
+  showAccount({ cursorEffectId, ...(remainingCoins != null && { coin: remainingCoins }) }, session);
+  return "Em đã mua và đổi con trỏ cho bạn rồi.";
+}
+
+const MAX_LOOKS = 2;
+
+// Presses what the server planned. Where the page turned out differently, the server plans again from what is there now.
+async function followPlan({ steps, look }, session, navigate, signal, agreed = false) {
+  const { text, screen, done, looks } = session.plan;
+  const result = await pressSteps(steps, screen, signal, { agreed });
+  const pressed = [...done, ...result.done];
+  if (result.ask) {
+    session.plan = { ...session.plan, done: pressed };
+    const question = result.question || "Bạn có chắc muốn bấm " + result.ask + " không?";
+    // Once a message is sent the job is over: another look could write it a second time.
+    askFirst(session, question, () => followPlan({ steps: result.rest, look: look && !result.question }, session, navigate, signal, true));
+    return question;
+  }
+  if (!result.missing && !look) return;
+  if (looks >= MAX_LOOKS) throw Error(result.missing ? "Em không thấy nút " + result.missing + " trên trang này." : "Em chưa làm xong được việc này.");
+  return askServer(text, session, navigate, signal, { done: pressed, looks: looks + 1 });
 }
 
 // Folding turns both "đúng" (right) and "dừng" (stop) into "dung", so check that word with its accents.
@@ -191,35 +237,8 @@ async function askWhichFilm(transcript, films, signal) {
 
 const declines = text => /^(?:da )?(?:khong|huy|thoi|bo qua|dung)(?: |$)/.test(text);
 
-async function confirm(transcript, session, navigate, signal) {
-  const pending = session.pending;
-  session.pending = null;
-  if (pending.path !== window.location.href || pending.until < Date.now()) return "Yêu cầu đã hết hạn.";
-  const text = fold(transcript);
-  const yes = accepts(transcript);
-  if (pending.choices) {
-    const n = selectIndex(text);
-    let choice = pending.choices[yes && pending.choices.length === 1 ? 0 : n];
-    if (!choice) {
-      const answer = choiceAnswer(transcript, pending, session);
-      if (answer.reply) return answer.reply;
-      if (answer.request) return single(answer.request, session, navigate, signal);
-      choice = answer.choice;
-    }
-    if (!choice && !declines(text)) {
-      choice = await askWhichFilm(transcript, [...pending.choices, ...(pending.more || [])], signal);
-      checkActive(signal);
-      if (!choice && isNewRequest(text)) return single(transcript, session, navigate, signal);
-    }
-    if (!choice) {
-      if (pending.asked || declines(text)) return "Đã hủy chọn phim.";
-      session.pending = { ...pending, asked: true, until: Date.now() + 30000 };
-      return pending.choices.length === 1 ? "Em chưa nghe rõ, bạn có mở phim này không?" : "Em chưa nghe rõ, bạn chọn phim thứ mấy?";
-    }
-    await execute(cmd("NAVIGATE_TO_WATCH", choice), session, navigate, signal);
-    return "Đã mở phim.";
-  }
-  if (!yes || !session.userId || !pending.content) return "Đã hủy bình luận.";
+async function postComment(pending, session, signal) {
+  if (!session.userId || !pending.content) return "Đã hủy bình luận.";
   const { default: service } = await import("./movie.service");
   checkActive(signal);
   const c = playerState().context;
@@ -228,6 +247,54 @@ async function confirm(transcript, session, navigate, signal) {
   await service.postComment(pending.movieId, { content: pending.content, episodeId: c.current_episode });
   window.dispatchEvent(new CustomEvent("VOICE_CMD_REFRESH_DATA"));
   return "Đã đăng bình luận.";
+}
+
+// A bare yes or no is settled here at once. People agree and refuse in countless other ways, so the LLM reads those.
+// It only says which of the two it is: what gets done was fixed when Timi asked.
+const refuses = text => /^(?:da )?(?:khong|thoi|huy|bo qua|dung)(?: (?:a|em|di|nhe|nha|dau|can|roi))*$/.test(text);
+
+async function answerQuestion(transcript, pending, session, navigate, signal) {
+  const settle = async answer => {
+    if (answer === "UNCLEAR" && !pending.asked) {
+      session.pending = { ...pending, asked: true, until: Date.now() + 45000 };
+      return "Em chưa nghe rõ. " + pending.question;
+    }
+    if (answer !== "YES" || pending.userId !== session.userId) return pending.content ? "Đã hủy bình luận." : "Dạ, em không làm nữa.";
+    return (await (pending.run ? pending.run() : postComment(pending, session, signal))) || "Dạ được ạ!";
+  };
+  if (accepts(transcript)) return settle("YES");
+  if (refuses(fold(transcript))) return settle("NO");
+  if (quickCommand(transcript)) return single(transcript, session, navigate, signal);
+  return askServer(transcript, session, navigate, signal, { question: pending.question, settle });
+}
+
+async function confirm(transcript, session, navigate, signal) {
+  const pending = session.pending;
+  session.pending = null;
+  if (pending.path !== window.location.href || pending.until < Date.now()) return "Yêu cầu đã hết hạn.";
+  const text = fold(transcript);
+  const yes = accepts(transcript);
+  if (!pending.choices) return answerQuestion(transcript, pending, session, navigate, signal);
+  const n = selectIndex(text);
+  let choice = pending.choices[yes && pending.choices.length === 1 ? 0 : n];
+  if (!choice) {
+    const answer = choiceAnswer(transcript, pending, session);
+    if (answer.reply) return answer.reply;
+    if (answer.request) return single(answer.request, session, navigate, signal);
+    choice = answer.choice;
+  }
+  if (!choice && !declines(text)) {
+    choice = await askWhichFilm(transcript, [...pending.choices, ...(pending.more || [])], signal);
+    checkActive(signal);
+    if (!choice && isNewRequest(text)) return single(transcript, session, navigate, signal);
+  }
+  if (!choice) {
+    if (pending.asked || declines(text)) return "Đã hủy chọn phim.";
+    session.pending = { ...pending, asked: true, until: Date.now() + 30000 };
+    return pending.choices.length === 1 ? "Em chưa nghe rõ, bạn có mở phim này không?" : "Em chưa nghe rõ, bạn chọn phim thứ mấy?";
+  }
+  await execute(cmd("NAVIGATE_TO_WATCH", choice), session, navigate, signal);
+  return "Đã mở phim.";
 }
 
 export function selectIndex(text) {
@@ -265,11 +332,8 @@ async function single(text, session, navigate, signal) {
     return "Đã mở phim.";
   }
   const comment = isComment(normalized);
-  const context = {
-    current_path: window.location.pathname, ...playerState().context, recent_ids: session.recent,
-    chat_followup: session.chat && session.followUp, shown_ids: session.shown,
-  };
-  const question = !comment && statusReply(normalized, context.movie_id && context);
+  const { context } = playerState();
+  const question = !comment && statusReply(normalized, context?.movie_id && context);
   if (question) return question;
   if (normalized === "xem phim" || normalized === "mo phim") {
     session.askTitle = true;
@@ -277,25 +341,99 @@ async function single(text, session, navigate, signal) {
   }
   const quick = quickCommand(text);
   if (quick) return (await execute(quick, session, navigate, signal)) || "Dạ được ạ!";
-  const path = window.location.href;
-  let seen = 0;
-  // A slow answer arrives in lines: a word to wait, its first sentence, and last the whole result.
+  return askServer(text, session, navigate, signal);
+}
+
+// Sends a sentence, and keeps the lines of its answer until somebody wants to hear them.
+// A slow answer arrives in lines: a word to wait, its first sentence, and last the whole result.
+function send(text, session, signal, { early = false, done, question } = {}) {
+  const screen = readScreen();
+  const request = { text, screen, path: window.location.href, lines: [] };
   const onDownloadProgress = ({ event }) => {
-    const lines = String(event?.target?.responseText || "").split("\n").slice(0, -1);
+    request.lines = String(event?.target?.responseText || "").split("\n").slice(0, -1);
+    request.onLines?.();
+  };
+  request.answer = http.post("/ai/command", {
+    transcript: text, history: session.history, stream: true,
+    context: { ...pageContext(session), screen: screen?.sent, ...(done?.length && { done }), ...(question && { question }), ...(early && { early }) },
+  }, { signal, timeout: 30000, meta: { requiresAuth: true }, onDownloadProgress })
+    .then(({ data }) => (typeof data === "string" ? JSON.parse(data.split("\n").pop()) : data));
+  return request;
+}
+
+const pageContext = session => ({
+  current_path: window.location.pathname, ...playerState().context, recent_ids: session.recent,
+  chat_followup: session.chat && session.followUp, shown_ids: session.shown,
+});
+
+const sameWords = (a, b) => [a, b].map(text => text.normalize("NFC").toLowerCase().replace(/[.,!?]+/g, " ").replace(/\s+/g, " ").trim())
+  .every((text, i, all) => text === all[0]);
+const MAX_EARLY = 2; // requests per sentence
+
+export function dropEarly(session) {
+  session.early?.cancel();
+  session.early = null;
+  session.earlyCount = 0;
+}
+
+/** The user has paused, so this may be the whole sentence: ask now, act on it only once it surely is. */
+export function startEarly(text, session, signal) {
+  if (session.early && sameWords(session.early.text, text)) return;
+  session.early?.cancel();
+  session.early = null;
+  const normalized = fold(text);
+  if (session.pending || session.askTitle || !normalized.includes(" ") || (session.earlyCount || 0) >= MAX_EARLY || isComment(normalized) ||
+    isGoodbye(text) || negative(text) || splitCommands(text).length !== 1 || takeOffer(text, session) || selectIndex(normalized) >= 0 ||
+    quickCommand(text) || /^(?:xem|mo) phim$/.test(normalized) || statusReply(normalized, playerState().context)) return;
+  session.earlyCount = (session.earlyCount || 0) + 1;
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  signal.addEventListener("abort", cancel, { once: true });
+  const request = send(text, session, controller.signal, { early: true });
+  // Nobody may be waiting for it yet, or ever.
+  request.answer = request.answer.catch(() => null).finally(() => signal.removeEventListener("abort", cancel));
+  session.early = Object.assign(request, { cancel });
+}
+
+// The request sent ahead for these very words, if the page is still the same one.
+function takeEarly(text, session) {
+  const { early } = session;
+  const fits = early && sameWords(early.text, text) && early.path === window.location.href;
+  if (fits) session.early = null;
+  dropEarly(session);
+  return fits ? early : null;
+}
+
+async function askServer(text, session, navigate, signal, { done = [], looks = 0, question, settle } = {}) {
+  let request = (!done.length && takeEarly(text, session)) || send(text, session, signal, { done, question });
+  const { path } = request;
+  let seen = 0;
+  const hear = from => () => {
     if (signal.aborted || session.sequence || window.location.href !== path) return;
-    for (const line of lines.slice(seen)) {
+    for (const line of from.lines.slice(seen)) {
       const { wait, say } = JSON.parse(line);
       if (wait) session.onWait?.(wait);
       if (say) session.onSay?.(say);
     }
-    seen = lines.length;
+    seen = from.lines.length;
   };
-  const response = await http.post("/ai/command", {
-    transcript: text, context, history: session.history, stream: true,
-  }, { signal, timeout: 30000, meta: { requiresAuth: true }, onDownloadProgress });
-  const data = typeof response.data === "string" ? JSON.parse(response.data.split("\n").pop()) : response.data;
+  const listenTo = from => {
+    from.onLines = hear(from);
+    from.onLines();
+    return from.answer;
+  };
+  let data = await listenTo(request);
+  checkActive(signal);
+  // It failed, or the server would have had to change something before the sentence was sure.
+  if (!data || data.again) {
+    seen = 0;
+    request = send(text, session, signal, { done, question });
+    data = await listenTo(request);
+  }
+  session.plan = { text, screen: request.screen, done, looks };
   checkActive(signal);
   if (window.location.href !== path) throw Error("Đã đổi trang, em hủy lệnh vừa rồi.");
+  if (data.answer && settle) return settle(data.answer);
   session.preferredAudio = data.preferredAudio || session.preferredAudio;
   session.chat = !!data.chat;
   if (data.movies?.length) {
@@ -341,7 +479,7 @@ export const isDone = reply => done.has(reply) || /^Đã chuyển sang tập \d+
 
 export async function runCommand(text, session, navigate, signal) {
   const normalized = fold(text);
-  if (session.pending) return confirm(negative(text) ? "hủy" : text, session, navigate, signal);
+  if (session.pending) return confirm(session.pending.choices && negative(text) ? "hủy" : text, session, navigate, signal);
   if (isGoodbye(text)) {
     session.chat = false;
     return "Dạ, em dừng ở đây.";

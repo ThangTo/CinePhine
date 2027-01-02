@@ -13,6 +13,7 @@ export const useSectionVisible = () => useContext(SectionVisibleContext);
  * @param {React.ReactNode} children - Content to render when in viewport
  * @param {React.ReactNode} fallback - Shown while still off screen (default: empty, so nothing animates unseen)
  * @param {string} rootMargin - IntersectionObserver rootMargin (default: '200px')
+ * @param {string} name - What the section is called, for Timi to find it before it is shown
  * @param {number} minHeight - Minimum height to prevent layout shift (default: '200px')
  */
 const LazySection = ({
@@ -20,6 +21,7 @@ const LazySection = ({
   fallback = null,
   rootMargin = "200px",
   minHeight = "200px",
+  name = children?.props?.title || "",
 }) => {
   const [ref, isIntersecting] = useIntersectionObserver({
     rootMargin,
@@ -31,7 +33,7 @@ const LazySection = ({
   const isShown = isIntersecting || isPreloaded;
 
   return (
-    <div ref={ref} data-lazy={isShown ? undefined : ""} style={{ minHeight: isShown ? "auto" : minHeight }}>
+    <div ref={ref} data-lazy={isShown ? undefined : name} style={{ minHeight: isShown ? "auto" : minHeight }}>
       {isShown ? (
         <SectionVisibleContext.Provider value={isIntersecting}>{children}</SectionVisibleContext.Provider>
       ) : (

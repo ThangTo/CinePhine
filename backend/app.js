@@ -150,7 +150,7 @@ const chatLimiter = createRateLimiter(
 // Voice commands may call the LLM and speech may call ElevenLabs, so both cost money.
 const timiLimiter = createRateLimiter(
   60 * 1000,
-  process.env.RATE_LIMIT_MAX_TIMI || 10,
+  process.env.RATE_LIMIT_MAX_TIMI || 20,
   'Bạn gọi Timi quá nhanh, vui lòng thử lại sau ít phút.',
 );
 

@@ -3,6 +3,7 @@ const Movie = require('../../models/movie.model');
 const UserFavorite = require('../../models/user_favorite.model');
 const movieService = require('../movie.service');
 const { findTitle } = require('./titles');
+const { onlyWhenSaid } = require('./early');
 const { normalizeVoiceText, getVoiceTokens, interactionIntent, buildDeterministicVoiceToolCalls } = require('./quickCommands');
 
 const TOOLS = [
@@ -230,6 +231,7 @@ async function executeToolCalls(toolCalls, user, context) {
           break;
         }
         
+        if (args.action !== 'COMMENT') onlyWhenSaid(context);
         // Fix: route là /watch/:id (ObjectId), không phải /watching/:slug
         let movieId = null;
         const matchId = String(context.current_path || '').match(/\/watch\/([a-fA-F0-9]{24})/);

@@ -34,6 +34,7 @@ const GoogleAuthHandler = lazy(() => import("pages/GoogleAuthHandler"));
 const GoogleAuthHandlerWrapper = lazy(() => import("components/common/GoogleAuthHandlerWrapper"));
 const CursorEffects = lazy(() => import("components/common/CursorEffects"));
 const VoiceIndicator = lazy(() => import("components/common/VoiceIndicator"));
+const TimiPointer = lazy(() => import("components/common/TimiPointer"));
 const TimiOnboarding = lazy(() => import("components/common/TimiOnboarding"));
 
 function RouteLoading() {
@@ -58,6 +59,7 @@ function VoiceWidgets() {
   return (
     <Suspense fallback={null}>
       {isEnabled && <VoiceIndicator />}
+      {isEnabled && <TimiPointer />}
       {showOnboarding && <TimiOnboarding />}
     </Suspense>
   );

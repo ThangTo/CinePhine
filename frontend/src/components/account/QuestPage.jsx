@@ -61,6 +61,8 @@ const QuestPage = ({ onCoinUpdate }) => {
 
   useEffect(() => {
     fetchQuests();
+    window.addEventListener("VOICE_CMD_REFRESH_DATA", fetchQuests);
+    return () => window.removeEventListener("VOICE_CMD_REFRESH_DATA", fetchQuests);
   }, [fetchQuests]);
 
   const handleClaim = async (questId) => {

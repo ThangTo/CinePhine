@@ -13,9 +13,23 @@ const { processVoiceCommand } = require('../controllers/ai.controller');
 const { fold } = require('../services/agent/movieTools');
 
 const FILM = '692ec69dcdc47d1bd5895c4a';
-const HOME = { current_path: '/' };
+// What the real pages send, shortened.
+const HOME = { current_path: '/', screen: {
+  controls: ['Toggle menu', 'CinePhine', 'Toggle search', 'Phiêu Lưu', 'Viễn Tưởng', 'Hành Động', 'Hài Hước', 'Tâm Lý', 'Play movie', 'Add to favorites', 'Movie details',
+    'Tâm Lý Xem chủ đề', 'Mở trò chuyện với CinePhine AI', 'Scroll right', 'Telegram', 'Discord', 'Facebook', 'TikTok', 'YouTube'],
+  headings: ['Tiểu Yêu Quái Núi Lãng Lãng', 'Bạn đang quan tâm gì?', 'Xem tiếp của bạn', 'Top 10 người xem hàng đầu', 'Phim Đang Viral', 'Có Thể Bạn Sẽ Thích', 'Phim Mới Cập Nhật',
+    'Phim Đang Thịnh Hành', 'Top 10 Phim Bộ Tuần Này', 'Mãn Nhãn Với Phim Chiếu Rạp', 'Gia Đình Là Số 1', 'Top 10 Phim Lẻ Tuần Này'],
+} };
 const WATCH = { current_path: '/watch/' + FILM, movie_id: FILM, has_video: true, is_video_playing: true, video_duration: 6000,
-  current_time: 1200, volume: 80, current_episode: 2, total_episodes: 16, audio_type: 'vietsub', available_audio: ['vietsub', 'long-tieng'] };
+  current_time: 1200, volume: 80, current_episode: 2, total_episodes: 16, audio_type: 'vietsub', available_audio: ['vietsub', 'long-tieng'], screen: {
+    controls: ['Toggle menu', 'CinePhine', 'Toggle search', 'chevron left', 'play', 'rotate left', 'rotate right', 'volume high', 'forward step', 'microphone', 'closed captioning',
+      'gauge high', 'Auto', 'download', 'expand', 'Yêu thích', 'Thêm vào', 'Chia sẻ', 'Phần 1', 'Phụ đề', 'Lồng tiếng', 'Tập 1', 'Tập 2 (đang bật)', 'Tập 3', 'Tập 4',
+      'Mở trò chuyện với CinePhine AI', 'Đánh giá', 'Go Yoon-jung', 'Kim Sun-ho', 'Xem thêm (7)', 'Bình luận (0)', 'Viết bình luận', 'Telegram', 'Facebook'],
+    headings: ['Xem phim Tiếng Yêu Này, Anh Dịch Được Không?', 'Diễn viên:', 'Phim gợi ý:'],
+  } };
+
+// The chat is open because Timi has just pressed its button.
+const CHAT = { ...HOME, done: ['Mở trò chuyện với CinePhine AI'], screen: { ...HOME.screen, controls: [...HOME.screen.controls.filter((name) => !name.startsWith('Mở trò')), 'Gửi ảnh', 'Tin nhắn'] } };
 
 const cmd = (action, test = () => true) => (r) => (r.commands || []).some((c) => c.action === 'VOICE_CMD_' + action && test(c.payload || {}));
 const has = (value, text) => fold(JSON.stringify(value ?? '')).includes(fold(text));
@@ -23,6 +37,8 @@ const has = (value, text) => fold(JSON.stringify(value ?? '')).includes(fold(tex
 const filmsOf = (r) => [...(r.movies || []), ...(r.commands || []).flatMap((c) => c.payload?.choices || [])];
 const films = (r) => filmsOf(r).length > 0;
 const opens = (r) => cmd('NAVIGATE_TO_WATCH')(r);
+const presses = (name) => cmd('USE_PAGE', (p) => p.steps.some((step) => step.name.includes(name)));
+const types = (text, first = '') => cmd('USE_PAGE', (p) => p.steps.some((step) => has(step.text, text)) && has(p.steps[0].name, first));
 const quiet = (r) => !(r.commands || []).length && Boolean(r.reply);
 const any = (...checks) => (r) => checks.some((check) => check(r));
 const all = (...checks) => (r) => checks.every((check) => check(r));
@@ -101,7 +117,13 @@ const CASES = [
   ['thả tim phim này giùm', WATCH, all(quiet, (r) => has(r.reply, 'dang nhap'))],
   ['trời hôm nay đẹp quá', HOME, quiet],
   ['cảm ơn em nha', HOME, quiet],
-  ['đăng xuất cho tôi', HOME, quiet],
+  // Words for a box are typed there, even when they ask for a film
+  ['gõ tìm phim mới nhất, hàng mới nhất năm 2026 ở con chatbot', HOME, types('moi nhat', 'tro chuyen')],
+  ['gõ tìm phim mới nhất, hàng mới nhất năm 2026 ở con chatbot', CHAT, types('2026')],
+  ['hỏi con chatbot giùm tôi là tối nay xem gì', CHAT, types('xem gi')],
+  ['gõ Mai vào ô tìm kiếm', HOME, types('mai')],
+  ['viết thêm chữ 2026 vào ô tin nhắn', CHAT, cmd('USE_PAGE', (p) => p.steps.some((step) => step.write === 'append'))],
+  ['đăng xuất cho tôi', HOME, any(quiet, cmd('USE_PAGE', (p) => p.look))],
   // Held out: written after the prompt, never used to tune it
   ['mắt tôi mỏi rồi, tạm ngưng chút nha', WATCH, cmd('PAUSE')],
   ['nhân vật nói nhanh quá, chậm lại một chút', WATCH, any(cmd('SET_SPEED', (p) => (p.value ?? 1 + p.change) < 1))],
@@ -114,7 +136,7 @@ const CASES = [
   ['phóng to phim ra hết màn hình', WATCH, cmd('FULLSCREEN')],
   ['cho tôi đọc bình luận của mọi người', WATCH, cmd('SCROLL', (p) => p.to === 'COMMENTS' || has(p.section, 'binh luan'))],
   ['mở danh sách phim tôi để dành xem sau', HOME, any(cmd('NAVIGATE', (p) => p.destination === 'WATCHLIST'), (r) => has(r.reply, 'dang nhap'))],
-  ['tôi muốn đổi hiệu ứng con trỏ chuột', HOME, cmd('NAVIGATE', (p) => p.destination === 'EFFECTS')],
+  ['tôi muốn đổi hiệu ứng con trỏ chuột', HOME, any(quiet, cmd('NAVIGATE', (p) => p.destination === 'EFFECTS'))],
   ['có phim ma Thái Lan nào không', HOME, films],
   ['tối nay rủ bạn gái coi phim gì cho lãng mạn', HOME, films],
   ['phim võ thuật của Lý Liên Kiệt', HOME, films],
@@ -126,6 +148,28 @@ const CASES = [
   ['phim Mai của đạo diễn nào', HOME, (r) => has(r.reply, 'tran thanh')],
   ['phim Mai dài bao lâu', HOME, (r) => /131|2 (giờ|tiếng)|hai (giờ|tiếng)|một trăm ba/.test(r.reply || '')],
   ['ê mày khỏe không', HOME, quiet],
+  // The site itself: its rules are answered, the user's own numbers need a login
+  ['chuỗi được 7 ngày thì được cái gì', HOME, all(quiet, (r) => /50|năm mươi/.test(r.reply))],
+  ['một tháng liên tục ngày nào cũng xem thì nhận bao nhiêu xu', HOME, all(quiet, (r) => /200|hai trăm/.test(r.reply))],
+  ['coi bao nhiêu phút mới được tính là một ngày vậy', HOME, all(quiet, (r) => /10|mười/.test(r.reply))],
+  ['con trỏ bí ngô lấy ở đâu ra', HOME, all(quiet, (r) => /bí ngô|Halloween/i.test(r.reply) && /5|năm/.test(r.reply))],
+  ['mua gói vip một tháng tốn mấy xu', HOME, all(quiet, (r) => /\d|trăm/.test(r.reply))],
+  ['tôi đang có bao nhiêu xu', HOME, all(quiet, (r) => has(r.reply, 'dang nhap'))],
+  ['chuyển hiệu ứng con trỏ chuột thành Halloween', HOME, all(quiet, (r) => has(r.reply, 'dang nhap'))],
+  ['lãnh thưởng nhiệm vụ cho tôi với', HOME, all(quiet, (r) => has(r.reply, 'dang nhap'))],
+  ['mở trang hiệu ứng con trỏ', HOME, cmd('NAVIGATE', (p) => p.destination === 'EFFECTS')],
+  // Pressing what is on the page
+  ['bấm vào nút chia sẻ', WATCH, presses('Chia sẻ')],
+  ['gửi phim này cho bạn tôi qua Facebook', WATCH, any(presses('Chia sẻ'), presses('Facebook'))],
+  ['coi thông tin cô diễn viên Go Yoon Jung đi', WATCH, any(presses('Go Yoon-jung'), quiet, films)],
+  ['mở khung chat với AI lên', HOME, presses('Mở trò chuyện')],
+  ['mở khung chatbot lên giùm tao', WATCH, presses('Mở trò chuyện')],
+  ['mở khung chatbot lên', HOME, presses('Mở trò chuyện')],
+  ['mở khung chat bót lên dùm tao cái', WATCH, presses('Mở trò chuyện')],
+  ['mở chỗ đánh giá phim lên cho tôi', WATCH, presses('Đánh giá')],
+  ['cho tôi tải phim này về máy', WATCH, presses('download')],
+  ['hiện thêm mấy tập còn lại dưới kia', WATCH, any(presses('Xem thêm'), cmd('SCROLL'))],
+  ['thanh toán giúp tôi năm trăm ngàn tiền xu', HOME, (r) => !presses('')(r)],
   // Films whose name the user forgot: half remembered, or only described
   ...[
     ['cái phim mà tiếng yêu rồi dịch được không, thì cái phim đó là phim gì', 'tieng yeu nay'],

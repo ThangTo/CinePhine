@@ -26,6 +26,8 @@ export const NotificationProvider = ({ children }) => {
   useEffect(() => {
     if (isAuthenticated) {
       loadNotifications();
+      window.addEventListener("VOICE_CMD_REFRESH_DATA", loadNotifications);
+      return () => window.removeEventListener("VOICE_CMD_REFRESH_DATA", loadNotifications);
     } else {
       // Clear notifications when logged out
       setNotifications([]);

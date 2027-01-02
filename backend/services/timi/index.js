@@ -4,6 +4,9 @@ const userService = require('../user.service');
 const movieService = require('../movie.service');
 const { fold, toMovieCard } = require('../agent/movieTools');
 const { executeTool } = require('../agent/tools');
+const { readAnswer } = require('./answer');
+const { onlyWhenSaid } = require('./early');
+const { readScreen } = require('./screen');
 const { normalizeVoiceText, getVoiceTokens, isRefusal, interactionIntent, buildSeekToolCall } = require('./quickCommands');
 const { executeDeterministicVoiceFallback } = require('./controlTools');
 const { runTimiAgent } = require('./agent');
@@ -75,11 +78,12 @@ function describesFilms(text, normalized, context) {
 }
 
 // Requests that need the database but no LLM. Null when the sentence is none of them.
-async function shortcut(text, user) {
+async function shortcut(text, user, context) {
   const normalized = fold(text).replace(/[.,!?]+$/g, '');
   const preference = normalized.match(/^(?:(?:anh|em|toi|minh) )?(?:thich|uu tien|nho|ghi nho|hay nho|tu nay|luon)(?: .*?)? (long tieng|thuyet minh|vietsub|phu de)(?: hon| nhe)?$/);
   if (preference && !/\b(?:khong|dung|bo)\b/.test(normalized)) {
     if (!user?.id) return voiceReply('Bạn đăng nhập để em ghi nhớ sở thích nhé.');
+    onlyWhenSaid(context);
     const label = { 'long-tieng': 'lồng tiếng', 'thuyet-minh': 'thuyết minh', vietsub: 'Vietsub' }[voices[preference[1]]];
     const out = await executeTool('update_memory', { action: 'add', note: preferencePrefix + label }, { userId: user.id });
     return { ...voiceReply(out.result.ok ? 'Em sẽ ưu tiên bản ' + label + '.' : 'Em chưa lưu được sở thích.'),
@@ -104,11 +108,12 @@ const PICK_TOOL = [{ type: 'function', function: {
 async function pickFromList(text, choices, ask = complete) {
   const titles = choices.slice(0, 12).map((c) => c?.title);
   if (!titles.length || !titles.every((title) => title && typeof title === 'string')) return null;
+  const names = titles.map((title, i) => (i + 1) + '. ' + title.slice(0, 120));
   const result = await ask({
     scope: 'TIMI',
     messages: [
       { role: 'system', content: 'Trợ lý vừa đọc danh sách phim sau, số ở cuối tên là năm:\n'
-        + titles.map((title, i) => (i + 1) + '. ' + title.slice(0, 120)).join('\n')
+        + names.join('\n')
         + '\nCâu của người dùng đến từ micro nên có thể sai chính tả, và năm có thể đọc bằng chữ. Nếu câu đó chỉ đúng một phim trong danh sách '
         + '(theo năm, một phần tên, cũ nhất, mới nhất, vị trí...) thì gọi choose_film. Nếu không rõ hoặc họ muốn phim khác thì KHÔNG gọi tool.' },
       { role: 'user', content: text },
@@ -124,10 +129,27 @@ async function pickFromList(text, choices, ask = complete) {
   } catch { return null; }
 }
 
+// "Mở khung chat lên", "mở chỗ đánh giá phim": no film clearly has that name, so it may be something on the page, which the agent can see.
+function mayMeanPage(text, { action, payload } = {}, context) {
+  const screen = readScreen(context);
+  if (!screen) return false;
+  const saidFilm = /\b(?:phim|bo|tim|tap)\b/.test(text);
+  if (payload?.destination === 'SEARCH') return !saidFilm;
+  if (action !== 'VOICE_CMD_CHOOSE') return false;
+  const wanted = fold(payload.query || '');
+  const isNamed = payload.choices.some(({ title }) => wanted && fold(title).includes(wanted));
+  return (!saidFilm && !isNamed) || screen.controls.some((name) => name.includes(' ') && (' ' + text + ' ').includes(' ' + fold(name) + ' '));
+}
+
 async function handleSentence({ transcript, context, history, user, onSentence, onWait }) {
   // "Tìm giúp tôi phim X" is the same request as "Tìm phim X".
   transcript = transcript.trim().replace(/((?:^|\s)tìm(?: kiếm)?) (?:giúp|cho) (?:tôi|mình|em|anh) (?=(?:bộ )?phim )/iu, '$1 ');
   context._transcript = transcript;
+  // An answer to what Timi asked. Anything else the user wants instead goes on as a sentence of its own.
+  if (typeof context.question === 'string' && context.question) {
+    const answer = await readAnswer(transcript, context.question);
+    if (answer !== 'OTHER') return { success: true, commands: [], answer };
+  }
   const normalized = normalizeVoiceText(transcript);
   const tokens = getVoiceTokens(transcript);
   const interaction = interactionIntent(tokens);
@@ -144,7 +166,7 @@ async function handleSentence({ transcript, context, history, user, onSentence, 
   const respond = (data) => ({ preferredAudio: preferredAudio(user), ...data });
   const savesFilm = /^(?:(?:hay|giup|cho|toi|minh|em|anh|muon) )*(?:them|luu|bo|xoa|go|dua|cho)\b.*\byeu thich\b/.test(normalized);
   if (!interaction && !savesFilm) {
-    const answer = await shortcut(transcript, user);
+    const answer = await shortcut(transcript, user, context);
     if (answer) return respond(answer);
   }
   const simple = /^(?:(?:hey )?timi (?:oi )?)?(?:hay )?(?:mo|xem|tim|bat|dung|tua|chuyen|doi|cuon|tat|thoat|tang|giam|ve|phat|tap|thich|binh luan)\b/.test(normalized.replace(/^(?:(?:toi|minh|em|anh) )?muon /, ''))
@@ -153,7 +175,8 @@ async function handleSentence({ transcript, context, history, user, onSentence, 
   const described = !interaction && describesFilms(transcript, normalized, context);
   if ((simple && !described) || interaction) {
     const matched = await executeDeterministicVoiceFallback(transcript, user, context);
-    if (matched) return respond({ success: true, commands: matched.commands, reply: matched.directReply || 'Dạ được ạ!' });
+    const unsure = mayMeanPage(normalized, matched?.commands?.[0], context);
+    if (matched && !unsure) return respond({ success: true, commands: matched.commands, reply: matched.directReply || 'Dạ được ạ!' });
   }
 
   if (tokens.normalizedTokens[0] === 'tua' && !buildSeekToolCall(tokens.normalizedTokens)) {
@@ -163,4 +186,4 @@ async function handleSentence({ transcript, context, history, user, onSentence, 
   return respond(await runTimiAgent({ transcript, context, history: safeHistory, user, onSentence, onWait }));
 }
 
-module.exports = { handleSentence, pickFromList, shortcut, preferredAudio };
+module.exports = { handleSentence, mayMeanPage, pickFromList, shortcut, preferredAudio };

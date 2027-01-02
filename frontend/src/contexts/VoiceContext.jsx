@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useRef, useCallb
 import useAuth from "hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { inTurn } from "services/timiAudio";
-import { isDone, runCommand } from "services/timiCommands";
+import { dropEarly, isDone, runCommand, startEarly } from "services/timiCommands";
 import { isFilmAudible } from "services/timiPlayer";
 import { checkActive, createSpeech } from "services/timiSpeech";
 import { converse } from "services/timiTurn";
@@ -36,7 +36,7 @@ export const VoiceProvider = ({ children }) => {
   const [setupProgress, setSetupProgress] = useState(null);
   const audio = useRef(null);
   const player = useRef(null);
-  const { user } = useAuth();
+  const { user, updateUser } = useAuth();
   const userId = user?.id || user?._id;
 
   const unlock = useCallback(() => {
@@ -99,12 +99,14 @@ export const VoiceProvider = ({ children }) => {
   const navigate = useNavigate();
   const route = useRef(navigate);
   useEffect(() => { route.current = navigate; }, [navigate]);
+  const showAccount = useRef(null);
+  useEffect(() => { showAccount.current = fields => updateUser({ ...user, ...fields }); }, [user, updateUser]);
 
   useEffect(() => {
     if (!isEnabled) return;
     const controller = new AbortController();
     const { signal } = controller;
-    const session = { history: [], userId };
+    const session = { history: [], userId, onAccount: fields => showAccount.current(fields) };
     let rec, engine, busy = false, started = false, warmed = false, clearError;
 
     function report(err) {
@@ -137,7 +139,11 @@ export const VoiceProvider = ({ children }) => {
       setLastTranscript("");
       setIsListeningCommand(true);
       // Film dialogue must not show up as the user's words.
-      const preview = text => { if (!accept || accept(text)) setLastTranscript(text); };
+      const preview = (text, paused) => {
+        if (accept && !accept(text)) return;
+        setLastTranscript(text);
+        if (paused) startEarly(text, session, signal);
+      };
       const text = await engine.listen(preview, timeout, async () => {
         window.dispatchEvent(new CustomEvent("VOICE_CMD_DUCK_AUDIO"));
         await cue();
@@ -228,6 +234,7 @@ export const VoiceProvider = ({ children }) => {
       } catch (e) {
         report(e);
       } finally {
+        dropEarly(session);
         if (!signal.aborted) {
           window.dispatchEvent(new CustomEvent("VOICE_CMD_RESTORE_AUDIO"));
           setIsListeningCommand(false);

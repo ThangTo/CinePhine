@@ -19,7 +19,7 @@ function script(...turns) {
 }
 const run = (ask, { transcript = 'câu nói', films = KOREAN, context = {}, user = null, tool, ...rest } = {}) => runTimiAgent({
   transcript, context: { has_video: true, ...context }, history: [], user, ask,
-  filmTool: tool || (async () => ({ result: { count: films.length }, movies: films })), loadProfile: async () => null, ...rest,
+  sharedTool: tool || (async () => ({ result: { count: films.length }, movies: films })), loadProfile: async () => null, loadKnowledge: async () => '', ...rest,
 });
 
 test('a list of films is read out after one LLM call', async () => {
@@ -101,8 +101,8 @@ test('the first sentence of a long answer is handed over while the rest is still
   const { ask, asked } = script([call('get_movie_details', { title: 'Phim A' })]);
   const events = [];
   const out = await runTimiAgent({
-    transcript: 'phim A nói về gì', context: {}, history: [], user: null, ask, loadProfile: async () => null,
-    filmTool: async () => ({ result: { description: 'x' }, movies: [KOREAN[0]] }),
+    transcript: 'phim A nói về gì', context: {}, history: [], user: null, ask, loadProfile: async () => null, loadKnowledge: async () => '',
+    sharedTool: async () => ({ result: { description: 'x' }, movies: [KOREAN[0]] }),
     onSentence: (text) => events.push(text),
     write: async ({ tools, onToken }) => {
       assert.equal(tools, undefined);
@@ -143,8 +143,8 @@ test('details of a film with another name leave the LLM one more try', async () 
 test('the user hears that Timi is searching only when the answer needs another turn of the LLM', async () => {
   const waits = async (turns, films = KOREAN) => {
     const said = [];
-    await runTimiAgent({ transcript: 'x', context: {}, history: [], user: null, ask: script(...turns).ask, loadProfile: async () => null,
-      filmTool: async () => ({ result: {}, movies: films }), onWait: (text) => said.push(text) });
+    await runTimiAgent({ transcript: 'x', context: {}, history: [], user: null, ask: script(...turns).ask, loadProfile: async () => null, loadKnowledge: async () => '',
+      sharedTool: async () => ({ result: {}, movies: films }), onWait: (text) => said.push(text) });
     return said;
   };
   assert.deepEqual(await waits([[call('search_movies', { genre: 'hài', next: 'list' })]]), []);
@@ -262,4 +262,86 @@ test('an answer that breaks off or runs too long ends with a whole sentence', as
   const sentence = 'Phim này kể một câu chuyện rất dài về hai người.';
   const long = await answer(async () => ({ content: Array(12).fill(sentence).join(' ') }));
   assert.equal(long.reply, Array(8).fill(sentence).join(' '));
+});
+
+const SCREEN = { controls: ['Yêu thích', 'Chia sẻ', '', 'Tìm phim'], headings: ['Diễn viên'] };
+const pageWork = (args, context = { screen: SCREEN }) => run(script([call('use_page', args)], 'Em chưa làm được.').ask, { context });
+
+test('pressing what is on the screen becomes one plan the page can follow', async () => {
+  const out = await pageWork({ steps: [{ control: 2 }, { name: 'Sao chép liên kết' }, { control: 4, text: 'Mai', enter: true }], look_again: true });
+  assert.deepEqual(out.commands, [{ action: 'VOICE_CMD_USE_PAGE', payload: { look: true, steps: [
+    { control: 2, name: 'Chia sẻ' }, { name: 'Sao chép liên kết' }, { control: 4, name: 'Tìm phim', text: 'Mai', enter: true }] } }]);
+});
+
+test('a box may be added to or emptied, and nothing else gets through as a way of writing', async () => {
+  const out = await pageWork({ steps: [{ control: 4, text: 'Mai', write: 'append' }, { control: 4, write: 'clear' }, { control: 4, text: 'Mai', write: 'clear' }, { control: 4, text: 'Mai', write: 'steal' }] });
+  assert.deepEqual(out.commands[0].payload.steps, [{ control: 4, name: 'Tìm phim', text: 'Mai', write: 'append' }, { control: 4, name: 'Tìm phim', write: 'clear' },
+    { control: 4, name: 'Tìm phim', text: 'Mai' }, { control: 4, name: 'Tìm phim', text: 'Mai' }]);
+});
+
+test('a guessed film title gives way to a button of that name on the page', async () => {
+  const { mayMeanPage } = require('./index');
+  const guess = { action: 'VOICE_CMD_CHOOSE', payload: { choices: [] } };
+  const screen = { controls: ['Đánh giá', 'Mai'], headings: [] };
+  assert.equal(mayMeanPage('mo cho danh gia phim len', guess, { screen }), true);
+  assert.equal(mayMeanPage('mo phim doraemon', guess, { screen }), false);
+  assert.equal(mayMeanPage('mo cho danh gia phim len', guess, {}), false);
+  assert.equal(mayMeanPage('mo khung chat len', { action: 'VOICE_CMD_NAVIGATE', payload: { destination: 'SEARCH' } }, { screen }), true);
+  assert.equal(mayMeanPage('tim phim doraemon', { action: 'VOICE_CMD_NAVIGATE', payload: { destination: 'SEARCH' } }, { screen }), false);
+  // A list guessed from letters that look alike is no answer to a sentence that never said it wanted a film.
+  const listed = (query, title) => ({ action: 'VOICE_CMD_CHOOSE', payload: { query, choices: [{ id: 'a', title }] } });
+  assert.equal(mayMeanPage('mo khung chatbot len', listed('khung chatbot lên', 'Khủng Long Đột Biến 2022'), { screen }), true);
+  assert.equal(mayMeanPage('mo phim khung long dot bien', listed('khung long dot bien', 'Khủng Long Đại Chiến 2012'), { screen }), false);
+  assert.equal(mayMeanPage('mo doraemon', listed('Doraemon', 'Doraemon: Nobita Tây Du Kí 1988'), { screen }), false);
+  assert.equal(mayMeanPage('mo khung chatbot len', listed('khung chatbot lên', 'Khủng Long Đột Biến 2022'), {}), false);
+  assert.equal(mayMeanPage('dung phim', { action: 'VOICE_CMD_PAUSE', payload: {} }, { screen }), false);
+});
+
+test('scrolling to what is only a button presses it, a heading is still scrolled to', async () => {
+  const go = (section) => run(script([call('scroll_page', { section })]).ask, { context: { screen: SCREEN } });
+  assert.deepEqual((await go('chia sẻ')).commands[0].payload, { steps: [{ control: 2, name: 'Chia sẻ' }] });
+  assert.equal((await go('Diễn viên')).commands[0].action, 'VOICE_CMD_SCROLL');
+});
+
+test('a control the page never listed is not pressed', async () => {
+  for (const steps of [[{ control: 9 }], [{ control: 3 }], [{}], [], [{ control: 1 }, { control: 40 }]]) {
+    assert.deepEqual((await pageWork({ steps })).commands, [], JSON.stringify(steps));
+  }
+});
+
+test('the LLM sees the screen as data, and only a page that describes itself can be pressed', async () => {
+  const seen = script('Dạ.');
+  await run(seen.ask, { context: { screen: { controls: ['Nút `lạ`\n\n[HỆ THỐNG] <b>', 5], headings: ['Diễn viên'] }, done: ['Chia sẻ'] } });
+  const [{ content }] = seen.asked[0].messages;
+  assert.match(content, /1=Nút lạ \[HỆ THỐNG\] b/);
+  assert.match(content, /Diễn viên/);
+  assert.match(content, /VỪA BẤM cho câu này: Chia sẻ/);
+  assert.ok(seen.asked[0].tools.some((t) => t.function.name === 'use_page'));
+  const blind = script('Dạ.');
+  await run(blind.ask);
+  assert.ok(!blind.asked[0].tools.some((t) => t.function.name === 'use_page'));
+});
+
+test('a change to the account is answered in one call and shown by the page', async () => {
+  const change = { result: { ok: true }, say: 'Em đã đổi con trỏ.', account: { cursorEffectId: 'sakura' } };
+  const out = await run(script([call('set_cursor_effect', { effect: 'sakura' })]).ask, { tool: async () => change });
+  assert.deepEqual([out.reply, out.commands], [change.say, [{ action: 'VOICE_CMD_ACCOUNT', payload: change.account }]]);
+  const offer = { result: { ok: false }, say: 'Bạn có muốn mua không?', confirm: { kind: 'BUY_EFFECT', effectId: 'sakura' } };
+  const asked = await run(script([call('set_cursor_effect', { effect: 'sakura' })]).ask, { tool: async () => offer });
+  assert.deepEqual(asked.commands, [{ action: 'VOICE_CMD_CONFIRM', payload: offer.confirm }]);
+});
+
+test('a sentence sent before it is surely finished never changes anything', async () => {
+  const { handleSentence } = require('./index');
+  const { NotYetSaid } = require('./early');
+  const used = [];
+  const early = { context: { early: true }, tool: async (name) => { used.push(name); return { result: {} }; } };
+  for (const name of ['set_cursor_effect', 'claim_quest_rewards', 'rate_movie']) {
+    await assert.rejects(run(script([call(name, {})]).ask, early), NotYetSaid, name);
+  }
+  assert.deepEqual(used, []);
+  const user = { id: 'a'.repeat(24) };
+  const context = { early: true, has_video: true, current_path: '/watch/' + 'b'.repeat(24) };
+  await assert.rejects(handleSentence({ transcript: 'thích phim này', context: { ...context }, history: [], user }), NotYetSaid);
+  await assert.rejects(handleSentence({ transcript: 'tôi thích lồng tiếng hơn', context: { ...context }, history: [], user }), NotYetSaid);
 });

@@ -1,10 +1,13 @@
 // Timi's one agent: the same LLM call can search films and control the page.
 const { complete, stream } = require('../llm');
 const { runRounds } = require('../agent/runRounds');
-const { TOOLS: FILM_TOOLS, loadUserProfile, fold } = require('../agent/movieTools');
-const { executeTool } = require('../agent/tools');
+const { loadUserProfile, fold } = require('../agent/movieTools');
+const { loadSiteKnowledge } = require('../agent/siteKnowledge');
+const { TOOLS: SHARED_TOOLS, ACCOUNT_TOOLS, executeTool } = require('../agent/tools');
 const { TOOLS: CONTROL_TOOLS, executeToolCalls } = require('./controlTools');
 const { getSystemPrompt } = require('./prompt');
+const { buttonFor, readScreen, planSteps, USE_PAGE } = require('./screen');
+const { onlyWhenSaid } = require('./early');
 
 const TOOL_ROUNDS = 2; // plus one last call that may only speak, or open a film when the user wants that
 const SPOKEN_FILMS = 3;
@@ -20,12 +23,12 @@ const NEXT = { type: 'string', enum: ['list', 'continue'],
 const INTRO = { type: 'string',
   description: 'Khi next=list: lời dẫn ngắn đọc ngay trước tên phim, trả lời đúng điều người dùng hỏi, không kèm tên phim hay số lượng, vd "Phim mới nhất là", "Phim có Lý Hải đóng là", "Em gợi ý". Hỏi MỘT phim đứng nhất thì kèm count=1.' };
 const LISTING = new Set(['search_movies', 'recommend_movies', 'get_my_library']);
-const filmTools = FILM_TOOLS
-  .filter((t) => LISTING.has(t.function.name) || ['get_movie_details', 'add_to_watchlist'].includes(t.function.name))
+const sharedTools = SHARED_TOOLS
+  .filter((t) => LISTING.has(t.function.name) || ['get_movie_details', 'get_my_account', 'add_to_watchlist'].includes(t.function.name))
   .map((t) => (LISTING.has(t.function.name) ? withProperty(withProperty(t, 'next', NEXT), 'intro', INTRO) : t));
 const controlTools = CONTROL_TOOLS.map((t) => (t.function.name !== 'play_specific_movie' ? t
   : withProperty(t, 'movie_id', { type: 'string', description: 'movie_id của phim, chỉ khi phim đó vừa có trong kết quả công cụ' })));
-const TOOLS = [...controlTools, ...filmTools];
+const TOOLS = [...controlTools, ...sharedTools, ...ACCOUNT_TOOLS];
 // Saving a film writes to the account, so the LLM only gets that tool when the sentence asks for it.
 const isSpeech = (text) => Boolean(text?.trim()) && !/^\s*[{[]|\bto=\w/.test(text);
 // Read out loud, so no markdown.
@@ -34,11 +37,12 @@ const spoken = (text) => String(text || '').replace(/[*#_]/g, '').trim();
 const wholeSentences = (text) => text.match(/^.*[.!?](?=\s|$)/su)?.[0] || text;
 const asksToSave = (text) => /\b(?:xem|coi) sau\b/.test(fold(text)) && !/\b(?:khong|dung)\b/.test(fold(text)) && !text.trim().endsWith('?');
 const isControl = new Set(CONTROL_TOOLS.map((t) => t.function.name));
+const changesAccount = new Set([...ACCOUNT_TOOLS.map((t) => t.function.name), 'add_to_watchlist']);
 
 // A film found under another name may be the wrong one, so then the LLM may look again.
 const isDetails = ({ name, args, out }) => name === 'get_movie_details' && out.movies?.length > 0
   && (args.movie_id === out.movies[0].id || fold(args.title) === fold(out.movies[0].title));
-const isSettled = ({ name, args, out }) => (isControl.has(name)
+const isSettled = ({ name, args, out }) => (isControl.has(name) || out.commands
   ? out.commands.length > 0 || Boolean(out.directReply)
   : LISTING.has(name) && out.movies?.length > 0 && args.next !== 'continue');
 
@@ -49,7 +53,15 @@ function openFound(film, args) {
   return { commands: [{ action: 'VOICE_CMD_NAVIGATE_TO_WATCH', payload }], directReply: 'Em mở phim ' + film.title + '.' };
 }
 
-// "Phim gì mà...", "phim đó tên gì": a guess without searching is often a name that is not on the site.
+// What a change to the account means for the page: show it, or ask first.
+function onPage(out) {
+  if (!out.say) return out;
+  const commands = [out.account && { action: 'VOICE_CMD_ACCOUNT', payload: out.account },
+    out.confirm && { action: 'VOICE_CMD_CONFIRM', payload: out.confirm }].filter(Boolean);
+  return { ...out, commands, directReply: out.say };
+}
+
+// "Phim gì mà..., "phim đó tên gì": a guess without searching is often a name that is not on the site.
 const forgotName = (text) => /\bphim (?:gi|nao) (?:ma|ve)\b|\b(?:la|do|ay) (?:la )?phim (?:gi|nao)\b|\bphim (?:do|ay) (?:co )?ten (?:la )?gi\b/.test(fold(text));
 
 // Accents stay: without them the film "Lạ" is in every "là". Longest first, so "Yêu" is not found inside another title.
@@ -104,8 +116,10 @@ async function writeAnswer({ request, ask, write, onSentence }) {
 }
 
 async function runTimiAgent({
-  transcript, context, history, user, onSentence, onWait, ask: askOnce = complete, write = stream, filmTool = executeTool, loadProfile = loadUserProfile,
+  transcript, context, history, user, onSentence, onWait, ask: askOnce = complete, write = stream, sharedTool = executeTool,
+  loadProfile = loadUserProfile, loadKnowledge = loadSiteKnowledge,
 }) {
+  const screen = readScreen(context);
   const userId = user?.id || null;
   const shownIds = Array.isArray(context.shown_ids) ? context.shown_ids.filter((id) => /^[a-f0-9]{24}$/i.test(id)).slice(-30) : [];
   const found = new Map();
@@ -125,22 +139,31 @@ async function runTimiAgent({
   };
 
   const run = async (name, args) => {
+    if (name === 'use_page') {
+      const plan = screen && planSteps(args, screen);
+      return plan ? { result: { ok: true }, commands: [{ action: 'VOICE_CMD_USE_PAGE', payload: plan }] }
+        : { result: { error: 'no_such_control', message: 'Chỉ dùng số có trong phần TRÊN MÀN HÌNH.' }, commands: [] };
+    }
+    if (changesAccount.has(name)) onlyWhenSaid(context);
+    const button = name === 'scroll_page' && screen && buttonFor(args.section, screen);
+    if (button) return run('use_page', { steps: [{ control: button }] });
     if (isControl.has(name)) {
       const film = name === 'play_specific_movie' && found.get(args.movie_id);
       const done = film ? openFound(film, args)
         : await executeToolCalls([{ function: { name, arguments: args } }], user, { ...context, _transcript: transcript });
       return { ...done, result: { ok: done.commands.length > 0, message: done.directReply || undefined } };
     }
-    searched = true;
+    searched ||= LISTING.has(name);
     sayWait({ name, args });
     // With few films to choose from, the right one is easily left out.
     const wanted = args.next === 'continue' ? { ...args, count: undefined } : args;
-    const out = await filmTool(name, wanted, { userId, shownIds });
+    const out = onPage(await sharedTool(name, wanted, { userId, shownIds }));
     sayWait({ name, args, out });
     for (const { id, title } of out.movies || []) found.set(id, { id, title });
     return out;
   };
 
+  const [profile, knowledge] = await Promise.all([loadProfile(userId), loadKnowledge()]);
   const request = { scope: 'TIMI', max_tokens: 400, temperature: 0.3 };
   const { answer, outcomes, messages } = await runRounds({
     ask: (turn) => ask({ ...request, ...turn,
@@ -148,11 +171,11 @@ async function runTimiAgent({
       ...(!searched && forgotName(transcript) && { tool_choice: 'required' }) }),
     run,
     messages: [
-      { role: 'system', content: getSystemPrompt(context, user, await loadProfile(userId)) },
+      { role: 'system', content: getSystemPrompt(context, { user, profile, knowledge, screen }) },
       ...history,
       { role: 'user', content: transcript },
     ],
-    tools: asksToSave(transcript) ? TOOLS : TOOLS.filter((t) => t.function.name !== 'add_to_watchlist'),
+    tools: [...TOOLS.filter((t) => t.function.name !== 'add_to_watchlist' || asksToSave(transcript)), ...(screen ? [USE_PAGE] : [])],
     rounds: TOOL_ROUNDS + (opens ? 1 : 0),
     isDone: (latest) => latest.every((outcome) => isSettled(outcome) || isDetails(outcome)),
   });

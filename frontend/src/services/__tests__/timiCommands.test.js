@@ -1,4 +1,4 @@
-import { quickCommand, runCommand, splitCommands, selectIndex } from "../timiCommands";
+import { quickCommand, runCommand, startEarly, splitCommands, selectIndex } from "../timiCommands";
 import http from "../../lib/axios";
 jest.mock("../../lib/axios", () => ({ post: jest.fn() }));
 
@@ -92,6 +92,11 @@ test("a draft needs explicit approval on the same account and episode", async ()
     expect(movie.postComment).toHaveBeenCalledTimes(1);
     expect(movie.postComment).toHaveBeenCalledWith("a", { content: "Tôi thích phim này!", episodeId: 4 });
     expect(session.pending).toBeNull();
+    movie.postComment.mockClear();
+    await draft();
+    http.post.mockResolvedValueOnce({ data: { success: true, answer: "YES" } });
+    await say("tôi muốn đăng");
+    expect(movie.postComment).toHaveBeenCalledTimes(1);
   } finally { window.removeEventListener("TIMI_PLAYER", describe); }
 });
 
@@ -229,11 +234,15 @@ describe("answers to a pending question", () => {
       expect(session.pending).toBeNull();
     });
 
-  test("comments accept natural approval and reject anything unclear", async () => {
+  test("a comment is posted after a clear yes, and never while the server is unsure", async () => {
     const { default: movie } = await import("../movie.service");
     const say = answer => runCommand(answer, ask({ content: "Hay", movieId: ids[0], episode: 1 }), jest.fn(), signal);
     movie.postComment.mockClear();
-    for (const no of ["Dừng rồi", "Dừng", "Không đúng", "Đúng không", "Con mèo"]) expect(await say(no)).toMatch(/hủy/);
+    for (const no of ["Dừng rồi", "Dừng", "Không"]) expect(await say(no)).toMatch(/hủy/);
+    for (const [words, answer, reply] of [["Không đúng", "NO", /hủy/], ["Đúng không", "UNCLEAR", /chưa nghe rõ/], ["Con mèo", "UNCLEAR", /chưa nghe rõ/]]) {
+      http.post.mockResolvedValueOnce({ data: { success: true, answer } });
+      expect(await say(words)).toMatch(reply);
+    }
     expect(movie.postComment).not.toHaveBeenCalled();
     for (const yes of ["Đúng rồi", "Ừ", "Đăng", "Ok đăng đi"]) expect(await say(yes)).toBe("Đã đăng bình luận.");
     expect(movie.postComment).toHaveBeenCalledTimes(4);
@@ -344,5 +353,197 @@ describe("opening the film Timi has just named", () => {
     for (const answer of ["Phim đó ai đóng", "Mở phim Mai", "Không"]) expect([answer, (await talk([film], answer)).opened]).toEqual([answer, undefined]);
     expect((await talk([film], "Ừ mở đi", { until: 1 })).opened).toBeUndefined();
     expect((await talk([film, { id: "c".repeat(24), title: "Mai" }], "Ừ mở đi")).opened).toBeUndefined();
+  });
+});
+
+describe("what the server plans for the page", () => {
+  const signal = new AbortController().signal;
+  const reply = data => ({ data: { success: true, commands: [], ...data } });
+  const command = (name, payload) => ({ action: "VOICE_CMD_" + name, payload });
+  const page = html => {
+    document.body.innerHTML = html;
+    Element.prototype.getClientRects = () => [{}];
+    Element.prototype.scrollIntoView = () => {};
+    const pressed = jest.fn();
+    document.body.addEventListener("click", e => pressed(e.target.textContent));
+    return pressed;
+  };
+  const say = (text, session) => runCommand(text, session, jest.fn(), signal);
+  const sent = i => http.post.mock.calls[i][1].context;
+  beforeEach(() => { http.post.mockReset(); window.history.pushState({}, "", "/"); });
+  afterAll(() => { document.body.innerHTML = ""; });
+
+  test("names on the screen go out and the plan is pressed", async () => {
+    const pressed = page("<h2>Diễn viên</h2><button>Chia sẻ</button>");
+    http.post.mockResolvedValueOnce(reply({ reply: "Dạ được ạ!", commands: [command("USE_PAGE", { steps: [{ control: 1, name: "Chia sẻ" }] })] }));
+    expect(await say("gửi phim này cho bạn mình", { history: [] })).toBe("Dạ được ạ!");
+    expect(sent(0).screen).toEqual({ controls: ["Chia sẻ"], headings: ["Diễn viên"] });
+    expect(pressed).toHaveBeenCalledWith("Chia sẻ");
+  });
+
+  test("looks again at what came up, and not forever", async () => {
+    page("<button>Chia sẻ</button>");
+    http.post.mockResolvedValue(reply({ reply: "", commands: [command("USE_PAGE", { look: true, steps: [{ control: 1, name: "Chia sẻ" }] })] }));
+    await expect(say("gửi phim này cho bạn mình", { history: [] })).rejects.toThrow("chưa làm xong");
+    expect(http.post).toHaveBeenCalledTimes(3);
+    expect(sent(2).done).toEqual(["Chia sẻ", "Chia sẻ"]);
+  });
+
+  test("a risky button is pressed only after a yes", async () => {
+    const plan = reply({ reply: "", commands: [command("USE_PAGE", { steps: [{ control: 1, name: "Đăng xuất" }] })] });
+    for (const [answer, times] of [["thôi", 0], ["có", 1]]) {
+      const pressed = page("<button>Đăng xuất</button>");
+      http.post.mockResolvedValueOnce(plan);
+      const session = { history: [] };
+      expect(await say("thoát tài khoản giúp mình", session)).toMatch(/Đăng xuất.*\?$/);
+      expect(pressed).not.toHaveBeenCalled();
+      await say(answer, session);
+      expect(pressed).toHaveBeenCalledTimes(times);
+    }
+  });
+
+  test("a message is written first and sent once, after a yes", async () => {
+    const plan = reply({ reply: "", commands: [command("USE_PAGE", { look: true, steps: [{ control: 1, name: "Tin nhắn", text: "Xem gì", enter: true }] })] });
+    for (const [answer, times] of [["thôi", 0], ["gửi đi", 1]]) {
+      page(`<form><textarea aria-label="Tin nhắn"></textarea></form>`);
+      const sentForm = jest.fn(e => e.preventDefault());
+      document.querySelector("form").addEventListener("submit", sentForm);
+      http.post.mockReset().mockResolvedValueOnce(plan);
+      const session = { history: [] };
+      expect(await say("hỏi chatbot xem gì", session)).toMatch(/gửi không\?$/);
+      expect(document.querySelector("textarea").value).toBe("Xem gì");
+      await say(answer, session);
+      expect(sentForm).toHaveBeenCalledTimes(times);
+      expect(http.post).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  test("a changed account shows at once, and coins are spent only after a yes", async () => {
+    page("");
+    const { default: shop } = await import("../cursorEffect.service");
+    const purchase = jest.spyOn(shop, "purchase").mockResolvedValue({ remainingCoins: 50 });
+    jest.spyOn(shop, "equip").mockResolvedValue({ cursorEffectId: "sakura" });
+    const onAccount = jest.fn();
+    const session = { history: [], userId: "A", onAccount };
+    http.post.mockResolvedValueOnce(reply({ reply: "Xong.", commands: [command("ACCOUNT", { cursorEffectId: "halloween" })] }));
+    await say("đổi con trỏ bí ngô", session);
+    expect(onAccount).toHaveBeenLastCalledWith({ cursorEffectId: "halloween" });
+    const offer = reply({ reply: "Bạn có muốn mua không?", commands: [command("CONFIRM", { kind: "BUY_EFFECT", effectId: "sakura", question: "Bạn có muốn mua không?" })] });
+    http.post.mockResolvedValueOnce(offer);
+    await say("đổi con trỏ hoa anh đào", session);
+    await say("không", session);
+    http.post.mockResolvedValueOnce(offer);
+    await say("đổi con trỏ hoa anh đào", session);
+    session.userId = "B";
+    await say("có", session);
+    expect(purchase).not.toHaveBeenCalled();
+    session.userId = "A";
+    http.post.mockResolvedValueOnce(offer);
+    await say("đổi con trỏ hoa anh đào", session);
+    await say("có", session);
+    expect(purchase).toHaveBeenCalledWith("sakura");
+    expect(onAccount).toHaveBeenLastCalledWith({ cursorEffectId: "sakura", coin: 50 });
+  });
+});
+
+describe("the answer to a question Timi asked", () => {
+  const question = "Giá 400 xu. Bạn có muốn mua không?";
+  const offer = { action: "VOICE_CMD_CONFIRM", payload: { kind: "BUY_EFFECT", effectId: "crystal", question } };
+  const signal = new AbortController().signal;
+  // Each later item is what the server says to the next sentence.
+  const start = async (...server) => {
+    const { default: shop } = await import("../cursorEffect.service");
+    const purchase = jest.spyOn(shop, "purchase").mockResolvedValue({ remainingCoins: 50 });
+    purchase.mockClear();
+    jest.spyOn(shop, "equip").mockResolvedValue({ cursorEffectId: "crystal" });
+    http.post.mockReset();
+    for (const data of [{ reply: question, commands: [offer] }, ...server]) http.post.mockResolvedValueOnce({ data: { success: true, commands: [], ...data } });
+    const session = { history: [], userId: "A", onAccount: jest.fn() };
+    const say = text => runCommand(text, session, jest.fn(), signal);
+    await say("tôi muốn đổi qua bông tuyết");
+    return { say, session, purchase };
+  };
+
+  test.each([["có", 1], ["đồng ý", 1], ["không", 0], ["thôi", 0]])("a bare %s is settled at once", async (text, times) => {
+    const { say, purchase } = await start();
+    await say(text);
+    expect(purchase).toHaveBeenCalledTimes(times);
+    expect(http.post).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([["YES", 1], ["NO", 0]])("any other words are read by the server: %s", async (answer, times) => {
+    const { say, purchase } = await start({ answer });
+    await say("nhiêu đó thì được, quất luôn");
+    expect(http.post.mock.calls[1][1].context.question).toBe(question);
+    expect(purchase).toHaveBeenCalledTimes(times);
+  });
+
+  test("an unclear answer is asked once more, and never spends anything", async () => {
+    const { say, session, purchase } = await start({ answer: "UNCLEAR" }, { answer: "UNCLEAR" });
+    expect(await say("ờm để coi")).toBe("Em chưa nghe rõ. " + question);
+    expect(session.pending).not.toBeNull();
+    expect(await say("ờm để coi")).toMatch(/không làm nữa/);
+    expect(session.pending).toBeNull();
+    expect(purchase).not.toHaveBeenCalled();
+  });
+
+  test("a different wish is answered as such, and a yes for another account buys nothing", async () => {
+    const other = await start({ reply: "Đom Đóm Bay giá 300 xu." });
+    expect(await other.say("đổi qua đom đóm đi")).toBe("Đom Đóm Bay giá 300 xu.");
+    const moved = await start({ answer: "YES" });
+    moved.session.userId = "B";
+    await moved.say("chốt");
+    for (const { purchase } of [other, moved]) expect(purchase).not.toHaveBeenCalled();
+  });
+});
+
+describe("asking before the sentence is surely over", () => {
+  const signal = new AbortController().signal;
+  const fresh = () => ({ history: [] });
+  const say = (text, session) => runCommand(text, session, jest.fn(), signal);
+  beforeEach(() => { http.post.mockReset(); window.history.pushState({}, "", "/"); });
+
+  test("the same words use the answer already on its way, and nothing is heard before", async () => {
+    let progress, finish;
+    http.post.mockImplementationOnce((url, body, { onDownloadProgress }) => {
+      progress = text => onDownloadProgress({ event: { target: { responseText: text } } });
+      return new Promise(resolve => { finish = resolve; });
+    });
+    const session = { ...fresh(), onSay: jest.fn() };
+    startEarly("phim nào hợp xem tối nay", session, signal);
+    startEarly("Phim nào hợp xem tối nay.", session, signal);
+    progress('{"say":"Tối nay hợp Mai."}\n');
+    expect(session.onSay).not.toHaveBeenCalled();
+    const answer = say("Phim nào hợp xem tối nay?", session);
+    expect(session.onSay).toHaveBeenCalledWith("Tối nay hợp Mai.");
+    finish({ data: { success: true, reply: "Tối nay hợp Mai." } });
+    expect(await answer).toBe("Tối nay hợp Mai.");
+    expect(http.post).toHaveBeenCalledTimes(1);
+    expect(http.post.mock.calls[0][1].context.early).toBe(true);
+  });
+
+  test("other words, a refusal to act early and a failure all ask properly", async () => {
+    for (const [early, heard] of [[{ data: { again: true } }, "phim nào hợp"], [Error("x"), "phim nào hợp"], [{ data: { reply: "cũ" } }, "phim nào hợp trẻ em"]]) {
+      http.post.mockReset();
+      if (early instanceof Error) http.post.mockRejectedValueOnce(early);
+      else http.post.mockResolvedValueOnce(early);
+      http.post.mockResolvedValueOnce({ data: { success: true, reply: "mới" } });
+      const session = fresh();
+      startEarly("phim nào hợp", session, signal);
+      expect(await say(heard, session)).toBe("mới");
+      expect(http.post.mock.calls[1][1].context.early).toBeUndefined();
+      expect(http.post.mock.calls[0][2].signal.aborted).toBe(heard !== "phim nào hợp");
+    }
+  });
+
+  test("nothing goes out for what the page answers itself, and a sentence costs two at most", () => {
+    const quiet = { ...fresh(), pending: {} };
+    startEarly("phim nào hợp", quiet, signal);
+    const session = fresh();
+    for (const text of ["dừng phim", "bình luận phim hay quá", "đừng mở phim", "thôi", "tua", "về trang chủ"]) startEarly(text, session, signal);
+    expect(http.post).not.toHaveBeenCalled();
+    http.post.mockResolvedValue({ data: {} });
+    for (const text of ["phim nào", "phim nào hợp", "phim nào hợp trẻ em"]) startEarly(text, session, signal);
+    expect(http.post).toHaveBeenCalledTimes(2);
   });
 });

@@ -1,4 +1,5 @@
 const timi = require('../services/timi');
+const { NotYetSaid } = require('../services/timi/early');
 const { generateTtsAudio, openTtsAudio } = require('../utils/ttsUtils');
 
 const processVoiceCommand = async (req, res) => {
@@ -22,6 +23,7 @@ const processVoiceCommand = async (req, res) => {
     });
     return res.headersSent ? res.end(JSON.stringify(answer)) : res.json(answer);
   } catch (err) {
+    if (err instanceof NotYetSaid) return res.end(JSON.stringify({ again: true }));
     if (res.headersSent) return res.destroy();
     if (err.name === 'AbortError') return res.json({ success: false, commands: [], reply: 'Đường truyền đang bị nghẽn ạ.' });
     console.error('[Timi AI] Error:', err.message);

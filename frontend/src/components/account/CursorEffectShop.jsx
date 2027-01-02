@@ -168,6 +168,8 @@ const CursorEffectShop = () => {
 
   useEffect(() => {
     loadEffects();
+    window.addEventListener("VOICE_CMD_REFRESH_DATA", loadEffects);
+    return () => window.removeEventListener("VOICE_CMD_REFRESH_DATA", loadEffects);
   }, []);
 
   const handleEquip = async (effectId) => {

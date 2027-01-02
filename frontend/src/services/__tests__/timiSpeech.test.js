@@ -15,6 +15,28 @@ test("recognition only commits final text once", async () => {
   await expect(result).resolves.toBe("Tua");
 });
 
+test("words that stay the same for a moment count as a pause", () => {
+  jest.useFakeTimers();
+  let rec;
+  class Recognition {
+    constructor() { rec = this; }
+    start() {}
+    abort() {}
+  }
+  const controller = new AbortController(), preview = jest.fn();
+  webSpeech(Recognition, controller.signal, preview, 7000).catch(() => {});
+  const hear = transcript => rec.onresult({ results: [[{ transcript }]] });
+  hear("phim nào");
+  jest.advanceTimersByTime(200);
+  hear("phim nào hợp");
+  jest.advanceTimersByTime(200);
+  expect(preview).not.toHaveBeenCalledWith(expect.anything(), true);
+  jest.advanceTimersByTime(200);
+  expect(preview).toHaveBeenLastCalledWith("phim nào hợp", true);
+  controller.abort();
+  jest.useRealTimers();
+});
+
 test("only service errors should switch engines", () => {
   expect(["network", "service-not-allowed", "language-not-supported"].every(serviceFailure)).toBe(true);
   expect(["aborted", "audio-capture", "not-allowed", "no-speech"].some(serviceFailure)).toBe(false);
@@ -121,12 +143,12 @@ describe("listening with the local engine", () => {
     replies = ["Tua", "Tua tới", "Tua tới 10 giây"];
     const { result, preview } = await start();
     await hear(900, 0.1);
-    expect(preview).toHaveBeenLastCalledWith("Tua");
+    expect(preview).toHaveBeenLastCalledWith("Tua", false);
     await hear(900, 0.1);
-    expect(preview).toHaveBeenLastCalledWith("Tua tới");
+    expect(preview).toHaveBeenLastCalledWith("Tua tới", false);
     expect(tracks[0].stop).not.toHaveBeenCalled();
     await hear(400, 0);
-    expect(preview).toHaveBeenLastCalledWith("Tua tới 10 giây");
+    expect(preview).toHaveBeenLastCalledWith("Tua tới 10 giây", true);
     await hear(400, 0);
     await expect(result).resolves.toBe("Tua tới 10 giây");
     // Nothing is transcribed again once the last words are covered.
