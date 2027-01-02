@@ -307,6 +307,21 @@ test('suggest_replies emits a suggestions event; shown movie ids persist on the 
   assert.deepEqual(session.shownMovieIds, ['old', 'a1', 'b2']);
 });
 
+test('search_movies: films with too few votes are still found when nothing passes the score filter', async () => {
+  const calls = [];
+  const movieService = {
+    getFilterOptions: async () => ({}),
+    search: async (_q, filters) => {
+      calls.push(filters);
+      return { data: filters.scoreMin ? [] : [{ ...movie('low'), tmdb: { vote_average: 4 } }, { ...movie('high'), tmdb: { vote_average: 8 } }] };
+    },
+  };
+  const out = await executeTool('search_movies', { person: 'Trấn Thành', sort: 'top_rated' }, { deps: { movieService, models: {} } });
+  assert.equal(calls.length, 2);
+  assert.deepEqual(out.movies.map((m) => m.id), ['high', 'low']);
+  assert.match(out.result.scoreNote, /chưa lọc theo điểm/);
+});
+
 test('asking back tells the answering turn that no film was searched', async () => {
   const { result } = await executeTool('suggest_replies', { options: ['Vui vẻ', 'Tùy bạn chọn'] }, {});
   assert.match(result.instruction, /Chưa tìm phim/);
@@ -351,24 +366,4 @@ test('taste profile: favorites and high ratings outweigh history; low ratings an
   assert.equal(tasteReason(m('x1', ['vien-tuong'], { director: ['Dao Dien A'] }), taste), 'Vì bạn thích Phim f1');
   assert.equal(tasteReason(m('x2', ['hanh-dong', 'vien-tuong']), taste), 'Cùng thể loại HANH-DONG bạn hay xem');
   assert.equal(tasteReason(m('x3', ['tinh-cam']), taste), undefined);
-});
-
-test('voice suggestions reject unsolicited memory and watchlist writes even in model output', async () => {
-  const events = [];
-  const blocked = ['update_memory', 'add_to_watchlist'];
-  let names;
-  const result = await runAgent({
-    message: 'Gợi ý phim', userId: 'A', onEvent: event => events.push(event),
-    deps: baseDeps({
-      voice: true, toolDeps: { models: {} },
-      llmComplete: async ({ tools }) => {
-        names = tools.map(tool => tool.function.name);
-        return { content: 'ok', toolCalls: blocked.map(name => ({ id: name, function: { name, arguments: '{}' } })) };
-      },
-    }),
-  });
-  assert.ok(names.includes('search_movies'));
-  assert.ok(blocked.every(name => !names.includes(name)));
-  assert.deepEqual(events, [{ type: 'token', content: 'ok' }]);
-  assert.equal(result.answer, 'ok');
 });

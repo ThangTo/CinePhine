@@ -1,12 +1,11 @@
 // One spoken sentence in, a reply and page commands out.
 const { complete } = require('../llm');
-const { runAgent } = require('../chat');
 const userService = require('../user.service');
 const movieService = require('../movie.service');
 const { fold, toMovieCard, executeTool } = require('../agent/movieTools');
 const { normalizeVoiceText, getVoiceTokens, isRefusal, interactionIntent, buildSeekToolCall } = require('./quickCommands');
-const { TOOLS, executeToolCalls, executeDeterministicVoiceFallback } = require('./controlTools');
-const { getSystemPrompt } = require('./prompt');
+const { executeDeterministicVoiceFallback } = require('./controlTools');
+const { runTimiAgent } = require('./agent');
 
 const voices = { 'long tieng': 'long-tieng', 'thuyet minh': 'thuyet-minh', vietsub: 'vietsub', 'phu de': 'vietsub' };
 const preferencePrefix = 'Ưu tiên âm thanh: ';
@@ -64,7 +63,18 @@ async function topFilms(text, ranking) {
   return { ...voiceReply(ranking.label + ' là ' + movies.map((m) => m.title).join(', ') + '. Bạn chọn phim thứ mấy?'), chat: true, movies };
 }
 
-async function conversation(text, context, history, user) {
+// The fixed phrases open and search by title, so a request that describes films must go to the agent.
+function describesFilms(text, normalized, context) {
+  const ranking = RANKINGS.find((r) => r.said.test(normalized));
+  // "Phim Hàn Quốc nhiều lượt xem nhất" needs filters, and "Harry Potter mới nhất" is one series.
+  const filtered = ranking && ranking.kind !== 'new' && /nhất/u.test(text.normalize('NFC').toLowerCase());
+  return filtered || context.chat_followup || /\bxem sau\b/.test(normalized)
+    || /\b(goi y|de xuat|tu van|chon giup|hop gu|dien vien|dao dien|the loai|xem gi|phim gi|lich su xem|phim yeu thich|khac di|phim tuong tu|thong tin phim|phim nao|tim cho|tim giup|lam sao|huong dan)\b/.test(normalized)
+    || DESCRIBED.test(text.normalize('NFC').toLowerCase());
+}
+
+// Requests that need the database but no LLM. Null when the sentence is none of them.
+async function shortcut(text, user) {
   const normalized = fold(text).replace(/[.,!?]+$/g, '');
   const preference = normalized.match(/^(?:(?:anh|em|toi|minh) )?(?:thich|uu tien|nho|ghi nho|hay nho|tu nay|luon)(?: .*?)? (long tieng|thuyet minh|vietsub|phu de)(?: hon| nhe)?$/);
   if (preference && !/\b(?:khong|dung|bo)\b/.test(normalized)) {
@@ -80,40 +90,7 @@ async function conversation(text, context, history, user) {
   const ranking = RANKINGS.find((r) => r.said.test(normalized));
   const top = ranking && await topFilms(normalized, ranking);
   if (top) return top;
-  // "Phim Hàn Quốc nhiều lượt xem nhất" needs filters, and "Harry Potter mới nhất" is one series.
-  const filtered = ranking && ranking.kind !== 'new' && /nhất/u.test(text.normalize('NFC').toLowerCase());
-  const add = /^(?:them|luu|bo sung) .*xem sau(?: nhe| di)?$/.test(normalized) &&
-    !/\b(?:khong|dung|hay la)\b/.test(normalized) && !text.trim().endsWith('?');
-  if (!add && !filtered && !context.chat_followup && !/\b(goi y|de xuat|tu van|chon giup|hop gu|dien vien|dao dien|the loai|xem gi|phim gi|lich su xem|danh sach xem sau|phim yeu thich|nap xu|cinephine|khac di|phim tuong tu|thong tin phim|phim nao|tim cho|tim giup|lam sao|huong dan)\b/.test(normalized)
-    && !DESCRIBED.test(text.normalize('NFC').toLowerCase())) return null;
-
-  // Voice turns share the catalogue tools and profile, but never append to a text chat.
-  const session = {
-    messages: history,
-    shownMovieIds: Array.isArray(context.shown_ids) ? context.shown_ids.filter(id => /^[a-f0-9]{24}$/i.test(id)).slice(-30) : [],
-    addMessage() {},
-  };
-  const result = await runAgent({
-    userId: user?.id || null, message: text, metadata: { page: context.current_path, movieId: context.movie_id },
-    deps: { chatModel: { findOrCreateSession: async () => session }, voice: true, allowWatchlist: add },
-  });
-  const movies = result.movies.slice(0, 3).map(({ id, title }) => ({ id, title }));
-  const open = result.actions.find(a => a.type === 'navigate' && /^\/(?:watch|movie)\/[a-f0-9]{24}$/i.test(a.path));
-  if (/^(?:mo|xem|phat|bat) /.test(normalized) && open && movies.some(m => open.path.endsWith('/' + m.id))) {
-    return voiceReply('Em mở phim ngay.', [{ action: 'VOICE_CMD_NAVIGATE_TO_WATCH', payload: { id: open.path.split('/').pop() } }]);
-  }
-  if (filtered && movies.length && isOpening(normalized)) {
-    return voiceReply('Em mở ' + movies[0].title + '.', [{ action: 'VOICE_CMD_NAVIGATE_TO_WATCH', payload: { id: movies[0].id } }]);
-  }
-  const answer = result.answer.replace(/[*#_]/g, '').slice(0, 420);
-  const listing = movies.length && !add && !/\b(thong tin|dien vien|noi dung|dao dien)\b/.test(normalized);
-  // One film is a yes or no question, which the page answers through its pending choice.
-  if (listing && movies.length === 1) {
-    return { ...voiceReply('Em gợi ý ' + movies[0].title + '. Bạn có muốn xem không?',
-      [{ action: 'VOICE_CMD_CHOOSE', payload: { choices: movies } }]), chat: true };
-  }
-  const reply = listing ? 'Em gợi ý ' + movies.map(m => m.title).join(', ') + '. Bạn chọn phim thứ mấy?' : answer;
-  return { ...voiceReply(reply), chat: true, movies };
+  return null;
 }
 
 const PICK_TOOL = [{ type: 'function', function: {
@@ -166,13 +143,14 @@ async function handleSentence({ transcript, context, history, user }) {
   const respond = (data) => ({ preferredAudio: preferredAudio(user), ...data });
   const savesFilm = /^(?:(?:hay|giup|cho|toi|minh|em|anh|muon) )*(?:them|luu|bo|xoa|go|dua|cho)\b.*\byeu thich\b/.test(normalized);
   if (!interaction && !savesFilm) {
-    const answer = await conversation(transcript.trim(), context, safeHistory, user);
+    const answer = await shortcut(transcript, user);
     if (answer) return respond(answer);
   }
   const simple = /^(?:(?:hey )?timi (?:oi )?)?(?:hay )?(?:mo|xem|tim|bat|dung|tua|chuyen|doi|cuon|tat|thoat|tang|giam|ve|phat|tap|thich|binh luan)\b/.test(normalized.replace(/^(?:(?:toi|minh|em|anh) )?muon /, ''))
     // "khong" inside a spoken year ("hai nghin khong tram...") is a zero, not a refusal.
     && !/\b(?:roi|va|sau do|hay la|khong|goi y)\b|[?]/.test(normalized.replace(/\bhai (?:(?:nghin|ngan) )?khong\b/g, ''));
-  if (simple || interaction) {
+  const described = !interaction && describesFilms(transcript, normalized, context);
+  if ((simple && !described) || interaction) {
     const matched = await executeDeterministicVoiceFallback(transcript, user, context);
     if (matched) return respond({ success: true, commands: matched.commands, reply: matched.directReply || 'Dạ được ạ!' });
   }
@@ -181,25 +159,7 @@ async function handleSentence({ transcript, context, history, user }) {
     return respond({ success: false, commands: [], reply: 'Bạn nói "tua đến phút 30" hoặc "tua thêm 30 phút" giúp em nhé.' });
   }
 
-  // Xây dựng messages[] có conversation history
-  const messages = [
-    { role: 'system', content: getSystemPrompt(context, user) },
-  ];
-  messages.push(...safeHistory);
-  messages.push({ role: 'user', content: transcript.trim() });
-
-  const result = await complete({
-    scope: 'TIMI',
-    messages,
-    tools: TOOLS,
-    tool_choice: 'auto',
-    max_tokens: 150,
-    temperature: 0.3,
-  });
-  
-  const { commands, directReply } = await executeToolCalls(result.toolCalls || [], user, context);
-  const reply = directReply || result.content || (commands.length ? 'Dạ được ạ!' : 'Mình không hiểu ý bạn!');
-  return respond({ success: commands.length > 0 || !!directReply, commands, reply });
+  return respond(await runTimiAgent({ transcript, context, history: safeHistory, user }));
 }
 
-module.exports = { handleSentence, pickFromList, conversation, preferredAudio };
+module.exports = { handleSentence, pickFromList, shortcut, preferredAudio };

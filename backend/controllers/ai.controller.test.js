@@ -210,12 +210,12 @@ test('comment tool only drafts, even with an authenticated user', async t => {
 });
 
 test('resume respects the owner, episode, audio and progress and handles empty history', async t => {
-  const { conversation } = require('../services/timi');
+  const { shortcut } = require('../services/timi');
   const users = require('../services/user.service');
   const get = t.mock.method(users, 'getContinueWatching', async id => ({
     data: id === 'a' ? [{ movieId: { id: 'film', title: 'Dune' }, episodeId: { episodeId: 4, audioType: 'vietsub' }, watchTime: 97 }] : [],
   }));
-  const say = user => conversation('Mở tiếp bộ phim đang xem dở', {}, [], user);
+  const say = user => shortcut('Mở tiếp bộ phim đang xem dở', user);
   assert.match((await say(null)).reply, /đăng nhập/);
   assert.equal(get.mock.callCount(), 0);
   assert.deepEqual((await say({ id: 'a' })).commands[0].payload, { id: 'film', ep: 4, audio: 'vietsub', resume: 97 });
@@ -253,9 +253,9 @@ test('a corrupted seek transcript never guesses a duration', async () => {
 });
 
 test('a movie title containing yesterday does not trigger resume', async () => {
-  const { conversation } = require('../services/timi');
-  assert.equal(await conversation('Mở phim Ngày hôm qua', {}, [], null), null);
-  assert.match((await conversation('Mở lại phim tôi xem hôm qua', {}, [], null)).reply, /đăng nhập/);
+  const { shortcut } = require('../services/timi');
+  assert.equal(await shortcut('Mở phim Ngày hôm qua', null), null);
+  assert.match((await shortcut('Mở lại phim tôi xem hôm qua', null)).reply, /đăng nhập/);
 });
 
 test('new audio preference applies immediately and only the signed-in user can save it', async t => {

@@ -1,10 +1,8 @@
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
 const { createClient, LiveTranscriptionEvents } = require('@deepgram/sdk');
-const { complete } = require('./llm');
 const { generateTtsAudio } = require('../utils/ttsUtils');
-const { executeToolCalls, executeDeterministicVoiceFallback, TOOLS } = require('./timi/controlTools');
-const { getSystemPrompt } = require('./timi/prompt');
+const { handleSentence } = require('./timi');
 
 const DEEPGRAM_API_KEY = process.env.DEEPGRAM_API_KEY;
 
@@ -218,35 +216,7 @@ function initVoiceSocket(httpServer) {
       try {
         sock.emit('timi_thinking', true);
 
-        context._transcript = transcript;
-
-        const messages = [
-          { role: 'system', content: getSystemPrompt(context, sock.user) },
-        ];
-        if (history.length > 0) {
-          messages.push(...history.slice(-6));
-        }
-        messages.push({ role: 'user', content: transcript });
-
-        const result = await complete({
-          scope: 'TIMI',
-          messages,
-          tools: TOOLS,
-          tool_choice: 'auto',
-          max_tokens: 150,
-          temperature: 0.3,
-        });
-
-        const toolCalls = result.toolCalls || [];
-        let { commands, directReply } = await executeToolCalls(toolCalls, sock.user, context);
-        if (commands.length === 0 && !directReply) {
-          const fallbackResult = await executeDeterministicVoiceFallback(transcript, sock.user, context);
-          if (fallbackResult) {
-            commands = fallbackResult.commands;
-            directReply = fallbackResult.directReply;
-          }
-        }
-        const reply = directReply || result.content || (commands.length > 0 ? 'Dạ xong rồi ạ!' : 'Mình không hiểu ý bạn!');
+        const { success, commands, reply } = await handleSentence({ transcript, context, history, user: sock.user });
 
         const audioUrl = await generateTtsAudio(reply);
 
@@ -257,7 +227,7 @@ function initVoiceSocket(httpServer) {
         }
 
         sock.emit('timi_response', {
-          success: commands.length > 0 || !!directReply,
+          success,
           commands,
           reply,
           audioUrl,

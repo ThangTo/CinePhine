@@ -1,6 +1,6 @@
 // Live scenario eval for Timi: the real request handler, the real LLM, the real movie catalogue.
 // Asserts on what Timi does (commands, films), never on exact wording. Database writes are blocked.
-// Run: node scripts/timiEval.js [--runs N] [--only text]
+// Run: node scripts/timiEval.js [--runs N] [--only text] [--from index]
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '../.env'), quiet: true });
 const mongoose = require('mongoose');
@@ -98,6 +98,27 @@ const CASES = [
   ['trời hôm nay đẹp quá', HOME, quiet],
   ['cảm ơn em nha', HOME, quiet],
   ['đăng xuất cho tôi', HOME, quiet],
+  // Held out: written after the prompt, never used to tune it
+  ['mắt tôi mỏi rồi, tạm ngưng chút nha', WATCH, cmd('PAUSE')],
+  ['nhân vật nói nhanh quá, chậm lại một chút', WATCH, any(cmd('SET_SPEED', (p) => (p.value ?? 1 + p.change) < 1))],
+  ['cho nghe lại mười giây vừa rồi', WATCH, cmd('SEEK', (p) => p.seconds === -10)],
+  ['tới khúc gần hết phim đi', WATCH, cmd('SEEK_TO', (p) => p.time >= 5000)],
+  ['loa bé quá nghe không ra', WATCH, any(cmd('VOLUME_UP'), cmd('SET_VOLUME', (p) => p.value > 80 || p.change > 0), cmd('MAX_VOLUME'))],
+  ['trở lại tập trước', WATCH, cmd('PREV_EPISODE')],
+  ['cho tôi đọc bình luận của mọi người', WATCH, cmd('SCROLL', (p) => p.to === 'COMMENTS' || has(p.section, 'binh luan'))],
+  ['mở danh sách phim tôi để dành xem sau', HOME, any(cmd('NAVIGATE', (p) => p.destination === 'WATCHLIST'), (r) => has(r.reply, 'dang nhap'))],
+  ['tôi muốn đổi hiệu ứng con trỏ chuột', HOME, cmd('NAVIGATE', (p) => p.destination === 'EFFECTS')],
+  ['có phim ma Thái Lan nào không', HOME, films],
+  ['tối nay rủ bạn gái coi phim gì cho lãng mạn', HOME, films],
+  ['phim võ thuật của Lý Liên Kiệt', HOME, films],
+  ['cho xin mấy phim bộ Nhật', HOME, films],
+  ['phim du hành thời gian thì sao', HOME, films],
+  ['coi Thành Long đánh đấm đi', HOME, any(films, opens)],
+  ['phim nào đang hot nhất tuần này', HOME, any(films, opens)],
+  ['kiếm phim ma Hàn Quốc rồi bật luôn bộ đầu tiên', HOME, opens],
+  ['phim Mai của đạo diễn nào', HOME, (r) => has(r.reply, 'tran thanh')],
+  ['phim Mai dài bao lâu', HOME, (r) => /131|2 (giờ|tiếng)|hai (giờ|tiếng)|một trăm ba/.test(r.reply || '')],
+  ['ê mày khỏe không', HOME, quiet],
 ];
 
 async function ask(transcript, context, history = []) {
@@ -112,7 +133,7 @@ async function ask(transcript, context, history = []) {
 async function main() {
   const arg = (flag) => { const i = process.argv.indexOf(flag); return i > 0 ? process.argv[i + 1] : undefined; };
   const runs = Number(arg('--runs')) || 1;
-  const cases = CASES.filter(([say]) => say.includes(arg('--only') || ''));
+  const cases = CASES.slice(Number(arg('--from')) || 0).filter(([say]) => say.includes(arg('--only') || ''));
   await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 15000, autoIndex: false, autoCreate: false });
   const print = console.log;
   console.log = () => {};

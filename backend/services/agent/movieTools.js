@@ -245,10 +245,16 @@ const handlers = {
       const fits = (m) => !(maxMinutes > 0) || (minutesOf(m.duration || m.time) || Infinity) <= maxMinutes;
       return { ...moviesResult(data.filter(fits), extra, { block, count: countOf(args) }), nextSteps: NEXT_STEPS };
     }
-    const [{ data = [] }, { skip, block }] = await Promise.all([
-      deps.movieService.search((filters.themes || []).join(' '), { ...filters, limit: filters.people ? PERSON_POOL : POOL_SIZE }),
-      seenIds(userId, deps, shownIds),
-    ]);
+    const find = (wanted) => deps.movieService
+      .search((filters.themes || []).join(' '), { ...wanted, limit: filters.people ? PERSON_POOL : POOL_SIZE });
+    const [scored, { skip, block }] = await Promise.all([find(filters), seenIds(userId, deps, shownIds)]);
+    let data = scored.data || [];
+    // The score filter also wants 20 TMDB votes, which most Vietnamese films never get.
+    if (!data.length && filters.scoreMin) {
+      const { scoreMin, ...rest } = filters;
+      data = (await find(rest)).data || [];
+      if (data.length) extra.scoreNote = 'Không phim nào đủ điểm và lượt đánh giá, nên danh sách này chưa lọc theo điểm.';
+    }
     const maxMinutes = parseInt(args.max_minutes, 10);
     let list = data.filter((m) => m.status !== 'upcoming');
     // Unknown runtime ("N/A") counts as too long: the user set a time budget.

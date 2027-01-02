@@ -62,4 +62,4 @@ function buildSystemPrompt({ profile = null, page = '', currentMovie = null, now
     .join('\n\n');
 }
 
-module.exports = { buildSystemPrompt };
+module.exports = { buildSystemPrompt, formatProfile, SITE_KNOWLEDGE };

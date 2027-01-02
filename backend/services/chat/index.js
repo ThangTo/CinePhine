@@ -2,12 +2,12 @@
 // Flow: complete() with tools -> run tool calls in parallel -> stream the final answer.
 const Chat = require('../../models/chat.model');
 const llm = require('../llm');
+const { runRounds } = require('../agent/runRounds');
 const { buildSystemPrompt } = require('./prompt');
 const { TOOLS, executeTool, loadUserProfile, loadCurrentMovie } = require('../agent/movieTools');
 
 const MAX_MESSAGE_CHARS = 2000;
 const HISTORY_MESSAGES = 12;
-const MAX_TOOL_CALLS = 4;
 const MAX_MOVIES = 8;
 const MAX_IMAGE_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
@@ -65,15 +65,6 @@ function buildUserContent(text, attachments) {
   ];
 }
 
-const parseArgs = (raw) => {
-  if (raw && typeof raw === 'object') return raw;
-  try {
-    return JSON.parse(raw || '{}');
-  } catch {
-    return {};
-  }
-};
-
 // llmStream may return an async iterator, call onToken, or resolve to { content }.
 // Nothing streamed + error -> fall back to complete(). Partial stream + error -> keep the partial.
 async function streamAnswer({ messages, onToken, llmStream, llmComplete }) {
@@ -100,17 +91,6 @@ async function streamAnswer({ messages, onToken, llmStream, llmComplete }) {
     }
   }
   return streamed;
-}
-
-async function runTools(calls, { userId, toolDeps, shownIds, onEvent }) {
-  return Promise.all(
-    calls.map(async (call) => {
-      const name = call.function?.name;
-      onEvent({ type: 'status', text: STATUS_TEXT[name] || 'Đang xử lý...' });
-      const out = await executeTool(name, parseArgs(call.function?.arguments), { userId, deps: toolDeps, shownIds });
-      return { call, out };
-    }),
-  );
 }
 
 function collectUiPayload(results) {
@@ -169,35 +149,25 @@ async function runAgent({ userId = null, message, metadata = {}, sessionId, atta
   let answer = '';
   let ui = { movies: [], actions: [], suggestions: [] };
   try {
-    const tools = deps.voice ? TOOLS.filter(tool => tool.function.name !== 'update_memory' &&
-      (deps.allowWatchlist || tool.function.name !== 'add_to_watchlist')) : TOOLS;
-    const first = await llmComplete({ scope: 'CHATBOT', messages, tools, tool_choice: 'auto', temperature: 0.4 });
-    const calls = (first.toolCalls || [])
-      .filter(call => !deps.voice || tools.some(tool => tool.function.name === call.function?.name))
-      .slice(0, MAX_TOOL_CALLS);
-
-    if (!calls.length) {
-      answer = (first.content || '').trim();
+    const first = await runRounds({
+      ask: (turn) => llmComplete({ scope: 'CHATBOT', temperature: 0.4, ...turn }),
+      run: (name, args) => {
+        onEvent({ type: 'status', text: STATUS_TEXT[name] || 'Đang xử lý...' });
+        return executeTool(name, args, { userId, deps: toolDeps, shownIds: session?.shownMovieIds || [] });
+      },
+      messages,
+      tools: TOOLS,
+    });
+    if (first.answer !== null) {
+      answer = first.answer;
       if (answer) onToken(answer);
     } else {
-      // ponytail: one tool round, then a streamed answer; add a loop when a tool needs another tool's output.
-      const results = await runTools(calls, { userId, toolDeps, shownIds: session?.shownMovieIds || [], onEvent });
-      ui = collectUiPayload(results);
+      // ponytail: one tool round, then a streamed answer; raise `rounds` when a tool needs another tool's output.
+      ui = collectUiPayload(first.outcomes);
       if (ui.movies.length) onEvent({ type: 'movies', movies: ui.movies });
       ui.actions.forEach((action) => onEvent({ type: 'action', action }));
       if (ui.suggestions.length) onEvent({ type: 'suggestions', options: ui.suggestions });
-
-      answer = await streamAnswer({
-        messages: [
-          ...messages,
-          // Non-empty content: the Gemini provider drops tool_calls and an empty turn breaks it.
-          { role: 'assistant', content: first.content || 'Đang tra cứu dữ liệu.', tool_calls: calls },
-          ...results.map(({ call, out }) => ({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(out.result) })),
-        ],
-        onToken,
-        llmStream,
-        llmComplete,
-      });
+      answer = await streamAnswer({ messages: first.messages, onToken, llmStream, llmComplete });
     }
   } catch (error) {
     console.error('[chat] agent failed:', error.message);
