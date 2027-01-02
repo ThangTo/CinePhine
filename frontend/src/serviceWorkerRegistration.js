@@ -29,14 +29,25 @@ export function register(config = {}) {
       }
     });
 
-    workbox.addEventListener("controlling", () => {
-      config.onControlling?.();
+    workbox.addEventListener("controlling", (event) => {
+      config.onControlling?.(event);
     });
 
     workbox.register().catch((error) => {
       console.error("Service worker registration failed:", error);
     });
   });
+}
+
+/** Load the new bundle. The first install took over a page that is already the newest, so that one stays as it is. */
+export function reloadForUpdate({ isUpdate, isExternal }, reload = () => window.location.reload()) {
+  if (!isUpdate && !isExternal) return;
+  // A season's greeting would start over from the beginning.
+  if (document.querySelector(".season-welcome")) {
+    setTimeout(() => reloadForUpdate({ isUpdate, isExternal }, reload), 500);
+    return;
+  }
+  reload();
 }
 
 export function unregister() {

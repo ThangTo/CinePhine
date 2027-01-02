@@ -21,7 +21,7 @@ root.render(
 
 serviceWorkerRegistration.register({
   // Auto-update: activate the waiting service worker immediately,
-  // the "controlling" handler below reloads the page with the new bundle.
+  // reloadForUpdate then reloads the page with the new bundle.
   onUpdate: (workbox) => {
     if (typeof workbox.messageSkipWaiting === "function") {
       workbox.messageSkipWaiting();
@@ -29,7 +29,5 @@ serviceWorkerRegistration.register({
     }
     workbox.messageSW?.({ type: "SKIP_WAITING" });
   },
-  onControlling: () => {
-    window.location.reload();
-  },
+  onControlling: serviceWorkerRegistration.reloadForUpdate,
 });
