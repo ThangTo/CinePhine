@@ -145,4 +145,9 @@ test('the LLM may only pick a number that is in the list', async () => {
   assert.equal(await pickFromList('bộ sau', choices, answer('{"number":2}')), 2);
   for (const bad of ['{"number":3}', '{"number":0}', '{"number":"x"}', '{', null]) assert.equal(await pickFromList('gì đó', choices, answer(bad)), null);
   assert.equal(await pickFromList('gì đó', [{}, null], answer('{"number":1}')), null);
+  const never = async () => assert.fail('the LLM was asked');
+  const picks = (choice, confidence = 0.9) => async () => ({ choice, confidence });
+  assert.equal(await pickFromList('bộ sau', choices, never, picks('FILM_2')), 2);
+  for (const unsure of [picks('NONE'), picks('FILM_2', 0.2)]) assert.equal(await pickFromList('gì đó', choices, never, unsure), null);
+  assert.equal(await pickFromList('bộ sau', choices, answer('{"number":2}'), async () => null), 2);
 });

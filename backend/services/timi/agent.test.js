@@ -345,3 +345,46 @@ test('a sentence sent before it is surely finished never changes anything', asyn
   await assert.rejects(handleSentence({ transcript: 'thích phim này', context: { ...context }, history: [], user }), NotYetSaid);
   await assert.rejects(handleSentence({ transcript: 'tôi thích lồng tiếng hơn', context: { ...context }, history: [], user }), NotYetSaid);
 });
+
+const routed = (name, args) => async () => ({ toolCalls: [{ id: 'fast', type: 'function', function: { name, arguments: JSON.stringify(args) } }] });
+const stuck = () => new Promise(() => {});
+
+test('a fast choice is carried out without waiting for the LLM', async () => {
+  const out = await run(stuck, { route: routed('control_player', { action: 'VOLUME_DOWN' }) });
+  assert.deepEqual(out.commands.map((c) => c.action), ['VOICE_CMD_VOLUME_DOWN']);
+});
+
+test('a fast choice still passes the usual checks', async () => {
+  const out = await run(stuck, { context: { has_video: false }, route: routed('control_player', { action: 'PAUSE' }) });
+  assert.deepEqual(out.commands, []);
+  assert.match(out.reply, /mở một phim/);
+});
+
+test('the LLM and the fast choice start together, and the LLM goes on when there is no fast choice', async () => {
+  const { ask, asked } = script([call('control_player', { action: 'MUTE' })]);
+  let askedBefore;
+  const out = await run(ask, { route: async () => { await new Promise(setImmediate); askedBefore = asked.length; return null; } });
+  assert.equal(askedBefore, 1);
+  assert.equal(asked.length, 1);
+  assert.deepEqual(out.commands.map((c) => c.action), ['VOICE_CMD_MUTE']);
+});
+
+test('an unused LLM call that fails later harms nothing', async () => {
+  const out = await run(async () => { throw new Error('late'); }, { route: routed('navigate', { destination: 'HOME' }) });
+  await new Promise(setImmediate);
+  assert.equal(out.commands[0].payload.destination, 'HOME');
+});
+
+test('account numbers and the login request are said without the LLM', async () => {
+  const route = routed('get_my_account', { about: 'COINS' });
+  const member = await run(stuck, { route, user: { id: 'u' }, tool: async () => ({ result: { coins: 70 } }) });
+  assert.equal(member.reply, 'Bạn đang có 70 xu.');
+  const guest = await run(stuck, { route, tool: async () => require('../agent/movieTools').LOGIN_REQUIRED });
+  assert.match(guest.reply, /đăng nhập/);
+});
+
+test('the same tool chosen by the LLM is still answered in its own words', async () => {
+  const { ask } = script([call('get_my_account', { about: 'COINS' })], 'Bạn có 70 xu, chưa đủ mua Bông Tuyết.');
+  const out = await run(ask, { user: { id: 'u' }, tool: async () => ({ result: { coins: 70 } }), route: async () => null });
+  assert.match(out.reply, /chưa đủ/);
+});

@@ -1,13 +1,14 @@
 // Timi's one agent: the same LLM call can search films and control the page.
 const { complete, stream } = require('../llm');
 const { runRounds } = require('../agent/runRounds');
-const { loadUserProfile, fold } = require('../agent/movieTools');
+const { loadUserProfile, fold, LOGIN_REQUIRED } = require('../agent/movieTools');
 const { loadSiteKnowledge } = require('../agent/siteKnowledge');
 const { TOOLS: SHARED_TOOLS, ACCOUNT_TOOLS, executeTool } = require('../agent/tools');
 const { TOOLS: CONTROL_TOOLS, executeToolCalls } = require('./controlTools');
 const { getSystemPrompt } = require('./prompt');
 const { buttonFor, readScreen, planSteps, USE_PAGE } = require('./screen');
 const { onlyWhenSaid } = require('./early');
+const { pickAction, sayAccount } = require('./route');
 
 const TOOL_ROUNDS = 2; // plus one last call that may only speak, or open a film when the user wants that
 const SPOKEN_FILMS = 3;
@@ -117,7 +118,7 @@ async function writeAnswer({ request, ask, write, onSentence }) {
 
 async function runTimiAgent({
   transcript, context, history, user, onSentence, onWait, ask: askOnce = complete, write = stream, sharedTool = executeTool,
-  loadProfile = loadUserProfile, loadKnowledge = loadSiteKnowledge,
+  loadProfile = loadUserProfile, loadKnowledge = loadSiteKnowledge, route = pickAction,
 }) {
   const screen = readScreen(context);
   const userId = user?.id || null;
@@ -127,6 +128,15 @@ async function runTimiAgent({
   const ask = async (turn) => {
     const reply = await askOnce(turn);
     return isSpeech(reply.content) || reply.toolCalls?.length ? reply : askOnce(turn);
+  };
+  // Both start at once: a simple wish is chosen long before the LLM answers, and any other loses no time.
+  const choosing = route(transcript, context);
+  let chosen = null;
+  const askFirst = async (turn) => {
+    const answering = ask(turn);
+    answering.catch(() => {}); // it may fail after nobody waits for it any more
+    chosen = await choosing;
+    return chosen || answering;
   };
   const opens = wantsToOpen(transcript);
   let rounds = 0;
@@ -157,7 +167,8 @@ async function runTimiAgent({
     sayWait({ name, args });
     // With few films to choose from, the right one is easily left out.
     const wanted = args.next === 'continue' ? { ...args, count: undefined } : args;
-    const out = onPage(await sharedTool(name, wanted, { userId, shownIds }));
+    const got = await sharedTool(name, wanted, { userId, shownIds });
+    const out = onPage(chosen ? { ...got, say: got === LOGIN_REQUIRED ? 'Bạn đăng nhập để em xem giúp nhé.' : sayAccount(args.about, got.result) } : got);
     sayWait({ name, args, out });
     for (const { id, title } of out.movies || []) found.set(id, { id, title });
     return out;
@@ -166,7 +177,7 @@ async function runTimiAgent({
   const [profile, knowledge] = await Promise.all([loadProfile(userId), loadKnowledge()]);
   const request = { scope: 'TIMI', max_tokens: 400, temperature: 0.3 };
   const { answer, outcomes, messages } = await runRounds({
-    ask: (turn) => ask({ ...request, ...turn,
+    ask: (turn) => (rounds ? ask : askFirst)({ ...request, ...turn,
       ...(rounds++ === TOOL_ROUNDS && { tools: turn.tools.filter((t) => t.function.name === 'play_specific_movie') }),
       ...(!searched && forgotName(transcript) && { tool_choice: 'required' }) }),
     run,

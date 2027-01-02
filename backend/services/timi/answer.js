@@ -1,7 +1,19 @@
 const { complete } = require('../llm');
+const { decide } = require('../llm/decide');
 
 const ANSWERS = ['YES', 'NO', 'OTHER', 'UNCLEAR'];
 const MAX_QUESTION = 300;
+const SURE = 0.6;
+
+const QUESTION = {
+  instructions: 'Câu trả lời của người dùng (tiếng Việt nói tự nhiên, có thể là tiếng lóng hoặc sai chính tả) có nghĩa gì đối với câu hỏi của Timi?',
+  criteria: {
+    YES: 'Đồng ý làm đúng việc vừa hỏi, ngay bây giờ. Kể cả tiếng lóng như chốt, quất luôn, triển đi.',
+    NO: 'Từ chối, hoặc để lúc khác.',
+    OTHER: 'Hỏi lại điều gì đó, hoặc muốn một việc khác hay một món khác.',
+    UNCLEAR: 'Không hiểu được, hoặc còn phân vân.',
+  },
+};
 
 const TOOL = { type: 'function', function: {
   name: 'understand_answer',
@@ -12,8 +24,11 @@ const TOOL = { type: 'function', function: {
 } };
 
 // What the user means by a sentence that follows Timi's own question. Only an answer comes back: the page keeps what is to be done.
-async function readAnswer(transcript, question, ask = complete) {
+async function readAnswer(transcript, question, ask = complete, choose = decide) {
   const asked = question.replace(/["\s]+/g, ' ').trim().slice(0, MAX_QUESTION);
+  const picked = await choose('Trợ lý giọng nói Timi vừa hỏi: "' + asked + '"\nNgười dùng trả lời: "' + transcript + '"', QUESTION);
+  // A yes may spend coins, so a doubtful one is asked again.
+  if (picked) return picked.choice === 'YES' && picked.confidence < SURE ? 'UNCLEAR' : picked.choice;
   const { toolCalls } = await ask({
     scope: 'TIMI',
     messages: [

@@ -1,4 +1,18 @@
 const { complete } = require('./llm');
+const { decide } = require('./llm/decide');
+
+const SURE = 0.6;
+const QUESTION = {
+  instructions: 'Bình luận tiếng Việt này thuộc loại nào?',
+  criteria: {
+    safe: 'Bình thường, kể cả chê phim hoặc tiếng lóng không nhắm vào ai.',
+    spam: 'Quảng cáo, mời gọi, link lạ, chữ vô nghĩa.',
+    toxic: 'Chửi bới, xúc phạm người khác, thù ghét.',
+    spoiler: 'Tiết lộ tình tiết quan trọng của phim.',
+  },
+};
+// The small model gives no words, so the admin page gets these.
+const REASONS = { spam: 'Quảng cáo hoặc nội dung rác', toxic: 'Ngôn từ xúc phạm', spoiler: 'Tiết lộ nội dung phim' };
 
 const SYSTEM_PROMPT = `You are a Content Moderation AI for CinePhine.
 Your task is to analyze user comments and detect violations.
@@ -21,9 +35,13 @@ Input: "Phim như hạch, diễn viên ngu vãi"
 Output: { "flag": "toxic", "reason": "Ngôn từ xúc phạm, thô tục" }
 `;
 
-async function checkComment(content) {
+async function checkComment(content, { ask = complete, choose = decide } = {}) {
   try {
-    const response = await complete({
+    const picked = await choose('Bình luận dưới một phim: "' + content + '"', QUESTION);
+    if (picked?.confidence >= SURE) {
+      return picked.choice === 'safe' ? { flag: null, reason: null } : { flag: picked.choice, reason: REASONS[picked.choice] };
+    }
+    const response = await ask({
       scope: 'MODERATION',
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },

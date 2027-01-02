@@ -1,5 +1,6 @@
 // One spoken sentence in, a reply and page commands out.
 const { complete } = require('../llm');
+const { decide } = require('../llm/decide');
 const userService = require('../user.service');
 const movieService = require('../movie.service');
 const { fold, toMovieCard } = require('../agent/movieTools');
@@ -98,6 +99,7 @@ async function shortcut(text, user, context) {
   return null;
 }
 
+const SURE_FILM = 0.5;
 const PICK_TOOL = [{ type: 'function', function: {
   name: 'choose_film',
   description: 'Chọn một phim trong danh sách theo lời người dùng.',
@@ -105,10 +107,16 @@ const PICK_TOOL = [{ type: 'function', function: {
 } }];
 
 // Which film of the list the user means, as its number, or null when it is none of them.
-async function pickFromList(text, choices, ask = complete) {
+async function pickFromList(text, choices, ask = complete, choose = decide) {
   const titles = choices.slice(0, 12).map((c) => c?.title);
   if (!titles.length || !titles.every((title) => title && typeof title === 'string')) return null;
   const names = titles.map((title, i) => (i + 1) + '. ' + title.slice(0, 120));
+  const picked = await choose('Danh sách phim, số ở cuối tên là năm:\n' + names.join('\n') + '\nNgười dùng nói: "' + text + '"', {
+    instructions: 'Người dùng muốn phim nào trong danh sách? Câu đến từ micro nên có thể sai chính tả, và năm có thể đọc bằng chữ.',
+    criteria: { ...Object.fromEntries(names.map((name, i) => ['FILM_' + (i + 1), 'Phim số ' + name])),
+      NONE: 'Không rõ phim nào, không chọn, hoặc muốn phim khác ngoài danh sách.' },
+  });
+  if (picked) return picked.choice !== 'NONE' && picked.confidence >= SURE_FILM ? Number(picked.choice.slice(5)) : null;
   const result = await ask({
     scope: 'TIMI',
     messages: [
