@@ -33,6 +33,30 @@ jobs:
 
             cd backend
             npm ci --omit=dev
+            # One-time: settings for Timi's models. Remove once it has run.
+            ENV_BACKUP="$HOME/cinephine-env-before-jev"
+            read_env() { sed -n "s/^$1=//p" .env | tail -n 1 | tr -d "\r\"' "; }
+            uses_requesty() {
+              [ "$(read_env LLM_PROVIDER)" = compatible ] || return 1
+              case "$(read_env LLM_BASE_URL)" in https://router.requesty.ai/*) ;; *) return 1 ;; esac
+              for scope in TIMI CHATBOT DECISION; do
+                [ -z "$(read_env "${scope}_LLM_PROVIDER")$(read_env "${scope}_LLM_BASE_URL")$(read_env "${scope}_LLM_API_KEY")" ] || return 1
+              done
+            }
+            if uses_requesty; then
+              [ -f "$ENV_BACKUP" ] || (umask 077; cat .env > "$ENV_BACKUP")
+              [ -z "$(tail -c 1 .env)" ] || echo >> .env
+              for line in DECISION_LLM_MODEL=typesafe/jev-1.16.0 DECISION_LLM_TIMEOUT_MS=1000 \
+                TIMI_LLM_MODEL=openai/gpt-6-luna CHATBOT_LLM_MODEL=openai/gpt-6-luna RATE_LIMIT_MAX_TIMI=20; do
+                key="${line%%=*}"
+                echo "TIMI_ENV $key: '$(read_env "$key")' -> '${line#*=}'"
+                if grep -q "^$key=" .env; then sed -i "s|^$key=.*|$line|" .env; else echo "$line" >> .env; fi
+              done
+              echo "TIMI_ENV done"
+            else
+              echo "TIMI_ENV skipped: the server does not use Requesty for every scope"
+            fi
+
             pm2 startOrReload ecosystem.config.js --env production --update-env
             pm2 save
 
