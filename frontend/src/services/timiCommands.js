@@ -31,7 +31,7 @@ export function numbers(text) {
     .replace(/\b(mot|hai|ba|bon|tu|nam|sau|bay|tam|chin)\b/g, word => digits[word]);
 }
 
-const isComment = text => /^(?:(?:hey|timi|oi|lam|on|giup|minh|hay|cho|toi|em) )*(?:binh luan|comment)(?: |$)/.test(text);
+const isComment = text => /^(?:(?:hey|timi|oi|lam|on|giup|minh|hay|cho|toi|em) )*(?:(?:dang|viet|gui|de lai) (?:(?:giup|gium|dum|ho|cho|toi|minh|em|1|mot|cai|cau|them) )*)?(?:binh luan|comment)(?: |$)/.test(text);
 // A title follows "mở/xem/tìm ... phim", so a negative word there is a name, not a refusal.
 // "Thoát khỏi" (leave) and "xóa khỏi" (remove from) are not the refusal "khỏi" either.
 const beforeTitle = text => text.replace(/^((?:(?:hey|timi|ơi|hãy|cho|giúp|anh|em|tôi|mình)[\s,]+)*(?:mở|bật|xem|coi|phát|tìm)\s(?:.*?\s)?phim\s).*/iu, "$1").replace(/((?:thoát|xóa|xoá|bỏ|gỡ)(?: cái)?(?: bộ)?(?: phim)?(?: này)?(?: ra)?) khỏi/giu, "$1");
@@ -54,7 +54,8 @@ export function quickCommand(transcript) {
     .replace(/(?: (?:giup|cho) (?:anh|em|toi|minh))?(?: (?:nhe|di|nha|nay|luon|thoi|voi|dum|gium|a))*$/, ""))
     .replace(/^(?:dinh|nhin|dung) phi[mn]$/, "dung phim");
   for (const [pattern, name] of actions) if (pattern.test(words)) return cmd(name);
-  const text = numbers(words);
+  // "Một xíu", "tí xíu" and "một tẹo" all mean "một chút".
+  const text = numbers(words).replace(/\b(?:1 )?(?:(?:chut|ti) )?(?:xiu|teo)(?: (?:xiu|teo))?\b/, "1 chut");
   const known = pageCommand(text, words) || playerSetting(text);
   if (known) return cmd(...known);
   const ep = text.match(/^(?:(?:chuyen|mo|qua) )?(?:sang )?tap (\d{1,4})$/);
@@ -234,8 +235,26 @@ export function selectIndex(text) {
   return match ? Number(match[1]) - 1 : -1;
 }
 
+// "Mở đi", "có, mở phim đó cho tôi": words that name no film of their own.
+const opensOffer = text => /^(?:(?:co|u|uh|um|ok|oke|okay|duoc|dung|vang|da|roi|muon|hay) )*(?:mo|xem|coi|bat|phat|chieu)(?: (?:phim|bo|no|do|nay|ay|len|luon|ngay|giup|cho|toi|minh|em|anh|di|nhe|nha|a))*$/.test(text);
+
+// The one film Timi has just named. Without an ongoing talk, "mở đi" means the film on the page if there is one.
+function takeOffer(text, session) {
+  const { offer } = session;
+  if (!offer || offer.until < Date.now() || !(session.followUp || !playerState().video)) return;
+  const meant = opensOffer(fold(text)) || (session.followUp && accepts(text));
+  return meant ? offer : undefined;
+}
+
 async function single(text, session, navigate, signal) {
   const normalized = fold(text);
+  const offer = takeOffer(text, session);
+  session.offer = null;
+  if (offer) {
+    await execute(cmd("NAVIGATE_TO_WATCH", { id: offer.id }), session, navigate, signal);
+    session.chat = false;
+    return "Em mở phim " + offer.title + ".";
+  }
   const index = selectIndex(normalized);
   if (session.choices?.length && index >= 0 && session.choiceUntil > Date.now()) {
     const choice = session.choices[index];
@@ -259,9 +278,22 @@ async function single(text, session, navigate, signal) {
   const quick = quickCommand(text);
   if (quick) return (await execute(quick, session, navigate, signal)) || "Dạ được ạ!";
   const path = window.location.href;
-  const { data } = await http.post("/ai/command", {
-    transcript: text, context, history: session.history,
-  }, { signal, timeout: 30000, meta: { requiresAuth: true } });
+  let seen = 0;
+  // A slow answer arrives in lines: a word to wait, its first sentence, and last the whole result.
+  const onDownloadProgress = ({ event }) => {
+    const lines = String(event?.target?.responseText || "").split("\n").slice(0, -1);
+    if (signal.aborted || session.sequence || window.location.href !== path) return;
+    for (const line of lines.slice(seen)) {
+      const { wait, say } = JSON.parse(line);
+      if (wait) session.onWait?.(wait);
+      if (say) session.onSay?.(say);
+    }
+    seen = lines.length;
+  };
+  const response = await http.post("/ai/command", {
+    transcript: text, context, history: session.history, stream: true,
+  }, { signal, timeout: 30000, meta: { requiresAuth: true }, onDownloadProgress });
+  const data = typeof response.data === "string" ? JSON.parse(response.data.split("\n").pop()) : response.data;
   checkActive(signal);
   if (window.location.href !== path) throw Error("Đã đổi trang, em hủy lệnh vừa rồi.");
   session.preferredAudio = data.preferredAudio || session.preferredAudio;
@@ -269,6 +301,7 @@ async function single(text, session, navigate, signal) {
   if (data.movies?.length) {
     session.choices = data.movies;
     session.choiceUntil = Date.now() + 120000;
+    if (data.movies.length === 1 && !data.commands?.length) session.offer = { ...data.movies[0], until: session.choiceUntil };
     session.shown = [...(session.shown || []), ...data.movies.map(m => m.id)].slice(-30);
   }
   if (!data.success && session.sequence) throw Error(data.reply);

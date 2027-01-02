@@ -13,7 +13,9 @@ const parse = text => {
 describe("what the user may ask of the page", () => {
   test.each([
     ["Cuộn xuống", { direction: "DOWN" }], ["Kéo lên", { direction: "UP" }], ["Cuộn xuống nữa đi", { direction: "DOWN" }],
-    ["Cuộn xuống một chút", { direction: "DOWN", amount: "SMALL" }], ["Lướt xuống nhiều hơn", { direction: "DOWN", amount: "LARGE" }],
+    ["Cuộn xuống một chút", { direction: "DOWN", amount: "SMALL" }],
+    ...["Cuộn xuống một xíu", "Cuộn xuống xíu", "Kéo xuống một tẹo", "Cuộn xuống tí xíu", "Lướt xuống chút xíu thôi", "Cuộn xuống thêm xíu nữa đi"]
+      .map(text => [text, { direction: "DOWN", amount: "SMALL" }]), ["Lướt xuống nhiều hơn", { direction: "DOWN", amount: "LARGE" }],
     ["Cuộn xuống cuối trang", { to: "BOTTOM" }], ["Cuộn xuống cuối trang giúp tôi nhé", { to: "BOTTOM" }],
     ["Kéo xuống dưới cùng", { to: "BOTTOM" }], ["Cuộn tới cuối", { to: "BOTTOM" }], ["Xuống cuối trang web luôn", { to: "BOTTOM" }],
     ["Tôi muốn cuộn xuống hết trang", { to: "BOTTOM" }], ["Xuống tận cuối trang", { to: "BOTTOM" }],
@@ -24,10 +26,24 @@ describe("what the user may ask of the page", () => {
 
   test.each([
     ["Cuộn xuống chỗ phim mới cập nhật, phim mới nhất", "phim moi cap nhat phim moi nhat"], ["Kéo xuống phim mới nhất đi", "phim moi nhat"],
+    ["Cuộn tới một phim mới nhất", "1 phim moi nhat"], ["Cuộn xuống mấy phim mới ra", "may phim moi ra"],
     ["Cuộn tới phần phim đang thịnh hành", "phim dang thinh hanh"], ["Xuống mục top 10 phim lẻ", "top 10 phim le"],
     ["Lướt xuống chỗ phim chiếu rạp giúp tôi", "phim chieu rap"],
     ["Cho mình coi cái mục phim mới cập nhật ở phía dưới", "phim moi cap nhat"],
   ])("%s", (text, section) => expect(parse(text)).toEqual(["SCROLL", { section }]));
+
+  test.each(["Cuộn xuống vừa màn hình xem phim", "Cuộn tới khung phim", "Kéo lên khung xem phim đi", "Cuộn cho khung phim nằm giữa màn hình", "Cuộn xuống trình phát"])(
+    "%s brings the player into view", text => expect(parse(text)).toEqual(["SCROLL", { to: "PLAYER" }]));
+
+  test("other words about the screen are left for the server to understand", () => {
+    for (const text of ["Cuộn sao cho vừa khít màn hình", "Kéo xuống một màn hình", "Căn phim ra giữa màn hình"]) expect([text, parse(text)]).toEqual([text, null]);
+    expect(parse("Cuộn tới khung phim mới cập nhật")?.[1].to).toBeUndefined();
+  });
+
+  test("words that name no section are left for the server to understand", () => {
+    for (const text of ["Cuộn xuống một đoạn ngắn", "Cuộn xuống từ từ", "Kéo lên khoảng nửa màn hình"]) expect([text, parse(text)]).toEqual([text, null]);
+    expect(parse("Cuộn xuống mục gia đình là số một")).toEqual(["SCROLL", { section: "gia dinh la so 1" }]);
+  });
 
   test("a place in the film is not a section of the page", () => {
     for (const text of ["Kéo tới cuối phim", "Kéo tới phút 30", "Kéo phim tới đoạn cuối", "Cuộn xuống tập 5", "Kéo xuống phim", "Xem Mục Tiêu Cuối Cùng"])
@@ -138,6 +154,25 @@ describe("carrying it out", () => {
     expect(top).toBe(8000 - window.innerHeight);
   });
 
+  // The header always covers the top 60 pixels.
+  const player = tall => {
+    document.body.innerHTML = '<header></header><div class="watch-player"></div>';
+    document.querySelector("header").getBoundingClientRect = () => ({ bottom: 60 });
+    const el = document.querySelector(".watch-player");
+    el.getClientRects = () => [1];
+    el.getBoundingClientRect = () => ({ top: 1000 - top, height: tall });
+  };
+  test.each([["in the middle of what the header leaves free", 508, 60 + 100], ["in the middle of the screen when it is too tall for that", 728, 20]])(
+    "the player ends up %s", async (_, tall, above) => {
+      height = 8000;
+      player(tall);
+      for (const from of [0, 3000]) {
+        top = from;
+        await scrollPage({ to: "PLAYER" }, signal);
+        expect(1000 - top).toBe(above);
+      }
+    });
+
   test("the user's own scrolling wins", async () => {
     const moving = scrollPage({ to: "BOTTOM" }, signal);
     window.dispatchEvent(new Event("wheel"));
@@ -165,12 +200,20 @@ describe("carrying it out", () => {
   const titles = ["Top 10 người xem hàng đầu", "🔥 Phim Đang Viral", "Phim Mới Cập Nhật", "Phim Đang Thịnh Hành", "Top 10 Phim Lẻ Tuần Này"];
 
   test.each([["phim moi cap nhat phim moi nhat", 2], ["phim moi nhat", 2], ["phim moi", 2], ["phim hot", 3],
+    ["1 phim moi nhat", 2], ["một phim mới nhất", 2], ["bo phim moi nhat hien tai", 2], ["may phim moi ra", 2], ["nhung phim vua ra mat", 2],
+    ["phim moi phat hanh gan day", 2], ["danh sach phim moi len", 2],
     ["top 10 phim le", 4], ["bang xep hang", 0]])(
     "%s is found by its heading, even before it has loaded", async (section, index) => {
       home(...titles);
       await scrollPage({ section }, signal);
       expect(top).toBe(600 + index * 900 - 100);
     }, 15000);
+
+  test("a kind of film the page has no section for is not taken for the newest films", async () => {
+    height = 8000;
+    home(...titles);
+    await expect(scrollPage({ section: "phim han quoc moi nhat" }, signal)).rejects.toThrow(/không thấy/);
+  }, 15000);
 
   test("a heading this page does not have is said plainly, and the page goes back", async () => {
     height = 8000;

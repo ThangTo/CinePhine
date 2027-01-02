@@ -83,11 +83,11 @@ const TOOLS = [
     type: 'function',
     function: {
       name: 'scroll_page',
-      description: 'Cuộn TRANG WEB (không phải tua phim). Dùng to khi người dùng nêu đích đến: cuối trang=BOTTOM, đầu trang=TOP. Dùng section khi họ nêu tên một mục trên trang (vd "chỗ phim mới cập nhật"). Dùng direction khi chỉ cuộn một đoạn.',
+      description: 'Cuộn TRANG WEB (không phải tua phim). Dùng to khi người dùng nêu đích đến: cuối trang=BOTTOM, đầu trang=TOP, khung đang chiếu phim nằm vừa vặn giữa màn hình=PLAYER. Dùng section khi họ nêu tên một mục trên trang (vd "chỗ phim mới cập nhật"). Dùng direction khi chỉ cuộn một đoạn.',
       parameters: {
         type: 'object',
         properties: {
-          to: { type: 'string', enum: ['TOP', 'MIDDLE', 'BOTTOM', 'COMMENTS', 'EPISODES'] },
+          to: { type: 'string', enum: ['TOP', 'MIDDLE', 'BOTTOM', 'COMMENTS', 'EPISODES', 'PLAYER'] },
           section: { type: 'string', description: 'Tên mục đúng như người dùng nói, vd: "phim mới cập nhật", "top 10 phim lẻ".' },
           direction: { type: 'string', enum: ['UP', 'DOWN'] },
           amount: { type: 'string', enum: ['SMALL', 'LARGE'], description: 'SMALL=một chút, LARGE=nhiều. Bỏ qua nếu không nói.' },

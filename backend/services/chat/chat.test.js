@@ -322,6 +322,13 @@ test('search_movies: films with too few votes are still found when nothing passe
   assert.match(out.result.scoreNote, /chưa lọc theo điểm/);
 });
 
+test('a film asked for by name is the one with exactly that name, not the first search hit', async () => {
+  const rows = [{ ...movie('wrong'), title: 'Mai Mối Siêu Đẳng' }, { ...movie('right'), title: 'Mai' }];
+  const movieService = { search: async () => ({ data: rows }), getById: async (id) => rows.find((m) => m.id === id) };
+  const out = await executeTool('get_movie_details', { title: 'mai' }, { deps: { movieService, models: {} } });
+  assert.deepEqual(out.movies.map((m) => m.id), ['right']);
+});
+
 test('asking back tells the answering turn that no film was searched', async () => {
   const { result } = await executeTool('suggest_replies', { options: ['Vui vẻ', 'Tùy bạn chọn'] }, {});
   assert.match(result.instruction, /Chưa tìm phim/);
@@ -366,4 +373,44 @@ test('taste profile: favorites and high ratings outweigh history; low ratings an
   assert.equal(tasteReason(m('x1', ['vien-tuong'], { director: ['Dao Dien A'] }), taste), 'Vì bạn thích Phim f1');
   assert.equal(tasteReason(m('x2', ['hanh-dong', 'vien-tuong']), taste), 'Cùng thể loại HANH-DONG bạn hay xem');
   assert.equal(tasteReason(m('x3', ['tinh-cam']), taste), undefined);
+});
+
+test('a described film is looked up by its main idea and by all the words, and the LLM sees the synopsis', async () => {
+  const asked = [];
+  const row = (id, title) => ({ ...movie(id), title, description: '<p>Tóm tắt ' + title + '</p>' });
+  const movieService = {
+    getFilterOptions: async () => ({}),
+    search: async (words, opts) => {
+      asked.push(opts);
+      return { data: opts.plot ? [row('w1', 'Từ 1'), row('p1', 'Ý 1')] : [row('p1', 'Ý 1'), row('p2', 'Ý 2')] };
+    },
+  };
+  const find = (args) => executeTool('search_movies', args, { deps: { movieService, models: {} } });
+  const out = await find({ theme: 'phiên dịch viên, thông dịch viên', details: 'diễn viên, người nổi tiếng' });
+  assert.deepEqual(asked.map((o) => [o.themes, o.plot]), [
+    [['phiên dịch viên', 'thông dịch viên'], undefined],
+    [undefined, 'phiên dịch viên, thông dịch viên, diễn viên, người nổi tiếng'],
+  ]);
+  assert.deepEqual(out.movies.map((m) => m.id), ['p1', 'w1', 'p2']);
+  assert.equal(out.result.movies[0].synopsis, 'Tóm tắt Ý 1');
+
+  asked.length = 0;
+  await find({ details: 'phiên dịch viên' });
+  assert.deepEqual(asked.map((o) => o.plot), ['phiên dịch viên']);
+});
+
+test('the words of a description are searched in the synopsis only', async (t) => {
+  const pipelines = [];
+  t.mock.method(require('../../models/movie.model'), 'aggregate', async (pipeline) => { pipelines.push(pipeline); return []; });
+  await require('../movie.service').search('x', { plot: 'phiên dịch viên, diễn viên' });
+  const { compound } = pipelines[0][0].$search;
+  assert.ok(compound.must.some((c) => c.text?.path === 'content' && c.text.query === 'phiên dịch viên, diễn viên'));
+  assert.equal(compound.should, undefined);
+});
+
+test('a search by name puts the film with exactly that name first', async () => {
+  const rows = [...Array(8)].map((_, i) => ({ ...movie('m' + i), title: 'Bố Già ' + (i + 2) })).concat({ ...movie('exact'), title: 'Bố Già' });
+  const movieService = { search: async (q, { limit }) => ({ data: rows.slice(0, limit) }), getFilterOptions: async () => ({}) };
+  const out = await executeTool('search_movies', { query: 'bố già' }, { deps: { movieService, models: {} } });
+  assert.deepEqual([out.movies[0].id, out.movies[1].id], ['exact', 'm0']);
 });

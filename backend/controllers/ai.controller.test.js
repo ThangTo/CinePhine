@@ -245,6 +245,30 @@ test('comment dictation takes precedence over words inside the draft', async t =
   assert.match(rejected.directReply, /nói rõ/);
 });
 
+test('the words that ask Timi to post are not part of the comment', () => {
+  const { interactionIntent, getVoiceTokens } = require('../services/timi/quickCommands');
+  const draft = (text) => interactionIntent(getVoiceTokens(text));
+  for (const [text, content] of [
+    ['Đăng bình luận giúp tôi là phim hay quá', 'phim hay quá'],
+    ['Đăng bình luận giúp tôi phim hay quá', 'phim hay quá'],
+    ['Timi ơi, đăng giúp tôi một bình luận là Phim hay quá!', 'Phim hay quá!'],
+    ['Bình luận giúp mình: phim hay quá', 'phim hay quá'],
+    ['Viết bình luận cho phim này là diễn viên đóng đỉnh', 'diễn viên đóng đỉnh'],
+    ['Để lại bình luận với nội dung là nhạc phim hay', 'nhạc phim hay'],
+    ['Bình luận hộ tôi rằng là phim hay', 'phim hay'],
+    ['Đăng bình luận cho tôi phim hay quá', 'phim hay quá'],
+    // These words belong to the comment itself.
+    ['Bình luận cho mình xin tên nhạc phim', 'cho mình xin tên nhạc phim'],
+    ['Bình luận mình là fan của Trấn Thành', 'mình là fan của Trấn Thành'],
+    ['Bình luận họ diễn hay quá', 'họ diễn hay quá'],
+    ['Bình luận lạ quá', 'lạ quá'],
+    ['Bình luận nội dung phim hay quá', 'nội dung phim hay quá'],
+    ['Bình luận cho phim này 10 điểm', 'cho phim này 10 điểm'],
+  ]) assert.deepEqual([text, draft(text)], [text, { action: 'COMMENT', comment_text: content }]);
+  assert.deepEqual(draft('Đăng bình luận giúp tôi'), { action: 'COMMENT' });
+  assert.notEqual(draft('Đăng ký premium')?.action, 'COMMENT');
+});
+
 test('a corrupted seek transcript never guesses a duration', async () => {
   const { processVoiceCommand } = require('./ai.controller');
   const result = await processVoiceCommand({ body: { transcript: 'Tua, đường dây', context: { has_video: true } } }, { json: x => x });
@@ -389,4 +413,23 @@ test('looking for a film by name uses the search page, with only the name in it'
     const { commands } = await processVoiceCommand({ body: { transcript, context: { current_path: '/' } } }, { json: x => x });
     assert.deepEqual(commands, [{ action: 'VOICE_CMD_NAVIGATE', payload: { destination: 'SEARCH', search_query: query } }], transcript);
   }
+});
+
+test('a real response takes the waiting line, the first sentence and the whole answer', async (t) => {
+  const timi = require('../services/timi');
+  const { processVoiceCommand } = require('./ai.controller');
+  t.mock.method(timi, 'handleSentence', async ({ onWait, onSentence }) => {
+    onWait('Đợi em xíu.');
+    onSentence('Câu đầu.');
+    return { success: true, commands: [], reply: 'Câu đầu. Câu sau.' };
+  });
+  const app = require('express')();
+  app.post('/', require('express').json(), processVoiceCommand);
+  const server = app.listen(0);
+  t.after(() => server.close());
+  const res = await fetch('http://127.0.0.1:' + server.address().port, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ transcript: 'tóm tắt phim', stream: true }),
+  });
+  const lines = (await res.text()).trim().split('\n').map((line) => JSON.parse(line));
+  assert.deepEqual(lines.map((line) => line.wait || line.say || line.reply), ['Đợi em xíu.', 'Câu đầu.', 'Câu đầu. Câu sau.']);
 });

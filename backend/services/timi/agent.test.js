@@ -12,14 +12,14 @@ function script(...turns) {
   const ask = async (request) => {
     asked.push(request);
     const turn = turns[asked.length - 1];
-    assert.ok(turn, 'asked the LLM once too often');
+    assert.ok(turn !== undefined, 'asked the LLM once too often');
     return typeof turn === 'string' ? { content: turn, toolCalls: [] } : { content: '', toolCalls: turn };
   };
   return { ask, asked };
 }
-const run = (ask, { transcript = 'câu nói', films = KOREAN, context = {}, user = null, tool } = {}) => runTimiAgent({
+const run = (ask, { transcript = 'câu nói', films = KOREAN, context = {}, user = null, tool, ...rest } = {}) => runTimiAgent({
   transcript, context: { has_video: true, ...context }, history: [], user, ask,
-  filmTool: tool || (async () => ({ result: { count: films.length }, movies: films })), loadProfile: async () => null,
+  filmTool: tool || (async () => ({ result: { count: films.length }, movies: films })), loadProfile: async () => null, ...rest,
 });
 
 test('a list of films is read out after one LLM call', async () => {
@@ -95,4 +95,171 @@ test('a film is saved only when the sentence asks for it', async () => {
     await run(save().ask, { transcript, tool: async (name) => { used.push(name); return { result: { ok: true } }; } });
     assert.equal(used.length, saved, transcript);
   }
+});
+
+test('the first sentence of a long answer is handed over while the rest is still being written', async () => {
+  const { ask, asked } = script([call('get_movie_details', { title: 'Phim A' })]);
+  const events = [];
+  const out = await runTimiAgent({
+    transcript: 'phim A nói về gì', context: {}, history: [], user: null, ask, loadProfile: async () => null,
+    filmTool: async () => ({ result: { description: 'x' }, movies: [KOREAN[0]] }),
+    onSentence: (text) => events.push(text),
+    write: async ({ tools, onToken }) => {
+      assert.equal(tools, undefined);
+      for (const token of ['**Phim', ' A** được 7.5', ' điểm, kể về ông Ba Sang.', ' Ông', ' thương con.']) { onToken(token); events.push('…'); }
+      return { content: '**Phim A** được 7.5 điểm, kể về ông Ba Sang. Ông thương con.' };
+    },
+  });
+  assert.equal(asked.length, 1);
+  assert.deepEqual(events, ['…', '…', '…', 'Phim A được 7.5 điểm, kể về ông Ba Sang.', '…', '…']);
+  assert.equal(out.reply, 'Phim A được 7.5 điểm, kể về ông Ba Sang. Ông thương con.');
+});
+
+test('the controller sends the first sentence ahead only to a page that asked for it', async (t) => {
+  const timi = require('./index');
+  const path = require.resolve('../../controllers/ai.controller');
+  delete require.cache[path];
+  const answer = { success: true, reply: 'Một. Hai.' };
+  t.mock.method(timi, 'handleSentence', async ({ onSentence, onWait }) => { onWait?.('Đợi em.'); onSentence?.('Một.'); return answer; });
+  const { processVoiceCommand } = require(path);
+  const send = async (body) => {
+    const sent = [];
+    const res = { headersSent: false, set: () => res, write: (x) => { res.headersSent = true; sent.push(x); }, end: (x) => sent.push(x), json: (x) => sent.push(x) };
+    await processVoiceCommand({ body: { transcript: 'x', ...body } }, res);
+    return sent;
+  };
+  assert.deepEqual(await send({}), [answer]);
+  assert.deepEqual((await send({ stream: true })).map((line) => JSON.parse(line)), [{ wait: 'Đợi em.' }, { say: 'Một.' }, answer]);
+  delete require.cache[path];
+});
+
+test('details of a film with another name leave the LLM one more try', async () => {
+  const { ask, asked } = script([call('get_movie_details', { title: 'Mai' })], [call('get_movie_details', { title: 'Phim A' })], 'Phim A của đạo diễn B.');
+  const out = await run(ask, { films: KOREAN.slice(0, 1) });
+  assert.ok(asked[1].tools);
+  assert.equal(out.reply, 'Phim A của đạo diễn B.');
+});
+
+test('the user hears that Timi is searching only when the answer needs another turn of the LLM', async () => {
+  const waits = async (turns, films = KOREAN) => {
+    const said = [];
+    await runTimiAgent({ transcript: 'x', context: {}, history: [], user: null, ask: script(...turns).ask, loadProfile: async () => null,
+      filmTool: async () => ({ result: {}, movies: films }), onWait: (text) => said.push(text) });
+    return said;
+  };
+  assert.deepEqual(await waits([[call('search_movies', { genre: 'hài', next: 'list' })]]), []);
+  assert.deepEqual(await waits([[call('control_player', { action: 'MUTE' })]]), []);
+  const twice = await waits([[call('search_movies', { theme: 'x', next: 'continue' })], [call('search_movies', { query: 'y', next: 'continue' })], 'Đó là Phim A.']);
+  assert.equal(twice.length, 1);
+  assert.match(twice[0], /đang tìm phim/);
+  assert.match((await waits([[call('get_movie_details', { title: 'Phim A' })], 'Phim A hay.']))[0], /thông tin phim/);
+  assert.match((await waits([[call('search_movies', { genre: 'x', next: 'list' })], 'Em không thấy.'], []))[0], /đang tìm phim/);
+});
+
+test('an empty answer is asked for once more before Timi gives up', async () => {
+  const again = script('', 'Chào bạn.');
+  assert.equal((await run(again.ask)).reply, 'Chào bạn.');
+  const silent = script('', '');
+  assert.match((await run(silent.ask)).reply, /nói lại giúp em/);
+  assert.equal(silent.asked.length, 2);
+});
+
+test('between two turns the LLM sees no words it could repeat out loud', async () => {
+  const { ask, asked } = script([call('search_movies', { query: 'A', next: 'continue' })], 'Đó là Phim A.');
+  await run(ask);
+  const between = asked[1].messages.find((m) => m.tool_calls);
+  assert.ok(between.content);
+  assert.equal(between.content.trim(), '');
+});
+
+test('the LLM sees the full result when it still has to choose, whatever number it asked for', async () => {
+  const counts = [];
+  const tool = async (name, args) => { counts.push(args.count); return { result: {}, movies: KOREAN }; };
+  await run(script([call('search_movies', { theme: 'x', count: 3, next: 'continue' })], 'Đó là Phim A.').ask, { tool });
+  await run(script([call('search_movies', { theme: 'x', count: 3, next: 'list' })]).ask, { tool });
+  assert.deepEqual(counts, [undefined, 3]);
+});
+
+test('a film whose name the user forgot is always searched for before Timi answers', async () => {
+  const first = async (transcript) => {
+    const { ask, asked } = script([call('search_movies', { query: 'A', next: 'continue' })], 'Đó là Phim A.');
+    await run(ask, { transcript });
+    assert.equal(asked[1].tool_choice === 'required', false);
+    return asked[0].tool_choice;
+  };
+  for (const text of ['Cái phim mà tiếng yêu rồi dịch được không, thì cái phim đó là phim gì?', 'Tôi nhớ có phim gì về một anh phiên dịch viên',
+    'phim gì mà hạ cánh chỗ của em đó', 'có phim nào về nhóm bạn chơi điện thoại không', 'phim đó tên gì nhỉ']) assert.equal(await first(text), 'required', text);
+  for (const text of ['Có phim gì coi không', 'Phim này tên gì', 'Dừng phim', 'Cảm ơn em']) assert.equal(await first(text), 'auto', text);
+});
+
+test('a slightly misspelled tool name still runs, and a tool call written out as words is never spoken', async () => {
+  const used = [];
+  const tool = async (name) => { used.push(name); return { result: {}, movies: KOREAN }; };
+  for (const name of ['searchmovies', 'functions.search_movies', 'SearchMovies']) {
+    const out = await run(script([call(name, { query: 'A', next: 'continue' })], 'Đó là Phim A.').ask, { tool });
+    assert.equal(out.reply, 'Đó là Phim A.');
+  }
+  assert.deepEqual(used, ['search_movies', 'search_movies', 'search_movies']);
+  const leaked = '{"query":"tiếng yêu","next":"continue"} to=searchmovies';
+  assert.equal((await run(script(leaked, 'Chào bạn.').ask)).reply, 'Chào bạn.');
+  assert.match((await run(script(leaked, leaked).ask)).reply, /nói lại giúp em/);
+});
+
+test('tool calls the LLM packs into one "parallel" call all run', async () => {
+  const used = [];
+  const tool = async (name, args) => { used.push([name, args.query || args.theme]); return { result: {}, movies: KOREAN }; };
+  const packed = { tool_uses: [
+    { recipient_name: 'functions.search_movies', parameters: { query: 'A', next: 'continue' } },
+    { recipient_name: 'functions.search_movies', parameters: { theme: 'x', next: 'continue' } },
+  ] };
+  const { ask, asked } = script([call('multi_tool_use.parallel', packed)], 'Đó là Phim A.');
+  assert.equal((await run(ask, { tool })).reply, 'Đó là Phim A.');
+  assert.deepEqual(used, [['search_movies', 'A'], ['search_movies', 'x']]);
+  const ids = asked[1].messages.find((m) => m.tool_calls).tool_calls.map((c) => c.id);
+  assert.equal(new Set(ids).size, 2);
+  assert.deepEqual(asked[1].messages.filter((m) => m.role === 'tool').map((m) => m.tool_call_id), ids);
+});
+
+test('only the films Timi really named are offered, not everything it looked at', async () => {
+  const films = [film('a'.repeat(24), 'Yêu'), film('b'.repeat(24), 'Lạ'), film('c'.repeat(24), 'X'), film('d'.repeat(24), 'Tiếng Yêu Này, Anh Dịch Được Không?')];
+  const named = async (reply) => (await run(script([call('search_movies', { query: 'A', next: 'continue' })], reply).ask, { films })).movies.map((m) => m.id[0]);
+  assert.deepEqual(await named('Đó là “Tiếng yêu này, anh dịch được không?”. Bạn có muốn mở không?'), ['d']);
+  assert.deepEqual(await named('Có thể là Lạ hoặc X.'), ['b', 'c']);
+  assert.deepEqual(await named('Em chưa chắc lắm.'), ['a', 'b', 'c']);
+});
+
+test('after two searches Timi can still open the film when that was the wish, and only then', async () => {
+  const twice = [[call('search_movies', { genre: 'x', next: 'continue' })], [call('search_movies', { theme: 'y', next: 'continue' })]];
+  const opening = script(...twice, [call('play_specific_movie', { movie_name: 'Phim A', movie_id: KOREAN[0].id })]);
+  const out = await run(opening.ask, { transcript: 'kiếm phim ma Hàn Quốc rồi bật luôn bộ đầu tiên' });
+  assert.equal(out.commands[0].payload.id, KOREAN[0].id);
+  assert.deepEqual(opening.asked[2].tools.map((t) => t.function.name), ['play_specific_movie']);
+
+  const asking = script(...twice, 'Đó là Phim A.');
+  assert.equal((await run(asking.ask, { transcript: 'phim gì về con ma' })).reply, 'Đó là Phim A.');
+  assert.equal(asking.asked[2].tools, undefined);
+});
+
+test('the answer opens with words that fit the question, or the usual ones when those would be wrong', async () => {
+  const answer = async (intro, films = KOREAN.slice(0, 1), result = {}) => (await run(
+    script([call('search_movies', { sort: 'views', next: 'list', intro })]).ask, { tool: async () => ({ result, movies: films }) })).reply;
+  assert.equal(await answer('Phim nhiều lượt xem nhất là'), 'Phim nhiều lượt xem nhất là Phim A. Bạn có muốn xem không?');
+  assert.equal(await answer('Ba phim mới nhất là:', KOREAN), 'Ba phim mới nhất là Phim A, Phim B, Phim C. Bạn chọn phim thứ mấy?');
+  for (const bad of [undefined, '', 7, '{"query":"x"}', 'x'.repeat(200)]) assert.match(await answer(bad), /^Em gợi ý Phim A\./);
+  // The search had to drop a condition, so the words written before it may promise too much.
+  assert.match(await answer('Phim điểm cao nhất là', undefined, { scoreNote: 'chưa lọc theo điểm' }), /^Em gợi ý/);
+});
+
+test('an answer that breaks off or runs too long ends with a whole sentence', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const answer = (write) => run(script([call('search_movies', { query: 'A', next: 'continue' })], [call('search_movies', { query: 'B', next: 'continue' })], 'Không dùng.').ask,
+    { transcript: 'phim gì về con ma', onSentence: () => {}, write });
+  const broken = await answer(async ({ onToken }) => {
+    for (const token of ['Phim kể về một ngôi sao.', ' Họ đi khắp thế giới.', ' H']) onToken(token);
+    throw new Error('mất kết nối');
+  });
+  assert.equal(broken.reply, 'Phim kể về một ngôi sao. Họ đi khắp thế giới.');
+  const sentence = 'Phim này kể một câu chuyện rất dài về hai người.';
+  const long = await answer(async () => ({ content: Array(12).fill(sentence).join(' ') }));
+  assert.equal(long.reply, Array(8).fill(sentence).join(' '));
 });

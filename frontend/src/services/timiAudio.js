@@ -17,6 +17,14 @@ export async function getAudio(text, signal) {
   return data.audioUrl;
 }
 
+/** A player that is already loading `text`, so that it can follow another sentence without a gap. */
+async function prepare(text, player, signal) {
+  if (!canStream()) return player;
+  const next = new Audio(await getAudio(text, signal));
+  next.preload = "auto";
+  return next;
+}
+
 // Wait for speech to end before listening again. The action has already run.
 // Without a clip Timi stays silent: the reply is on the screen, and browser voices differ or are missing.
 export async function speak(text, player, signal) {
@@ -35,7 +43,17 @@ export async function speak(text, player, signal) {
     }
     signal.addEventListener("abort", stop);
     player.onended = player.onerror = stop;
-    player.src = url;
+    if (player.src !== url || player.error) player.src = url;
     player.play().catch(stop);
   });
+}
+
+/** Returns say(text), which speaks each text after the one before it and resolves once that is over. */
+export function inTurn(player, signal) {
+  let last;
+  return text => {
+    const voice = last && text ? prepare(text, player, signal).catch(() => player) : player;
+    last = Promise.resolve(last).then(async () => speak(text, await voice, signal));
+    return last;
+  };
 }

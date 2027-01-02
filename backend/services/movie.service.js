@@ -1181,6 +1181,9 @@ const search = async (q, options = {}) => {
     // so a title that merely shares a word ("Ma Oi" for "thay ma") does not outrank real hits.
     const themed = Array.isArray(filters.themes) && filters.themes.length > 0;
     if (themed) mustConditions.push({ phrase: { query: filters.themes, path: 'content' } });
+    // A film the user describes (chat): any of the words, the rare ones count most.
+    if (filters.plot) mustConditions.push({ text: { query: filters.plot, path: 'content' } });
+    const bySynopsis = themed || Boolean(filters.plot);
 
     // --- BƯỚC 2: Xây dựng điều kiện Tìm kiếm (SHOULD) ---
     // Logic thông minh để loại bỏ kết quả rác
@@ -1249,7 +1252,7 @@ const search = async (q, options = {}) => {
           compound: {
             must: mustConditions, // Phải thỏa mãn Filter
             // Nên thỏa mãn từ khóa (bắt buộc ít nhất 1); theme search scores on the synopsis only
-            ...(themed ? {} : { should: shouldConditions, minimumShouldMatch: 1 }),
+            ...(bySynopsis ? {} : { should: shouldConditions, minimumShouldMatch: 1 }),
           },
           count: { type: 'total' }, // Đếm tổng số kết quả
         },
@@ -1309,6 +1312,7 @@ const search = async (q, options = {}) => {
         $project: {
           // Chỉ lấy field cần thiết
           name: 1,
+          ...(bySynopsis ? { content: 1 } : {}),
           original_name: 1,
           slug: 1,
           thumb_url: 1,

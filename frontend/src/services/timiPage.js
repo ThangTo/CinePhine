@@ -25,8 +25,12 @@ const named = [
   [/^bo loc$/, "FILTER"], [/^tim kiem$/, "SEARCH"], [/^chu$/, "HOME"], [/^(?:ca nhan|ho so|tai khoan)$/, "PROFILE"],
 ];
 
+// "Khung phim", but not "khung phim mới cập nhật". Other ways to say it are left to the server.
+// "Nằm" arrives as 5, like "năm".
+const playerFrame = /\b(?:trinh phat|(?:khung|man hinh)(?: (?:xem|chieu|phat|hinh))* (?:phim|video))(?= (?:vua|5|vao|ra|o|cho|can|len|xuong)\b|$)/;
 function scroll(text) {
   const verb = /^(?:cuon|keo|luot|truot|scroll)\b/.test(text);
+  if (verb && playerFrame.test(text)) return { to: "PLAYER" };
   if (/\b(?:phim|phut|giay|tap \d+)\b/.test(text)) return;
   const go = "(?:(?:cuon|keo|luot|truot|scroll|di|nhay|xem|mo|xuong|len|ve|toi|den|qua) )+";
   const section = text.match(new RegExp("^" + go + "(?:phan |muc |cho |khu )?(binh luan|danh sach tap|chon tap)$"));
@@ -44,12 +48,14 @@ function scroll(text) {
 }
 
 // "Kéo tới cuối phim" and "cuộn xuống phần 2" are not about a heading on the page.
-const notHeading = /\b(?:phut|giay|tap \d+)\b|^(?:(?:phim|doan|phan|trang|web|dau|cuoi|giua|gan|het|tiep|theo|nua|them|chut|ti|it|nhieu|manh|hon|tren|duoi|cung|cua|\d+)(?: |$))+$/;
+const notHeading = /\b(?:phut|giay|tap \d+|man hinh)\b|^(?:(?:phim|doan|phan|trang|web|dau|cuoi|giua|gan|het|tiep|theo|nua|them|chut|ti|it|nhieu|manh|hon|tren|duoi|cung|cua|\d+)(?: |$))+$/;
 function heading(text) {
   const name = (text.match(/^(?:cuon|keo|luot|truot|scroll)(?: trang)?(?: (?:xuong|len|toi|den|ve|qua))+(?: duoi| tren)?(?: (?:cho|phan|muc|khu|hang|danh sach))* (.+)$/) ||
     text.match(/^(?:(?:di|nhay|xuong|len|ve|toi|den|qua) )+(?:(?:duoi|tren) )?(?:cho|phan|muc|khu|hang) (.+)$/) ||
     text.match(/^(?:xem|coi) (?:cai )?muc ((?:phim|top) .+)$/))?.[1].replace(/ (?:o )?(?:phia |ben )?(?:duoi|tren)$/, "");
-  return name && !notHeading.test(name) ? ["SCROLL", { section: name }] : null;
+  // Without one of these words it may be how far to go, which the server understands better than a guess here.
+  const isNamed = /\b(?:phan|muc|khu|hang|danh sach|phim|top|xem|goi y|de xuat)\b/.test(text);
+  return name && isNamed && !notHeading.test(name) ? ["SCROLL", { section: name }] : null;
 }
 
 // Both are folded and without fillers, and text has its numbers in digits. Names need the words: "tam ly" is not "8 ly".
@@ -119,8 +125,9 @@ function follow(target, signal) {
 
 // What people call a section when they do not read out its heading.
 const alsoCalled = [[/\b(?:hot|xu huong|trending|noi bat)\b/g, "thinh hanh"], [/\bbang xep hang\b/g, "nguoi xem hang dau"],
-  [/\b(?:de xuat|goi y)\b/g, "co the ban se thich"], [/\b(?:xem do|dang xem)\b/g, "xem tiep"]];
-const filler = /^(?:phim|cac|nhung|cai|cua|toi|minh|dang|o|kia|do|nhat)$/;
+  [/\b(?:de xuat|goi y)\b/g, "co the ban se thich"], [/\b(?:xem do|dang xem)\b/g, "xem tiep"],
+  [/\b(?:(?:moi|vua) (?:ra mat|ra|len|them|phat hanh|dang)|moi nhat)\b/g, "moi cap nhat"]];
+const filler = /^(?:phim|bo|cac|nhung|may|mot|1|cai|cua|toi|minh|dang|o|kia|do|nhat|hien|tai|bay|gio|gan|day|nay|danh|sach)$/;
 const wordsOf = text => fold(text).split(/[^a-z\d]+/).filter(Boolean);
 
 // The heading with the most of the spoken words, and how many of them it has (0 to 1).
@@ -136,6 +143,17 @@ function findHeading(name) {
     if (score > best.score) best = { el, score };
   }
   return best;
+}
+
+// The header covers the top of the screen, so the middle is that of the part below it, if the player fits there.
+function playerTop() {
+  const player = [...document.querySelectorAll(".watch-player")].find(el => el.getClientRects().length);
+  if (!player) throw Error("Trang này không có khung phim.");
+  const { top, height } = player.getBoundingClientRect();
+  const header = document.querySelector("header")?.getBoundingClientRect().bottom || 0;
+  const free = window.innerHeight - header - height;
+  const above = free >= 0 ? header + free / 2 : (window.innerHeight - height) / 2;
+  return Math.max(0, Math.round(top + window.scrollY - above));
 }
 
 async function scrollToHeading(name, signal) {
@@ -162,6 +180,7 @@ async function scrollToHeading(name, signal) {
 export async function scrollPage({ to, direction, amount, section }, signal) {
   if (section) return scrollToHeading(section, signal);
   if (to === "BOTTOM") return follow(pageEnd, signal);
+  if (to === "PLAYER") return follow(playerTop, signal);
   if (to === "TOP") return window.scrollTo({ top: 0, behavior: "smooth" });
   if (to === "MIDDLE")
     return window.scrollTo({ top: (document.documentElement.scrollHeight - window.innerHeight) / 2, behavior: "smooth" });

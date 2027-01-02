@@ -36,7 +36,11 @@ const TOOLS = [
       query: { type: 'string', description: 'Tên phim cụ thể (tên người thì dùng person, chủ đề thì dùng theme); bỏ trống nếu chỉ lọc/gợi ý' },
       theme: {
         type: 'string',
-        description: 'Chủ đề/nội dung không có trong thể loại (zombie, ma cà rồng, du hành thời gian, trả thù...). Ghi các cách gọi cách nhau dấu phẩy, kèm từ tiếng Việt, vd "zombie, xác sống, thây ma"',
+        description: 'Chủ đề/nội dung không có trong thể loại (zombie, ma cà rồng, du hành thời gian, trả thù...). Ghi các cách gọi cách nhau dấu phẩy, kèm từ tiếng Việt, vd "zombie, xác sống, thây ma". Chỉ MỘT ý, ý đặc biệt nhất; các ý khác ghi vào details',
+      },
+      details: {
+        type: 'string',
+        description: 'Các chi tiết phụ người dùng tả thêm, mỗi chi tiết 1-3 từ như sẽ viết trong tóm tắt phim, cách nhau dấu phẩy; kết quả có kèm tóm tắt để đối chiếu, vd phim về phiên dịch viên và cô diễn viên: theme="phiên dịch viên, thông dịch viên", details="diễn viên, người nổi tiếng"',
       },
       person: {
         type: 'string',
@@ -198,8 +202,11 @@ async function searchFilters(args, movieService) {
   // Spellings of one person; 2+ letters keeps a stray "-" from matching every cast list.
   const people = String(args.person || '').split(',').map((s) => s.trim().slice(0, 60)).filter((s) => /\p{L}{2}/u.test(s));
   if (people.length) filters.people = people.slice(0, 4);
-  const themes = String(args.theme || '').split(',').map((s) => s.trim().slice(0, 40)).filter((s) => /\p{L}{2}/u.test(s));
-  if (themes.length && !people.length) filters.themes = themes.slice(0, 4);
+  const phrases = (text) => String(text || '').split(',').map((s) => s.trim().slice(0, 40)).filter((s) => /\p{L}{2}/u.test(s)).slice(0, 4);
+  const themes = phrases(args.theme);
+  if (themes.length && !people.length) filters.themes = themes;
+  const details = phrases(args.details);
+  if (details.length) filters.plot = [...themes, ...details].join(', ');
   if (args.type) filters.type = args.type;
   if (parseInt(args.year, 10)) filters.year = parseInt(args.year, 10);
   const maxAge = parseInt(args.max_age, 10);
@@ -211,6 +218,12 @@ async function searchFilters(args, movieService) {
   return { filters, unknownFilters };
 }
 
+// "Mai" also matches longer titles, and search puts newer films first.
+function exactFirst(films, keyword) {
+  const named = (m) => [m.title, m.englishTitle, m.original_name, m.originalName].some((name) => name && fold(name) === fold(keyword));
+  return [...films.filter(named), ...films.filter((m) => !named(m))];
+}
+
 async function findMovie({ movie_id, title } = {}, movieService) {
   if (movie_id) {
     const movie = await movieService.getById(movie_id).catch(() => null);
@@ -218,24 +231,39 @@ async function findMovie({ movie_id, title } = {}, movieService) {
   }
   const keyword = title || movie_id;
   if (!keyword) return null;
-  const { data = [] } = await movieService.search(keyword, { limit: 3 });
+  const { data = [] } = await movieService.search(keyword, { limit: 20 });
+  const hits = exactFirst(data, keyword).slice(0, 3);
   // Search rows are projected (no content/actors, maybe no isHidden): load the full doc.
-  for (const hit of data) {
+  for (const hit of hits) {
     const movie = await movieService.getById(String(hit.id || hit._id)).catch(() => null);
     if (movie && !movie.isHidden) return movie;
   }
   return null;
 }
 
+// The user describes a film instead of naming it: take turns between the films whose synopsis has the main idea
+// and those that share the most words. Films already seen stay in, they are the ones people try to remember.
+async function findDescribed({ themes, plot, ...rest }, args, extra, deps, userId) {
+  const find = (words, how) => deps.movieService.search(words, { ...rest, ...how, limit: MAX_RESULTS });
+  const [main, byWords, { block }] = await Promise.all([
+    themes ? find(themes.join(' '), { themes }) : { data: [] }, find(plot, { plot }), seenIds(userId, deps)]);
+  const list = byWords.data.length > main.data.length ? byWords.data : main.data;
+  const films = list.flatMap((_, i) => [main.data[i], byWords.data[i]]).filter(Boolean);
+  const { result, movies } = moviesResult(films, extra, { block, count: countOf(args) });
+  const synopsis = new Map(films.map((m) => [String(m.id || m._id), stripHtml(m.description).slice(0, 200)]));
+  return { result: { ...result, movies: result.movies.map((m) => ({ ...m, synopsis: synopsis.get(m.movie_id) })) }, movies };
+}
+
 const handlers = {
   async search_movies(args, deps, userId, shownIds) {
     const { filters, unknownFilters } = await searchFilters(args, deps.movieService);
     const extra = unknownFilters.length ? { unknownFilters } : {};
+    if (filters.plot) return findDescribed(filters, args, extra, deps, userId);
     // Keyword search: the user asked for a specific title, return it even if already watched.
     if (args.query && !filters.people && !filters.themes) {
       // Over-fetch: search/getAll do not drop hidden movies, toMovieCard does.
-      const { data = [] } = await deps.movieService.search(args.query, { ...filters, limit: MAX_RESULTS * 2 });
-      return moviesResult(data, extra, { count: countOf(args) });
+      const { data = [] } = await deps.movieService.search(args.query, { ...filters, limit: 20 });
+      return moviesResult(exactFirst(data, args.query), extra, { count: countOf(args) });
     }
     // "Xem nhiều nhất" is a fact about the site, so films the user already saw stay in the list.
     if (args.sort === 'views' && !filters.people && !filters.themes) {

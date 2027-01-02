@@ -1,9 +1,9 @@
-const { handleSentence } = require('../services/timi');
+const timi = require('../services/timi');
 const { generateTtsAudio, openTtsAudio } = require('../utils/ttsUtils');
 
 const processVoiceCommand = async (req, res) => {
   try {
-    const { context = {}, history = [], transcript } = req.body;
+    const { context = {}, history = [], transcript, stream } = req.body;
 
     if (!transcript || typeof transcript !== 'string' || !transcript.trim()) {
       return res.status(400).json({ success: false, commands: [], reply: 'Em không nghe rõ!' });
@@ -12,8 +12,17 @@ const processVoiceCommand = async (req, res) => {
     if (transcript.length > 1000 || !context || typeof context !== 'object' || Array.isArray(context)) {
       return res.status(400).json({ success: false, commands: [], reply: 'Yêu cầu không hợp lệ.' });
     }
-    return res.json(await handleSentence({ transcript, context, history, user: req.user || null }));
+    // A slow answer goes out as lines of JSON: a word to wait, its first sentence, then the whole result.
+    const send = (line) => {
+      if (!res.headersSent) res.set({ 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' });
+      res.write(JSON.stringify(line) + '\n');
+    };
+    const answer = await timi.handleSentence({
+      transcript, context, history, user: req.user || null, ...(stream === true && { onWait: (wait) => send({ wait }), onSentence: (say) => send({ say }) }),
+    });
+    return res.headersSent ? res.end(JSON.stringify(answer)) : res.json(answer);
   } catch (err) {
+    if (res.headersSent) return res.destroy();
     if (err.name === 'AbortError') return res.json({ success: false, commands: [], reply: 'Đường truyền đang bị nghẽn ạ.' });
     console.error('[Timi AI] Error:', err.message);
     return res.status(500).json({ success: false, commands: [], reply: 'Xin lỗi, Timi gặp lỗi hệ thống.' });

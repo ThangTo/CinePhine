@@ -282,10 +282,19 @@ function isRefusal(transcript) {
   return /^(?:dung co|khong|thoi dung)\b/.test(normalizeVoiceText(command)) || /(?:^|\s)đừng(?:\s|$)/iu.test(command);
 }
 
+const COMMENT_START = /^(?:(?:dang|viet|gui|de lai) (?:(?:giup|gium|dum|ho|cho|toi|minh|em|1|mot|cai|cau|them) )*)?(?:binh luan|comment)(?= |$)/;
+// Accents matter here: "hộ" asks for help, "họ" starts a comment.
+const ASKING = [
+  /^(?:(?:giúp|giùm|dùm|hộ)(?: cho)?(?: (?:tôi|mình|em|anh|chị))?|cho tôi(?! (?:xin|hỏi|biết)(?: |$))|vào (?:bộ )?phim này)(?=[\s,:]|$)[\s,:]*/iu,
+  /^(?:(?:cho|vào|về) (?:bộ )?phim này )?(?:cho (?:tôi|mình|em) )?(?:(?:với )?nội dung )?(?:là|rằng)(?: là)?(?=[\s,:]|$)[\s,:]*/iu,
+  /^(?:đi|nhé|nha|với|ạ|[\s.,:!])+$/iu,
+];
+
 function interactionIntent({ originalTokens, normalizedTokens }) {
-  const start = findCommandStart(normalizedTokens, [['binh', 'luan'], ['comment']]);
-  if (start !== -1) {
-    const content = originalTokens.slice(start).join(' ');
+  const start = normalizedTokens.join(' ').match(COMMENT_START)?.[0].split(' ').length;
+  if (start) {
+    const spoken = originalTokens.slice(start).join(' ').normalize('NFC').replace(/^[\s,:]+/, '');
+    const content = ASKING.reduce((text, words) => text.replace(words, ''), spoken);
     return { action: 'COMMENT', ...(content ? { comment_text: content } : {}) };
   }
   if (/^(?:(?:yeu )?thich phim|luu phim|them (?:phim (?:nay )?)?(?:vao )?(?:danh sach )?yeu thich)(?: nay| vao tu| di| nhe)*$/.test(normalizedTokens.join(' '))) {

@@ -123,7 +123,7 @@ async function pickFromList(text, choices, ask = complete) {
   } catch { return null; }
 }
 
-async function handleSentence({ transcript, context, history, user }) {
+async function handleSentence({ transcript, context, history, user, onSentence, onWait }) {
   // "Tìm giúp tôi phim X" is the same request as "Tìm phim X".
   transcript = transcript.trim().replace(/((?:^|\s)tìm(?: kiếm)?) (?:giúp|cho) (?:tôi|mình|em|anh) (?=(?:bộ )?phim )/iu, '$1 ');
   context._transcript = transcript;
@@ -159,7 +159,7 @@ async function handleSentence({ transcript, context, history, user }) {
     return respond({ success: false, commands: [], reply: 'Bạn nói "tua đến phút 30" hoặc "tua thêm 30 phút" giúp em nhé.' });
   }
 
-  return respond(await runTimiAgent({ transcript, context, history: safeHistory, user }));
+  return respond(await runTimiAgent({ transcript, context, history: safeHistory, user, onSentence, onWait }));
 }
 
 module.exports = { handleSentence, pickFromList, shortcut, preferredAudio };

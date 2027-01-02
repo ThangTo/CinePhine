@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from "react";
 import useAuth from "hooks/useAuth";
 import { useNavigate } from "react-router-dom";
-import { speak } from "services/timiAudio";
+import { inTurn } from "services/timiAudio";
 import { isDone, runCommand } from "services/timiCommands";
 import { isFilmAudible } from "services/timiPlayer";
 import { checkActive, createSpeech } from "services/timiSpeech";
@@ -151,7 +151,15 @@ export const VoiceProvider = ({ children }) => {
       setLastTranscript(text);
       setIsListeningCommand(false);
       setIsThinking(true);
-      let reply;
+      let reply, first = "";
+      const say = inTurn(player.current, signal);
+      session.onWait = text => { say(text); };
+      session.onSay = (text) => {
+        first = text;
+        say(text);
+        setLastTranscript(text);
+        setIsThinking(false);
+      };
       try {
         reply = await runCommand(text, session, route.current, signal);
       } catch (err) {
@@ -163,12 +171,14 @@ export const VoiceProvider = ({ children }) => {
         { role: "assistant", content: reply }].slice(-6);
       setLastReply(reply);
       if (isDone(reply)) {
+        await say("");
         await cue();
       } else {
         setLastTranscript(reply);
         setIsThinking(false);
         // The words of a comment draft stay on the screen and are never sent out.
-        await speak(session.pending?.content ? "Em đăng bình luận này nhé?" : reply, player.current, signal);
+        const words = session.pending?.content ? "Em đăng bình luận này nhé?" : reply;
+        await say(words.startsWith(first) ? words.slice(first.length).trim() : words);
         await new Promise(resolve => setTimeout(resolve, 250));
       }
       return Boolean(session.pending || reply.trim().endsWith("?"));

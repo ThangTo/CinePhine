@@ -30,6 +30,7 @@ test("preserve movie names and comments when sequencing instructions", () => {
   expect(quickCommand(parts[3]).action).toBe("VOICE_CMD_FULLSCREEN");
   expect(splitCommands("Mở phim Anh và Em")).toHaveLength(1);
   expect(splitCommands("Bình luận Hai người dừng lại rồi mở cửa")).toHaveLength(1);
+  expect(splitCommands("Đăng giúp tôi một bình luận là phim hay rồi tắt tiếng")).toHaveLength(1);
   expect(selectIndex("mo phim thu hai di")).toBe(1);
 });
 
@@ -271,4 +272,77 @@ test("seeking to a minute mark is absolute, seeking by a duration is relative", 
     expect([text, quickCommand(text)]).toEqual([text, { action: "VOICE_CMD_" + name, payload }]);
   // Unclear or not a command: leave it to the backend.
   for (const text of ["Phút 30", "Tua đến 30 phút", "Tập làm"]) expect([text, quickCommand(text)]).toEqual([text, null]);
+});
+
+test("the first sentence is spoken before the whole answer has arrived", async () => {
+  const answer = { success: true, chat: true, commands: [], reply: "Phim kể về ông Ba Sang. Ông thương con." };
+  const first = JSON.stringify({ say: "Phim kể về ông Ba Sang." }) + "\n";
+  http.post.mockReset().mockImplementationOnce(async (url, body, { onDownloadProgress }) => {
+    expect(body.stream).toBe(true);
+    onDownloadProgress({ event: { target: { responseText: first.slice(0, 9) } } });
+    onDownloadProgress({ event: { target: { responseText: first } } });
+    onDownloadProgress({ event: { target: { responseText: first + JSON.stringify(answer) } } });
+    return { data: first + JSON.stringify(answer) };
+  });
+  const onSay = jest.fn();
+  const reply = await runCommand("phim bố già nói về gì", { history: [], onSay }, jest.fn(), new AbortController().signal);
+  expect(onSay.mock.calls).toEqual([["Phim kể về ông Ba Sang."]]);
+  expect(reply).toBe(answer.reply);
+});
+
+test("a line that asks the user to wait comes before the first sentence, each of them once", async () => {
+  const { default: http } = await import("../../lib/axios");
+  const lines = [{ wait: "Em đang tìm phim." }, { say: "Đó là Mai." }].map(line => JSON.stringify(line) + "\n");
+  const answer = JSON.stringify({ success: true, commands: [], reply: "Đó là Mai. Phim hay lắm." });
+  http.post.mockImplementationOnce(async (url, body, { onDownloadProgress }) => {
+    for (const responseText of [lines[0].slice(0, 9), lines[0], lines[0] + lines[1], lines.join("") + answer]) onDownloadProgress({ event: { target: { responseText } } });
+    return { data: lines.join("") + answer };
+  });
+  const heard = [];
+  const session = { history: [], onWait: text => heard.push(["wait", text]), onSay: text => heard.push(["say", text]) };
+  expect(await runCommand("phim gì có cô Mai", session, jest.fn(), new AbortController().signal)).toBe("Đó là Mai. Phim hay lắm.");
+  expect(heard).toEqual([["wait", "Em đang tìm phim."], ["say", "Đó là Mai."]]);
+});
+
+describe("opening the film Timi has just named", () => {
+  const film = { id: "a".repeat(24), title: "Tiếng Yêu Này" };
+  const talk = async (movies, answer, { followUp = true, video, until } = {}) => {
+    const { default: http } = await import("../../lib/axios");
+    const context = { movie_id: video ? "b".repeat(24) : film.id, current_episode: 1 };
+    const describePlayer = e => Object.assign(e.detail, { adjust: {}, context, ...(video && { video }), play: async () => { video.paused = false; return true; } });
+    http.post.mockReset();
+    http.post.mockResolvedValue({ data: { success: true, commands: [], reply: "Dạ." } });
+    http.post.mockResolvedValueOnce({ data: { success: true, chat: true, commands: [], movies, reply: "Bạn có muốn mở không?" } });
+    const navigate = jest.fn(() => { context.movie_id = film.id; });
+    const session = { history: [] };
+    const signal = new AbortController().signal;
+    if (video) window.addEventListener("TIMI_PLAYER", describePlayer);
+    try {
+      await runCommand("phim gì mà tiếng yêu", session, navigate, signal);
+      if (!video) window.addEventListener("TIMI_PLAYER", describePlayer);
+      session.followUp = followUp;
+      if (until) session.offer.until = until;
+      const reply = await runCommand(answer, session, navigate, signal).catch(error => error.message);
+      return { reply, opened: navigate.mock.calls[0]?.[0], asked: http.post.mock.calls.length };
+    } finally { window.removeEventListener("TIMI_PLAYER", describePlayer); }
+  };
+
+  test.each(["Mở đi", "Có", "Ừ mở đi", "Ok mở phim đó cho tôi đi", "Mở phim đi", "Xem luôn", "Có, mở phim này lên giúp tôi nhé"])(
+    "%s opens it without asking the server again", async answer => {
+      expect(await talk([film], answer)).toEqual({ reply: "Em mở phim Tiếng Yêu Này.", opened: "/watch/" + film.id, asked: 1 });
+    });
+
+  test("it also works after calling Timi again, unless a film on the page is meant", async () => {
+    expect((await talk([film], "Mở đi", { followUp: false })).opened).toBe("/watch/" + film.id);
+    expect((await talk([film], "Mở đi", { video: { paused: true } })).opened).toBe("/watch/" + film.id);
+    const video = { paused: true };
+    expect((await talk([film], "Mở đi", { followUp: false, video })).opened).toBeUndefined();
+    expect(video.paused).toBe(false);
+  });
+
+  test("other answers, an old offer and a list of films open nothing by themselves", async () => {
+    for (const answer of ["Phim đó ai đóng", "Mở phim Mai", "Không"]) expect([answer, (await talk([film], answer)).opened]).toEqual([answer, undefined]);
+    expect((await talk([film], "Ừ mở đi", { until: 1 })).opened).toBeUndefined();
+    expect((await talk([film, { id: "c".repeat(24), title: "Mai" }], "Ừ mở đi")).opened).toBeUndefined();
+  });
 });

@@ -48,6 +48,10 @@ const CASES = [
   // Page
   ['kéo xuống tận cùng cái trang này', HOME, cmd('SCROLL', (p) => p.to === 'BOTTOM')],
   ['đưa tôi tới chỗ mấy phim mới cập nhật', HOME, cmd('SCROLL', (p) => has(p.section, 'moi cap nhat'))],
+  ['cuộn tới một phim mới nhất', HOME, cmd('SCROLL', (p) => has(p.section, 'moi'))],
+  ['cho tôi tới khu phim mới ra', HOME, cmd('SCROLL', (p) => has(p.section, 'moi cap nhat'))],
+  ['lướt xuống chỗ mấy phim ngoài rạp đang chiếu', HOME, cmd('SCROLL', (p) => has(p.section, 'chieu rap'))],
+  ['xuống dưới coi mấy phim người ta đang mê', HOME, cmd('SCROLL', (p) => has(p.section, 'thinh hanh') || has(p.section, 'viral'))],
   ['lăn lên đầu trang đi', HOME, cmd('SCROLL', (p) => p.to === 'TOP')],
   ['cho coi lại mấy phim hôm bữa đang xem dang dở', HOME, any(cmd('NAVIGATE', (p) => p.destination === 'CONTINUE'), (r) => has(r.reply, 'dang nhap'))],
   ['mở trang nhiệm vụ', HOME, cmd('NAVIGATE', (p) => p.destination === 'QUESTS')],
@@ -105,6 +109,9 @@ const CASES = [
   ['tới khúc gần hết phim đi', WATCH, cmd('SEEK_TO', (p) => p.time >= 5000)],
   ['loa bé quá nghe không ra', WATCH, any(cmd('VOLUME_UP'), cmd('SET_VOLUME', (p) => p.value > 80 || p.change > 0), cmd('MAX_VOLUME'))],
   ['trở lại tập trước', WATCH, cmd('PREV_EPISODE')],
+  ...['cuộn xuống vừa màn hình xem phim', 'canh cái phim ra giữa màn hình giùm', 'kéo sao cho vừa khít cái khung phim', 'chỉnh trang cho phim nằm gọn trong màn hình đi',
+    'đưa tôi về lại chỗ đang chiếu phim', 'màn hình phim bị lệch rồi kéo lại cho ngay ngắn'].map((text) => [text, WATCH, cmd('SCROLL', (p) => p.to === 'PLAYER')]),
+  ['phóng to phim ra hết màn hình', WATCH, cmd('FULLSCREEN')],
   ['cho tôi đọc bình luận của mọi người', WATCH, cmd('SCROLL', (p) => p.to === 'COMMENTS' || has(p.section, 'binh luan'))],
   ['mở danh sách phim tôi để dành xem sau', HOME, any(cmd('NAVIGATE', (p) => p.destination === 'WATCHLIST'), (r) => has(r.reply, 'dang nhap'))],
   ['tôi muốn đổi hiệu ứng con trỏ chuột', HOME, cmd('NAVIGATE', (p) => p.destination === 'EFFECTS')],
@@ -119,6 +126,21 @@ const CASES = [
   ['phim Mai của đạo diễn nào', HOME, (r) => has(r.reply, 'tran thanh')],
   ['phim Mai dài bao lâu', HOME, (r) => /131|2 (giờ|tiếng)|hai (giờ|tiếng)|một trăm ba/.test(r.reply || '')],
   ['ê mày khỏe không', HOME, quiet],
+  // Films whose name the user forgot: half remembered, or only described
+  ...[
+    ['cái phim mà tiếng yêu rồi dịch được không, thì cái phim đó là phim gì', 'tieng yeu nay'],
+    ['phim gì mà hạ cánh chỗ của em đó', 'ha canh noi anh'],
+    ['cái phim hoạt hình Nhật mà tên em là gì ấy, phim đó tên gì', 'ten cau la gi'],
+    ['phim điều bí mật ở phòng giam số bảy là phim nào nhỉ', 'phong giam so 7'],
+    ['phim gì mà chuyến xe lửa tử thần đi Busan', 'chuyen tau sinh tu'],
+    ['tôi nhớ là có một cái phim gì về một anh phiên dịch viên và một cô diễn viên, bạn có biết phim đó là phim gì không', 'tieng yeu nay'],
+    ['phim gì về anh người ngoài hành tinh yêu một cô diễn viên', 'vi sao dua anh toi'],
+    ['phim gì mà cô nhà giàu nhảy dù rồi rớt xuống Bắc Hàn', 'ha canh noi anh'],
+    // Two remakes of one story
+    ['có phim nào về nhóm bạn đi ăn rồi chơi trò công khai điện thoại không', 'tiec trang mau', 'nguoi quen xa la'],
+    ['phim gì mà người ta thiếu nợ đi chơi trò trẻ con, thua là chết', 'tro choi con muc'],
+  ].map(([text, ...titles]) => [text, HOME, (r) => titles.some((title) => has(r.reply, title))]),
+  ['cái phim mà tiếng yêu rồi dịch được không là phim gì', WATCH, (r) => has(r.reply, 'tieng yeu nay')],
 ];
 
 async function ask(transcript, context, history = []) {
