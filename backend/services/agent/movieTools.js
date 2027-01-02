@@ -1,5 +1,5 @@
 // Tools the chat agent can call (OpenAI function format; the Gemini provider maps it).
-// executeTool returns { result, movies, action }: `result` goes back to the LLM,
+// A handler returns { result, movies, action }: `result` goes back to the LLM,
 // `movies` / `action` go straight to the UI.
 
 const { stripHtml } = require('../../utils/html.util');
@@ -40,7 +40,7 @@ const TOOLS = [
       },
       details: {
         type: 'string',
-        description: 'Các chi tiết phụ người dùng tả thêm, mỗi chi tiết 1-3 từ như sẽ viết trong tóm tắt phim, cách nhau dấu phẩy; kết quả có kèm tóm tắt để đối chiếu, vd phim về phiên dịch viên và cô diễn viên: theme="phiên dịch viên, thông dịch viên", details="diễn viên, người nổi tiếng"',
+        description: 'Các chi tiết phụ người dùng tả thêm, mỗi chi tiết 1-3 từ như sẽ viết trong tóm tắt phim, cách nhau dấu phẩy; kết quả có kèm tóm tắt để đối chiếu, vd phim về thợ lặn sống với con gái trên đảo: theme="thợ lặn", details="con gái, hòn đảo"',
       },
       person: {
         type: 'string',
@@ -406,6 +406,9 @@ function defaultDeps() {
   return {
     movieService: require('../movie.service'),
     questService: require('../quest.service'),
+    watchStreakService: require('../watchStreak.service'),
+    notificationService: require('../notification.service'),
+    cursorEffectService: require('../cursorEffect.service'),
     tmdb: require('../../integrations/tmdb.service'),
     models: {
       User: require('../../models/user.model'),
@@ -414,18 +417,6 @@ function defaultDeps() {
       UserWatchlist: require('../../models/user_watchlist.model'),
     },
   };
-}
-
-// shownIds: movie ids already suggested in this chat session (not repeated by discovery tools).
-async function executeTool(name, args, { userId = null, deps, shownIds = [] } = {}) {
-  const handler = handlers[name];
-  if (!handler) return { result: { error: `unknown_tool: ${name}` } };
-  try {
-    return await handler(args || {}, deps || defaultDeps(), userId, shownIds);
-  } catch (error) {
-    console.error(`[chat] tool ${name} failed:`, error.message);
-    return { result: { error: 'tool_failed', message: 'Công cụ tạm thời lỗi, hãy trả lời dựa trên thông tin đang có.' } };
-  }
 }
 
 // Personal context for the system prompt. Null for guests or on failure.
@@ -466,4 +457,4 @@ async function loadCurrentMovie(movieId, deps = defaultDeps()) {
   return card && { id: card.id, title: card.title, year: card.year };
 }
 
-module.exports = { TOOLS, executeTool, loadUserProfile, loadCurrentMovie, toMovieCard, matchSlug, fold };
+module.exports = { TOOLS, handlers, defaultDeps, loadUserProfile, loadCurrentMovie, toMovieCard, matchSlug, findMovie, fold, fn, movieRef, LOGIN_REQUIRED, NOT_FOUND };

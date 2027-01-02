@@ -2,7 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { runAgent } = require('./index');
-const { executeTool, matchSlug } = require('../agent/movieTools');
+const { matchSlug } = require('../agent/movieTools');
+const { executeTool } = require('../agent/tools');
 const { buildTasteSignals, tasteWeights, topKeys, tasteReason } = require('../../utils/tasteProfile');
 
 const fakeSession = (messages = [], saved = []) => ({
@@ -16,6 +17,7 @@ const baseDeps = (overrides = {}) => ({
   chatModel: fakeSession(),
   loadProfile: async () => null,
   loadMovie: async () => null,
+  loadKnowledge: async () => '',
   llmComplete: async () => ({ content: 'ok', toolCalls: [] }),
   llmStream: async () => ({ content: 'ok' }),
   ...overrides,

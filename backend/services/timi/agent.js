@@ -1,7 +1,8 @@
 // Timi's one agent: the same LLM call can search films and control the page.
 const { complete, stream } = require('../llm');
 const { runRounds } = require('../agent/runRounds');
-const { TOOLS: FILM_TOOLS, executeTool, loadUserProfile, fold } = require('../agent/movieTools');
+const { TOOLS: FILM_TOOLS, loadUserProfile, fold } = require('../agent/movieTools');
+const { executeTool } = require('../agent/tools');
 const { TOOLS: CONTROL_TOOLS, executeToolCalls } = require('./controlTools');
 const { getSystemPrompt } = require('./prompt');
 

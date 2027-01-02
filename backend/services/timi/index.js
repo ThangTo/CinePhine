@@ -2,7 +2,8 @@
 const { complete } = require('../llm');
 const userService = require('../user.service');
 const movieService = require('../movie.service');
-const { fold, toMovieCard, executeTool } = require('../agent/movieTools');
+const { fold, toMovieCard } = require('../agent/movieTools');
+const { executeTool } = require('../agent/tools');
 const { normalizeVoiceText, getVoiceTokens, isRefusal, interactionIntent, buildSeekToolCall } = require('./quickCommands');
 const { executeDeterministicVoiceFallback } = require('./controlTools');
 const { runTimiAgent } = require('./agent');

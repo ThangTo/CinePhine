@@ -268,4 +268,5 @@ module.exports = {
   getStreakCalendar,
   recordStreak,
   MIN_WATCH_SECONDS,
+  STREAK_REWARDS,
 };

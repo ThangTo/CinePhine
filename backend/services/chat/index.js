@@ -4,7 +4,9 @@ const Chat = require('../../models/chat.model');
 const llm = require('../llm');
 const { runRounds } = require('../agent/runRounds');
 const { buildSystemPrompt } = require('./prompt');
-const { TOOLS, executeTool, loadUserProfile, loadCurrentMovie } = require('../agent/movieTools');
+const { loadUserProfile, loadCurrentMovie } = require('../agent/movieTools');
+const { loadSiteKnowledge } = require('../agent/siteKnowledge');
+const { TOOLS, executeTool } = require('../agent/tools');
 
 const MAX_MESSAGE_CHARS = 2000;
 const HISTORY_MESSAGES = 12;
@@ -20,6 +22,7 @@ const STATUS_TEXT = {
   get_movie_details: 'Đang xem thông tin phim...',
   recommend_movies: 'Đang chọn phim hợp gu bạn...',
   get_my_library: 'Đang xem thư viện của bạn...',
+  get_my_account: 'Đang xem tài khoản của bạn...',
   add_to_watchlist: 'Đang thêm vào danh sách xem sau...',
   open_movie: 'Đang mở phim...',
   update_memory: 'Đang ghi nhớ sở thích của bạn...',
@@ -119,6 +122,7 @@ async function runAgent({ userId = null, message, metadata = {}, sessionId, atta
     llmStream = llm.stream,
     loadProfile = loadUserProfile,
     loadMovie = loadCurrentMovie,
+    loadKnowledge = loadSiteKnowledge,
     toolDeps,
   } = deps;
 
@@ -128,19 +132,20 @@ async function runAgent({ userId = null, message, metadata = {}, sessionId, atta
   if (!userText) userText = IMAGE_ONLY_TEXT;
   const promptText = files.length && userText === IMAGE_ONLY_TEXT ? IMAGE_ONLY_PROMPT : userText;
 
-  const [session, profile, currentMovie] = await Promise.all([
+  const [session, profile, currentMovie, knowledge] = await Promise.all([
     chatModel.findOrCreateSession({ userId, sessionId }).catch((error) => {
       console.error('[chat] load session failed:', error.message);
       return null;
     }),
     loadProfile(userId),
     loadMovie(metadata?.movieId),
+    loadKnowledge(),
   ]);
 
   const history = (session?.messages || []).slice(-HISTORY_MESSAGES).map(({ role, content }) => ({ role, content }));
   const page = String(metadata?.page || '').replace(/[^\w\-/.]/g, '').slice(0, 120);
   const messages = [
-    { role: 'system', content: buildSystemPrompt({ profile, page, currentMovie }) },
+    { role: 'system', content: buildSystemPrompt({ profile, page, currentMovie, knowledge }) },
     ...history,
     { role: 'user', content: buildUserContent(promptText, files) },
   ];

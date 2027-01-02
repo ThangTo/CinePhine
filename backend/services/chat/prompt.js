@@ -1,13 +1,4 @@
-// System prompt for the CinePhine assistant. Site knowledge moved here from the
-// frontend so the client can no longer inject or edit the instructions.
-
-const SITE_KNOWLEDGE = `CINEPHINE: nền tảng xem phim trực tuyến tiếng Việt.
-Trang: Trang chủ (/), Chi tiết phim (/movie/:id), Xem phim (/watch/:id), Thể loại (/genre/:slug),
-Quốc gia (/country/:slug), Tìm kiếm (/search), Lọc phim (/filter), Tài khoản (/account), Premium (/premium), Nạp xu (/recharge).
-Tính năng: xem phim HD, tìm theo tên/thể loại/quốc gia/năm, yêu thích (icon trái tim), xem sau (icon bookmark),
-đánh giá 1-5 sao và bình luận ở trang chi tiết, tự lưu tiến độ để xem tiếp (trang chủ hoặc tài khoản),
-chuỗi ngày xem (streak), xu (coin), gói Premium (tuần/tháng/năm).
-Đăng nhập bằng email/mật khẩu hoặc Google; cần đăng nhập để lưu yêu thích, đánh giá, bình luận.`;
+// System prompt for the CinePhine assistant. What it knows about the site is in ../agent/siteKnowledge.
 
 const RULES = `QUY TẮC:
 1. Trả lời bằng tiếng Việt, thân thiện, ngắn gọn (tối đa ~150 từ trừ khi người dùng muốn chi tiết).
@@ -49,11 +40,11 @@ function formatPage(page, currentMovie) {
   return lines.join('\n');
 }
 
-function buildSystemPrompt({ profile = null, page = '', currentMovie = null, now = new Date() } = {}) {
+function buildSystemPrompt({ profile = null, page = '', currentMovie = null, knowledge = '', now = new Date() } = {}) {
   return [
     'Bạn là trợ lý AI cá nhân của CinePhine: giúp tìm phim, gợi ý theo gu, hướng dẫn dùng web và thao tác hộ người dùng.',
     `Hôm nay: ${now.toISOString().slice(0, 10)}.`,
-    SITE_KNOWLEDGE,
+    knowledge,
     formatProfile(profile),
     formatPage(page, currentMovie),
     RULES,
@@ -62,4 +53,4 @@ function buildSystemPrompt({ profile = null, page = '', currentMovie = null, now
     .join('\n\n');
 }
 
-module.exports = { buildSystemPrompt, formatProfile, SITE_KNOWLEDGE };
+module.exports = { buildSystemPrompt, formatProfile };

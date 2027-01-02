@@ -9,6 +9,14 @@ const HALLOWEEN_HUNT_SPOTS = ['home', 'genre', 'country', 'movie', 'type', 'cast
 const HALLOWEEN_HUNT_TOTAL = 5;
 const HALLOWEEN_EFFECT_ID = 'halloween';
 
+// How each event effect is earned, in words for the assistants.
+const EFFECT_SOURCES = {
+  [HALLOWEEN_EFFECT_ID]: `tìm đủ ${HALLOWEEN_HUNT_TOTAL} bí ngô ẩn trên các trang khác nhau trong mùa Halloween`,
+  christmas: 'mở 7 ô Lịch Mùa Vọng từ 1 đến 25 tháng 12',
+  'loc-xuan': 'hứng Mưa Lì Xì đủ 7 ngày trong mùa Tết',
+  'de-vang': 'quà từ mùng 1 đến mùng 7 Tết Đinh Mùi 2027',
+};
+
 const createCursorEffectError = (message, statusCode = 400) => {
   const error = new Error(message);
   error.statusCode = statusCode;
@@ -404,4 +412,5 @@ module.exports = {
   seedEffects,
   checkOwnership,
   syncUserCursorEffectAccess,
+  EFFECT_SOURCES,
 };
