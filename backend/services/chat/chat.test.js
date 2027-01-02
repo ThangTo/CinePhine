@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { runAgent } = require('./index');
-const { executeTool, matchSlug } = require('./tools');
+const { executeTool, matchSlug } = require('../agent/movieTools');
 const { buildTasteSignals, tasteWeights, topKeys, tasteReason } = require('../../utils/tasteProfile');
 
 const fakeSession = (messages = [], saved = []) => ({

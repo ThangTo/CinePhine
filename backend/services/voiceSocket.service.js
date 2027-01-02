@@ -3,12 +3,8 @@ const jwt = require('jsonwebtoken');
 const { createClient, LiveTranscriptionEvents } = require('@deepgram/sdk');
 const { complete } = require('./llm');
 const { generateTtsAudio } = require('../utils/ttsUtils');
-const {
-  executeToolCalls,
-  executeDeterministicVoiceFallback,
-  getSystemPrompt,
-  TOOLS,
-} = require('../controllers/ai.controller');
+const { executeToolCalls, executeDeterministicVoiceFallback, TOOLS } = require('./timi/controlTools');
+const { getSystemPrompt } = require('./timi/prompt');
 
 const DEEPGRAM_API_KEY = process.env.DEEPGRAM_API_KEY;
 

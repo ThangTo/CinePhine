@@ -3,7 +3,7 @@
 const Chat = require('../../models/chat.model');
 const llm = require('../llm');
 const { buildSystemPrompt } = require('./prompt');
-const { TOOLS, executeTool, loadUserProfile, loadCurrentMovie } = require('./tools');
+const { TOOLS, executeTool, loadUserProfile, loadCurrentMovie } = require('../agent/movieTools');
 
 const MAX_MESSAGE_CHARS = 2000;
 const HISTORY_MESSAGES = 12;

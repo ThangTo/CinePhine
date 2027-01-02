@@ -1,8 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const movieService = require('./movie.service');
-const { findTitle } = require('./timi.service');
-const { buildDeterministicVoiceToolCalls, processVoiceCommand } = require('../controllers/ai.controller');
+const movieService = require('../movie.service');
+const { findTitle } = require('./titles');
+const { buildDeterministicVoiceToolCalls } = require('./quickCommands');
+const { processVoiceCommand } = require('../../controllers/ai.controller');
 
 const films = [
   ['a', 'Harry Potter và Hoàng Tử Lai', 2009], ['b', 'Harry Potter và Chiếc Cốc Lửa', 2005],
@@ -135,7 +136,7 @@ test('a film is found by words of its title with others in between', async (t) =
 });
 
 test('the LLM may only pick a number that is in the list', async () => {
-  const { pickFromList } = require('./timi.service');
+  const { pickFromList } = require('./index');
   const choices = [{ title: 'Doraemon 1986' }, { title: 'Doraemon 2011' }];
   const answer = (args) => async (request) => {
     assert.match(request.messages[0].content, /2\. Doraemon 2011/);

@@ -2,10 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const movieService = require('../services/movie.service');
-const {
-  buildDeterministicVoiceToolCalls,
-  executeDeterministicVoiceFallback,
-} = require('./ai.controller');
+const { buildDeterministicVoiceToolCalls } = require('../services/timi/quickCommands');
+const { executeDeterministicVoiceFallback } = require('../services/timi/controlTools');
 
 function getToolArguments(toolCall) {
   return JSON.parse(toolCall.function.arguments);
@@ -127,7 +125,7 @@ test('buildDeterministicVoiceToolCalls covers navigation and scroll commands', (
 });
 
 test('the LLM decides what to do with the film on screen', async t => {
-  const { executeToolCalls } = require('./ai.controller');
+  const { executeToolCalls } = require('../services/timi/controlTools');
   const favorites = require('../models/user_favorite.model');
   const id = '65abcdef0123456789abcdef';
   t.mock.method(require('../models/movie.model'), 'findById', () => ({ lean: async () => ({ _id: id }) }));
@@ -212,7 +210,7 @@ test('comment tool only drafts, even with an authenticated user', async t => {
 });
 
 test('resume respects the owner, episode, audio and progress and handles empty history', async t => {
-  const { conversation } = require('../services/timi.service');
+  const { conversation } = require('../services/timi');
   const users = require('../services/user.service');
   const get = t.mock.method(users, 'getContinueWatching', async id => ({
     data: id === 'a' ? [{ movieId: { id: 'film', title: 'Dune' }, episodeId: { episodeId: 4, audioType: 'vietsub' }, watchTime: 97 }] : [],
@@ -225,13 +223,14 @@ test('resume respects the owner, episode, audio and progress and handles empty h
 });
 
 test('latest explicit audio memory wins', () => {
-  const { preferredAudio } = require('../services/timi.service');
+  const { preferredAudio } = require('../services/timi');
   assert.equal(preferredAudio({ chatMemory: ['Ưu tiên âm thanh: Vietsub', 'Ưu tiên âm thanh: lồng tiếng'] }), 'long-tieng');
   assert.equal(preferredAudio(null), undefined);
 });
 
 test('comment dictation takes precedence over words inside the draft', async t => {
-  const { processVoiceCommand, executeToolCalls } = require('./ai.controller');
+  const { processVoiceCommand } = require('./ai.controller');
+  const { executeToolCalls } = require('../services/timi/controlTools');
   const id = '65abcdef0123456789abcdef';
   const user = { id };
   const context = { current_path: '/watch/' + id };
@@ -254,7 +253,7 @@ test('a corrupted seek transcript never guesses a duration', async () => {
 });
 
 test('a movie title containing yesterday does not trigger resume', async () => {
-  const { conversation } = require('../services/timi.service');
+  const { conversation } = require('../services/timi');
   assert.equal(await conversation('Mở phim Ngày hôm qua', {}, [], null), null);
   assert.match((await conversation('Mở lại phim tôi xem hôm qua', {}, [], null)).reply, /đăng nhập/);
 });
@@ -351,7 +350,7 @@ test('a request with more detail than a fixed command is left to the LLM', () =>
 });
 
 test('page and player tools become commands the page understands', async () => {
-  const { executeToolCalls } = require('./ai.controller');
+  const { executeToolCalls } = require('../services/timi/controlTools');
   const call = (name, args) => ({ function: { name, arguments: JSON.stringify(args) } });
   const { commands } = await executeToolCalls([
     call('scroll_page', { to: 'BOTTOM' }), call('scroll_page', { to: 'NOWHERE' }),
