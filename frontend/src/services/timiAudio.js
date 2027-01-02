@@ -4,7 +4,12 @@ import replies from "./timiReplies.json";
 const fixed = new Set(Object.values(replies));
 const urls = new Map();
 
-async function getAudio(text, signal) {
+// Safari asks for media in byte ranges, which a sentence still being spoken cannot answer.
+const canStream = () => !window.GestureEvent;
+
+/** Where to play `text` from. Other browsers get an address that starts sounding before the sentence is finished. */
+export async function getAudio(text, signal) {
+  if (canStream()) return `${http.defaults.baseURL}/ai/tts?text=${encodeURIComponent(text)}`;
   if (urls.has(text)) return urls.get(text);
   const { data } = await http.post("/ai/tts", { text }, { timeout: 10000, signal });
   if (!data.audioUrl) throw Error("No audio");

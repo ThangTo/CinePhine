@@ -2,7 +2,7 @@ const { complete } = require('../services/llm');
 const Movie = require('../models/movie.model');
 const UserFavorite = require('../models/user_favorite.model');
 const { findTitle, pickFromList, conversation, preferredAudio } = require('../services/timi.service');
-const { generateTtsAudio } = require('../utils/ttsUtils');
+const { generateTtsAudio, openTtsAudio } = require('../utils/ttsUtils');
 const movieService = require('../services/movie.service');
 
 // ====================================================================
@@ -910,10 +910,33 @@ const processVoiceCommand = async (req, res) => {
   }
 };
 
+const isSpeakable = (text) => typeof text === 'string' && text.trim() && text.length <= 500;
+
+// For an <audio> element, which can only GET: it starts playing while the sentence is still being spoken.
+const streamVoiceAudio = async (req, res) => {
+  const { text } = req.query;
+  if (!isSpeakable(text)) return res.status(400).json({ success: false, message: 'Missing text parameter' });
+  try {
+    const clip = await openTtsAudio(text);
+    if (!clip) return res.status(503).json({ success: false, message: 'Failed to generate TTS' });
+    res.set('Cache-Control', 'public, max-age=86400');
+    if (clip.url) return res.redirect(clip.url);
+    // X-Accel-Buffering: nginx would otherwise hold the sound back until it has all of it.
+    res.set({ 'Content-Type': clip.contentType, 'X-Accel-Buffering': 'no' });
+    await clip.pipe(res);
+  } catch (err) {
+    console.error('[TTS stream] Error:', err.message);
+    // A cut connection tells the player (and its cache) that the clip is incomplete.
+    if (res.headersSent) return res.destroy();
+    res.set('Cache-Control', 'no-store');
+    return res.status(500).json({ success: false, message: 'Internal Server Error' });
+  }
+};
+
 const generateVoiceAudio = async (req, res) => {
   try {
     const { text } = req.body;
-    if (typeof text !== 'string' || !text.trim() || text.length > 500) {
+    if (!isSpeakable(text)) {
       return res.status(400).json({ success: false, message: 'Missing text parameter' });
     }
 
@@ -930,6 +953,7 @@ const generateVoiceAudio = async (req, res) => {
 module.exports = {
   processVoiceCommand,
   generateVoiceAudio,
+  streamVoiceAudio,
   // Shared exports for WebSocket service
   executeToolCalls,
   executeDeterministicVoiceFallback,

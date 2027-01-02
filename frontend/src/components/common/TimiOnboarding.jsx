@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useVoice } from "contexts/VoiceContext";
+import { getAudio } from "services/timiAudio";
 
 // ====================================================================
 // TIMI ONBOARDING - Hướng dẫn sử dụng 3 bước (chỉ hiện lần đầu)
@@ -39,8 +40,6 @@ const STEPS = [
   },
 ];
 
-const API_BASE_URL = process.env.REACT_APP_API_URL || "http://localhost:5000/api/v1";
-
 const TimiOnboarding = () => {
   const { showOnboarding, dismissOnboarding, setupProgress } = useVoice();
   const visible = showOnboarding && setupProgress == null;
@@ -60,21 +59,13 @@ const TimiOnboarding = () => {
     const audioElement = audioRef.current;
     let isActive = true; // Chống race condition khi bấm chuyển bước liên tục
 
-    // Gọi API TTS (Tự động Cache trên R2 nhờ Backend)
-    fetch(`${API_BASE_URL}/ai/tts`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: currentText })
-    })
-      .then(res => res.json())
-      .then(data => {
+    getAudio(currentText)
+      .then(url => {
         if (!isActive) return;
-        if (data.success && data.audioUrl) {
-          audioElement.src = data.audioUrl;
-          audioElement.play().catch(e => console.log('Autoplay chặn:', e));
-        }
+        audioElement.src = url;
+        return audioElement.play();
       })
-      .catch(err => console.error('TTS Error:', err));
+      .catch(err => console.warn('[Timi] Onboarding voice:', err.message));
 
     return () => {
       isActive = false;

@@ -105,3 +105,63 @@ test('vendors are chosen by name in the settings', () => {
   assert.deepEqual(createProviders('two, one', registry), ['two', 'one']);
   assert.throws(() => createProviders('three', registry), /three.*one, two/);
 });
+
+// A vendor whose sentence arrives in two parts; the second waits until it is let go.
+function slowVendor() {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const provider = { name: 'slow', clipId: (t) => t, isConfigured: () => true, calls: 0,
+    stream: async () => { provider.calls++; return { contentType: 'audio/mpeg', body: (async function* () { yield Buffer.from('one'); await gate; yield Buffer.from('two'); })() }; } };
+  return { provider, release };
+}
+const sink = () => ({ got: '', ended: false, write(chunk) { this.got += chunk; }, end() { this.ended = true; } });
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+test('a new sentence is heard before the vendor finishes it, and stored afterwards', async () => {
+  const storage = memoryStorage();
+  const { provider, release } = slowVendor();
+  const service = new TtsService({ providers: [provider], storage });
+  const clip = await service.openAudio(' a ');
+  const out = sink();
+  const done = clip.pipe(out);
+  await settle();
+  assert.deepEqual([out.got, out.ended, storage.files.size], ['one', false, 0]);
+  release();
+  await done;
+  assert.deepEqual([out.got, out.ended], ['onetwo', true]);
+  assert.deepEqual([...storage.files.values()].map(String), ['onetwo']);
+  assert.match((await service.openAudio('a')).url, /^https:\/\/files\/tts-cache\//);
+  assert.equal(provider.calls, 1);
+});
+
+test('the listener hears the end even when storing fails, and a listener who leaves still gets it stored', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const broken = { ...memoryStorage(), put: async () => { throw Error('full'); } };
+  const first = slowVendor();
+  first.release();
+  const out = sink();
+  await (await new TtsService({ providers: [first.provider], storage: broken }).openAudio('a')).pipe(out);
+  assert.deepEqual([out.got, out.ended], ['onetwo', true]);
+
+  const storage = memoryStorage();
+  const second = slowVendor();
+  second.release();
+  await (await new TtsService({ providers: [second.provider], storage }).openAudio('a')).pipe({ ...sink(), destroyed: true, write() { throw Error('gone'); } });
+  assert.equal(storage.files.size, 1);
+});
+
+test('a sentence cut off halfway is reported and never stored', async () => {
+  const storage = memoryStorage();
+  const provider = { name: 'cut', clipId: (t) => t, isConfigured: () => true,
+    stream: async () => ({ contentType: 'audio/mpeg', body: (async function* () { yield Buffer.from('one'); throw Error('cut'); })() }) };
+  const out = sink();
+  await assert.rejects((await new TtsService({ providers: [provider], storage }).openAudio('a')).pipe(out), /cut/);
+  assert.deepEqual([out.ended, storage.files.size], [false, 0]);
+  assert.equal(await new TtsService({ providers: [{ ...provider, stream: async () => { throw Error('down'); } }], storage }).openAudio('a'), null);
+});
+
+test('streaming also hands over to the next key', async () => {
+  const { provider, used } = eleven({ A: reply(401, { detail: { status: 'quota_exceeded' } }), B: { ...reply(200), body: 'live' } });
+  assert.equal((await provider.stream('a')).body, 'live');
+  assert.deepEqual(used, ['A:va', 'B:vb']);
+});

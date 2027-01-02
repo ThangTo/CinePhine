@@ -165,7 +165,7 @@ app.use('/api/v1/', apiLimiter);
 // The limiters below use app.post (not app.use) so req.path keeps the full path and the limiter's skip('/') does not fire.
 app.post(['/api/v1/chat', '/api/v1/chat/stream'], chatLimiter);
 app.post('/api/v1/ai/command', timiLimiter);
-app.post('/api/v1/ai/tts', ttsLimiter);
+app.route('/api/v1/ai/tts').get(ttsLimiter).post(ttsLimiter);
 app.post(['/api/v1/auth/login', '/api/v1/auth/register'], authLimiter);
 
 // Logging middleware

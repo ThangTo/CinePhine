@@ -8,5 +8,7 @@ router.post('/command', authMiddleware.optionalAuth, aiController.processVoiceCo
 
 // POST /api/v1/ai/tts — Tạo Audio TTS (ElevenLabs + R2 Cache)
 router.post('/tts', aiController.generateVoiceAudio);
+// GET /api/v1/ai/tts?text= — Phát ngay khi giọng đang được tạo, lưu R2 sau
+router.get('/tts', aiController.streamVoiceAudio);
 
 module.exports = router;

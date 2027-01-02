@@ -9,7 +9,7 @@ require.cache[controllerPath] = {
   id: controllerPath,
   filename: controllerPath,
   loaded: true,
-  exports: { processVoiceCommand: ok, generateVoiceAudio: ok, TOOLS: [] },
+  exports: { processVoiceCommand: ok, generateVoiceAudio: ok, streamVoiceAudio: ok, TOOLS: [] },
 };
 for (const key of ['PAYOS_CLIENT_ID', 'PAYOS_API_KEY', 'PAYOS_CHECKSUM_KEY']) process.env[key] ||= 'test-placeholder';
 // Keep a developer's real .env from connecting this test to Redis queues.
@@ -39,4 +39,6 @@ test('voice commands and speech have separate per-minute limits', async (t) => {
   };
   assert.deepEqual(await send('command', 3), [200, 200, 429]);
   assert.deepEqual(await send('tts', 4), [200, 200, 200, 429]);
+  const listen = await fetch(`http://127.0.0.1:${server.address().port}/api/v1/ai/tts?text=a`);
+  assert.equal(listen.status, 429);
 });

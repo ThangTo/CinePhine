@@ -1,6 +1,6 @@
 import { speak } from "../timiAudio";
 import http from "../../lib/axios";
-jest.mock("../../lib/axios", () => ({ post: jest.fn() }));
+jest.mock("../../lib/axios", () => ({ post: jest.fn(), defaults: { baseURL: "https://api/v1" } }));
 
 describe("reading the reply out loud", () => {
   const signal = new AbortController().signal;
@@ -13,9 +13,18 @@ describe("reading the reply out loud", () => {
   afterEach(() => {
     expect(window.speechSynthesis.speak).not.toHaveBeenCalled();
     delete window.speechSynthesis;
+    delete window.GestureEvent;
   });
 
   test("every reply uses Timi's own voice, even where the browser has a Vietnamese one", async () => {
+    await speak("Em gợi ý Mai. Bạn chọn phim thứ mấy?", player, signal);
+    expect(http.post).not.toHaveBeenCalled();
+    expect(player.src).toBe("https://api/v1/ai/tts?text=" + encodeURIComponent("Em gợi ý Mai. Bạn chọn phim thứ mấy?"));
+    expect(player.play).toHaveBeenCalledTimes(1);
+  });
+
+  test("Safari, which cannot play a clip still being made, waits for the stored one", async () => {
+    window.GestureEvent = function GestureEvent() {};
     await speak("Em gợi ý Mai. Bạn chọn phim thứ mấy?", player, signal);
     expect(http.post.mock.calls[0][1]).toEqual({ text: "Em gợi ý Mai. Bạn chọn phim thứ mấy?" });
     expect(player.src).toBe("https://voice/clip.mp3");
@@ -23,6 +32,7 @@ describe("reading the reply out loud", () => {
   });
 
   test("without a clip it moves on at once, the words are on the screen", async () => {
+    window.GestureEvent = function GestureEvent() {};
     http.post.mockRejectedValue(Error("down"));
     await speak("Bạn chọn phim thứ mấy?", player, signal);
     expect(player.play).not.toHaveBeenCalled();

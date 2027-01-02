@@ -16,7 +16,7 @@ async function errorCode(response) {
   }
 }
 
-// A voice provider offers: name, isConfigured, clipId, synthesize.
+// A voice provider offers: name, isConfigured, clipId, synthesize, stream.
 class ElevenLabsProvider {
   name = 'elevenlabs';
 
@@ -45,8 +45,17 @@ class ElevenLabsProvider {
     return text;
   }
 
-  // ponytail: rests live in memory, so each server process finds a spent key by itself once an hour.
   async synthesize(text) {
+    return { body: Buffer.from(await (await this.open(text)).arrayBuffer()), contentType: 'audio/mpeg' };
+  }
+
+  // Same voice, but the body can be read while the rest is still being spoken.
+  async stream(text) {
+    return { body: (await this.open(text)).body, contentType: 'audio/mpeg' };
+  }
+
+  // ponytail: rests live in memory, so each server process finds a spent key by itself once an hour.
+  async open(text) {
     const ready = this.keys.filter((key) => key.restUntil <= this.now());
     // With every key resting, still try the one due back first instead of going silent.
     const candidates = ready.length ? ready : [...this.keys].sort((a, b) => a.restUntil - b.restUntil).slice(0, 1);
@@ -54,9 +63,7 @@ class ElevenLabsProvider {
 
     for (const key of candidates) {
       const response = await this.request(text, key);
-      if (response.ok) {
-        return { body: Buffer.from(await response.arrayBuffer()), contentType: 'audio/mpeg' };
-      }
+      if (response.ok) return response;
       const code = await errorCode(response);
       lastError = new Error(`ElevenLabs ${response.status} ${code}`.trim());
       if (!KEY_STATUSES.has(response.status) && !KEY_CODES.has(code)) throw lastError;
@@ -69,7 +76,7 @@ class ElevenLabsProvider {
   }
 
   request(text, { apiKey, voiceId }) {
-    return this.fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`, {
+    return this.fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}/stream?output_format=mp3_44100_128`, {
       method: 'POST',
       headers: { Accept: 'audio/mpeg', 'xi-api-key': apiKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({ text, model_id: 'eleven_v3', voice_settings: { stability: 0.5, similarity_boost: 0.75 } }),
