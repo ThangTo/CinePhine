@@ -307,6 +307,11 @@ test('suggest_replies emits a suggestions event; shown movie ids persist on the 
   assert.deepEqual(session.shownMovieIds, ['old', 'a1', 'b2']);
 });
 
+test('asking back tells the answering turn that no film was searched', async () => {
+  const { result } = await executeTool('suggest_replies', { options: ['Vui vẻ', 'Tùy bạn chọn'] }, {});
+  assert.match(result.instruction, /Chưa tìm phim/);
+});
+
 test('recommend_movies: cards carry a reason; disliked movies never return, even when all else was seen', async () => {
   const movieService = {
     getTopRated: async () => ({ data: [movie('d1'), movie('a1')] }),

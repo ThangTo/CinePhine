@@ -361,7 +361,9 @@ const handlers = {
   async suggest_replies({ options }) {
     const list = [...new Set([].concat(options ?? []).map((o) => stripHtml(o).slice(0, MAX_REPLY_CHARS)).filter(Boolean))]
       .slice(0, MAX_REPLIES);
-    return { result: { ok: true, shown: list }, suggestions: list };
+    // Without this the answering turn promises a search that never happened.
+    const instruction = 'Công cụ này chỉ hiện nút. Chưa tìm phim nào. Nếu lượt này không có kết quả tìm phim thì hỏi lại MỘT câu ngắn, KHÔNG nói là đang tìm hay sẽ tìm.';
+    return { result: { ok: true, shown: list, instruction }, suggestions: list };
   },
 };
 
