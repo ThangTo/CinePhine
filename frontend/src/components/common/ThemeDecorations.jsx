@@ -353,7 +353,7 @@ const ThemeDecorations = ({ theme }) => {
             const now = Date.now();
             if (now - lastPetalTimeRef.current >= 50) {
               lastPetalTimeRef.current = now;
-              if (document.querySelector("canvas[data-effect]")) return; // only Tết's own effects run now, and they replace the petals
+              if (document.querySelector("canvas[data-effect]")) return; // the effect the user chose replaces the petals
               createMousePetal(e.clientX, e.clientY);
             }
           };
